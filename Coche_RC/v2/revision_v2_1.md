@@ -159,3 +159,10 @@
 Tiempo de revision: 19 s
 
 **Resultado: TODO CORRECTO**
+
+---
+**Cambios después de esta revisión** (por el aviso de PrusaSlicer "Floating bridge anchors"; se revisaron los extremos de cada línea de puente del G-code):
+- Techo del hueco de cada mangueta subido de 16,9 a 17,5 mm (1,0 mm de holgura sobre la mangueta) y, hacia la rueda, en rampa de 38° en vez de plano. Ya no queda ningún extremo de puente sin apoyo encima de las manguetas.
+- Canal de las bieletas subido de 3,8 a 4,4 mm (1,4 mm sobre la bieleta). Junto al brazo del servo, el canal sube a la altura de su hueco (12,6 mm), sin escalón apoyado en un puente.
+- Las manguetas y bieletas (placa 3) no cambian: el G-code de la placa 3 es idéntico salvo la fecha.
+La revisión 2 se hizo sobre la geometría final.

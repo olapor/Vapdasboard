@@ -7,7 +7,7 @@ from params import *          # noqa: F401,F403
 FRONT_X = 72.0                      # eje delantero (v1: 68) -> batalla 142
 KP = (77.0, 29.0)                   # pivote derecho (el izquierdo es simetrico en Y)
 KN_Z0, KN_Z1 = 3.4, 16.5            # mangueta: de z 3.4 a 16.5
-KN_VOID_TOP = 16.9                  # techo plano del hueco de la mangueta (0.4 de holgura)
+KN_VOID_TOP = 17.5                  # techo plano del hueco de la mangueta (1.0 de holgura: margen si el puente cede)
 KN_OUT_Y = 32.6                     # cara exterior de la mangueta (buje de la rueda en y=33)
 KP_BORE_D = 3.8                     # pivote M3 con 0.4 de holgura
 STEER_VOID = 26.0                   # giro de rueda que deja libre la carroceria (grados)

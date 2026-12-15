@@ -2,6 +2,9 @@
 
 Para Creality Ender‑3 V2 Neo (cama de 220 × 220 mm, boquilla de 0,4 mm) y PLA blanco. Mide 215 × 117 mm; la pieza 1 tiene 44,8 mm de alto y el coche montado, con las ruedas, unos 74 mm. La altura libre al suelo es de 16 mm.
 
+## Versión 2: dirección por servo
+En `v2/` está la versión con dirección: carrocería nueva (pieza 1 v2) y placa 3 con manguetas y bieletas, con un servo SG90/MG90S y geometría Ackermann (giro de ±22°). El techo y las ruedas son los de la v1. Ver `v2/MONTAJE_v2.md` (lista de la compra y montaje) y `v2/revision_v2_2.md`. `bash scripts/hacer_todo_v2.sh` lo regenera todo.
+
 ## Carpetas
 - `gcode/`: **los archivos que van a la SD** (`placa1_chasis_carroceria.gcode` y `placa2_techo_y_4_ruedas.gcode`).
 - `stl/`: piezas sueltas en orientación de impresión (`pieza1_…`, `pieza2_…`, `pieza3_…`) y las dos placas ya colocadas (`placa1_…`, `placa2_…`). `stl/intermedios/` no se versiona; se regenera con los scripts.

@@ -112,9 +112,12 @@ def wheel_void(side=1, h=0.4):
     # se une con el hueco de la mangueta (techo plano a 16.9) con un "smin" de 2.5 mm:
     # cualquier tabique de menos de ~1.2 mm entre los dos huecos desaparece
     kn2 = sd2d(knuckle_void_cs(), X[:, :, 0], Y[:, :, 0], h)
-    fk = np.maximum(kn2[:, :, None] - 0.4, Z - KN_VOID_TOP)   # 0.4 mas grande que el prisma exacto: lo envuelve
-    g = np.minimum(g, np.maximum(smin(g, fk, 2.5), Z - KN_VOID_TOP)).astype(np.float32)   # techo plano a 16.9
-    g = np.maximum.reduce([g, 30.8 - X, X - 111.2, 8.8 - Y, Y - 71.2, -0.8 - Z])
+    # techo del hueco de la mangueta: plano a 16.9 hasta y = 32.6 y, hacia la rueda, sube con pendiente
+    # 1.3:1 (voladizo de 38 grados) para que el borde exterior no sea un puente sin apoyo
+    ceil = KN_VOID_TOP + 1.3 * np.maximum(Y - KN_OUT_Y, 0.0)
+    fk = np.maximum(kn2[:, :, None] - 0.4, Z - ceil)   # 0.4 mas grande que el prisma exacto: lo envuelve
+    g = np.minimum(g, np.maximum(smin(g, fk, 2.5), Z - ceil)).astype(np.float32)
+    g = np.maximum.reduce([g, 30.8 - X, X - 111.2, 8.8 - Y, Y - 71.2, -0.8 - Z, Z - WELL_TOP])
     man = mc_to_manifold(g, org, h)
     return man if side > 0 else mirror_y(man)
 
@@ -237,7 +240,9 @@ def steering_voids():
     STEER_CS = rods[0] + rods[1] + horn
     v = prism_z(kn, -1.0, KN_VOID_TOP)
     v = v + prism_z(kn.mirror([0, 1]), -1.0, KN_VOID_TOP)
-    v = v + prism_z(rods[0] + rods[1], -1.0, ROD_Z[1] + 0.8)
+    v = v + prism_z(rods[0] + rods[1], -1.0, ROD_Z[1] + 1.4)
+    # junto al brazo del servo el canal sube a la altura de su hueco: sin escalon apoyado en un puente
+    v = v + prism_z((rods[0] + rods[1]) ^ rrect_cs(-50.0, 52.0, -80.0, 80.0), -1.0, SERVO_FACE_Z)
     v = v + prism_z(horn, -1.0, SERVO_FACE_Z)
     return v
 
