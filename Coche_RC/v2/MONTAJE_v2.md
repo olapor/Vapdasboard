@@ -28,7 +28,10 @@ PrusaSlicer puede avisar de "Floating bridge anchors": quedan dos puntos pequeñ
 3. **Bocina**: elige el brazo doble (recto). Agranda con la broca de 2 mm el agujero **a 14 mm del eje** en cada extremo.
 4. **Servo**: antes de montarlo, ponlo en el centro (90°) desde el ESP32 y coloca la bocina perpendicular al coche, a lo ancho. Mete el servo **boca abajo, en vertical, por la abertura delantera del capó**: el eje queda abajo y las orejas apoyan en los dos postes. Atorníllalo con sus tornillos en los agujeros guía de 1,6 mm.
 5. **Manguetas**: son simétricas y cada una solo encaja bien en un lado. Colócala con el saliente del eje de rueda hacia fuera y el brazo apuntando **hacia dentro y hacia atrás**, hacia el servo. Si el brazo apunta hacia delante, es la del otro lado. Mete un M3 × 20 por el agujero inferior del suelo, pásalo por la mangueta (Ø 3,8, gira libre) y róscalo en el agujero guía de arriba. Apriétalo hasta que la mangueta gire suave sin holgura vertical.
-6. **Bieletas**: el agujero grande (Ø 6) va al pivote del brazo de la mangueta, sujeto con M3 × 8 + arandela. El tornillo se rosca en el agujero guía del pivote y la arandela retiene la bieleta. El agujero pequeño (Ø 2,8) va a la bocina, con M2 × 10 desde arriba y la tuerca nyloc debajo. Aprieta la nyloc hasta quitar el juego sin frenar.
+6. **Bieletas** (dibujos `render/montaje_direccion_1..5.png`):
+   - Primero, **en la mesa**, une las dos bieletas a la bocina. La bocina va arriba, con el buje hacia el servo, y las bieletas debajo, con su agujero pequeño (Ø 2,8) bajo cada punta. Pon un M2 × 10 desde arriba y la tuerca nyloc debajo, apretada hasta quitar el juego sin frenar.
+   - Después, con el servo centrado, encaja el conjunto en el eje del servo con la bocina a lo ancho del coche, y pon el tornillo central.
+   - Por último, mete el agujero grande (Ø 6) de cada bieleta en el pivote del brazo de su mangueta y sujétalo con un M3 × 8 de cabeza redonda y una arandela. El tornillo se rosca en el agujero guía del pivote y la bieleta gira libre.
 7. **Ruedas delanteras**: la rueda se monta en la mangueta con M3 × 20 desde fuera, igual que en la v1, roscando en el agujero del eje de la mangueta.
 8. **Comprueba el giro** con la mano: las ruedas deben girar unos 22° a cada lado sin tocar la carrocería.
 9. **Techo**: igual que en la v1, con los 4 pasadores.
