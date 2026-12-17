@@ -41,7 +41,7 @@ idx = ndi.distance_transform_edt(m_blanco, return_distances=False, return_indice
 v = v[tuple(idx)]
 vin = v[m_pieza & ~m_blanco]; lo, hi = np.percentile(vin, 2), np.percentile(vin, 99)
 rel = np.clip((v-lo)/(hi-lo), 0, 1) ** 0.9
-h_morado = Z_PLACA + 0.25 + (Z_MORADO_MAX-Z_PLACA-0.25)*rel
+h_morado = Z_PLACA + 0.25 + (Z_MORADO_MAX-0.08-Z_PLACA-0.25)*rel
 # borde redondeado de la silueta (como en la foto)
 d_borde = ndi.distance_transform_edt(m_pieza)*CEL
 h_morado = np.minimum(h_morado, Z_PLACA + 0.2 + 1.2*np.sqrt(np.clip(d_borde/0.9, 0, 1)))
@@ -65,8 +65,13 @@ f = np.minimum(np.minimum(sd[..., None], (hs[..., None]-zz)), zz)   # >0 dentro
 f = np.pad(f, 1, constant_values=-1)
 verts, faces, _, _ = measure.marching_cubes(f, 0.0, spacing=(CEL, CEL, dz))
 verts -= np.array([CEL, CEL, dz]); verts[:, 2] -= dz
-verts[:, 2] = np.clip(verts[:, 2], 0, None)
-tm = trimesh.Trimesh(verts[:, [1, 0, 2]], faces[:, [0, 2, 1]], process=True)
+import fast_simplification
+v2, f2 = fast_simplification.simplify(verts[:, [1, 0, 2]].astype(np.float32), faces[:, [0, 2, 1]].astype(np.int32), target_reduction=0.85)
+tm = trimesh.Trimesh(v2, f2, process=True)
+tm.merge_vertices(); tm.update_faces(tm.nondegenerate_faces()); tm.remove_unreferenced_vertices()
+trimesh.repair.fix_normals(tm); trimesh.repair.fill_holes(tm)
+tm = max(tm.split(only_watertight=False), key=lambda p: len(p.faces))
+tm.apply_translation([0, 0, -tm.bounds[0][2]])
 if tm.volume < 0: tm.invert()
 tm.export(sys.argv[1] if len(sys.argv) > 1 else 'llavero_G7_calco.stl')
 b = tm.bounds; print("bounds", b.round(2).tolist(), "estanco", tm.is_watertight, "caras", len(tm.faces), "vol cm3", round(tm.volume/1000, 2))
