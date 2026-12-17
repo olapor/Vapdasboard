@@ -22,22 +22,22 @@ rayas = -0.12*(np.abs(np.sin(np.pi*(u*4.2 + 0.25*arr1))) > 0.95)          # raya
 # tela por debajo de la morcilla
 caida = 0.28*np.sin(11*u + 0.8*v) * np.clip((-0.62 - v)/0.2, 0, 1)
 # morcilla: rollo grueso retorcido en la frente
-VM, T = -0.38, 0.25
+VM, T = -0.36, 0.36
 t = (v - VM)/T
 perfil = np.sqrt(np.clip(1 - t**2, 0, 1))
-torsion = np.cos(2*np.pi*(u*2.8 + t*0.6))
-morcilla_h = 3.05 + 0.93*perfil*(0.80 + 0.20*np.clip(torsion, -1, 1))
-morcilla_h -= 0.35*(torsion < -0.82)*perfil                                # surcos de las vueltas
+torsion = np.cos(2*np.pi*(u*2.4 + t*0.55))
+morcilla_h = 3.0 + 1.44*perfil*(0.82 + 0.18*np.clip(torsion, -1, 1))
+morcilla_h -= 0.45*(torsion < -0.8)*perfil                                # surcos de las vueltas
 en_morcilla = (np.abs(t) < 1) & (np.abs(u) < np.sqrt(np.clip(1 - VM**2, 0, 1))*0.99)
 hc = dome + pliegues + rayas + caida
 hc = np.where(en_morcilla, morcilla_h, hc)
 # remate (nudo) de la morcilla en el lado derecho
-nudo = np.sqrt(np.clip(1 - ((u-0.74)/0.2)**2 - ((v-VM)/0.2)**2, 0, 1))
-hc = np.where(nudo > 0, np.maximum(hc, 3.2 + 0.78*nudo), hc)
+nudo = np.sqrt(np.clip(1 - ((u-0.72)/0.26)**2 - ((v-VM)/0.26)**2, 0, 1))
+hc = np.where(nudo > 0, np.maximum(hc, 3.2 + 1.24*nudo), hc)
 # surco que separa el costal del manto
 borde = (r2 > 0.86) & zona
 hc = np.where(borde, Z_MIN + 0.15, hc)
-hc = np.clip(hc, Z_MIN, Z_MAXM)
+hc = np.clip(hc, Z_MIN, np.where(en_morcilla | (nudo > 0), 4.44, Z_MAXM))
 suave = ndi.gaussian_filter(hc, 0.6)
 h2 = np.where(zona & mp & ~mb, suave, h)
 # faldón del costal (antes: cono de cuadros)
@@ -49,6 +49,8 @@ hf = 2.6 + 0.9*np.sqrt(np.clip(1 - xf**2, 0, 1)) + 0.3*np.sin(np.pi*xf*3.5)
 hf = np.clip(ndi.gaussian_filter(hf, 0.6), Z_MIN, Z_MAXM)
 a = ndi.gaussian_filter(falda.astype(float), 3.0)*falda
 h2 = np.where(falda, a*hf + (1-a)*h2, h2)
+blanco_z = np.where(mb, 3.56 + (h2 - 4.04)*(1.68/2.16), 0)
+h2 = np.where(mb, blanco_z, np.where(mp, np.clip(h2 - 1.0, 1.2, 3.44), 0))
 np.save('alturas_costal.npy', h2)
 
 # ---- render ----
@@ -56,7 +58,7 @@ hs = ndi.gaussian_filter(h2, 0.7)
 gy, gx = np.gradient(hs, CEL); n = np.dstack([-gx, -gy, np.ones_like(hs)]); n /= np.linalg.norm(n, axis=2, keepdims=True)
 L = np.array([-0.45, 0.55, 0.70]); L /= np.linalg.norm(L); dif = np.clip(n @ L, 0, 1)
 R = 2*(n @ L)[..., None]*n - L; spec = np.clip(R[..., 2], 0, 1)**25
-base = np.where(mb[..., None], np.array([250, 250, 250])/255, np.array([215, 30, 130])/255)
+base = np.where((h2 > 3.5)[..., None], np.array([250, 250, 250])/255, np.array([215, 30, 130])/255)
 col = np.clip(base*(0.28 + 0.8*dif[..., None]) + 0.35*spec[..., None], 0, 1); col[~mp] = 1
 img = (col[::-1]*255).astype(np.uint8)
 img = cv2.resize(img, None, fx=1.6, fy=1.6, interpolation=cv2.INTER_CUBIC)
