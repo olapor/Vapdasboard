@@ -24,7 +24,7 @@ PrusaSlicer puede avisar de "Floating bridge anchors": quedan dos puntos pequeñ
 
 ## Pasos
 1. **Imprime** las tres placas sin girar nada. La placa 1 v2 ocupa casi todo el largo de la cama: nivela bien.
-2. **Motores, batería, interruptor y placas**: igual que en la v1 (pasos 2, 3 y 5–8 de `MONTAJE.md`). El MP1584 queda delante a la izquierda y el interruptor delante a la derecha.
+2. **Motores, batería, interruptor y placas**: igual que en la v1 (pasos 2, 3 y 5–8 de `MONTAJE.md`). El MP1584 y el interruptor van en la parte delantera de la cavidad, cada uno en su marco o hueco.
 3. **Bocina**: elige el brazo doble (recto). Agranda con la broca de 2 mm el agujero **a 14 mm del eje** en cada extremo.
 4. **Servo**: antes de montarlo, ponlo en el centro (90°) desde el ESP32 y coloca la bocina perpendicular al coche, a lo ancho. Mete el servo **boca abajo, en vertical, por la abertura delantera del capó**: el eje queda abajo y las orejas apoyan en los dos postes. Atorníllalo con sus tornillos en los agujeros guía de 1,6 mm.
 5. **Manguetas**: son simétricas y cada una solo encaja bien en un lado. Colócala con el saliente del eje de rueda hacia fuera y el brazo apuntando **hacia dentro y hacia atrás**, hacia el servo. Si el brazo apunta hacia delante, es la del otro lado. Mete un M3 × 20 por el agujero inferior del suelo, pásalo por la mangueta (Ø 3,8, gira libre) y róscalo en el agujero guía de arriba. Apriétalo hasta que la mangueta gire suave sin holgura vertical.
@@ -38,6 +38,9 @@ PrusaSlicer puede avisar de "Floating bridge anchors": quedan dos puntos pequeñ
 - Con ±20° en el servo, la rueda interior gira 22,4° y la exterior 19,6° (geometría Ackermann). El radio de giro es de unos 35 cm.
 - Si el coche no va recto con el servo a 90°, corrígelo con un ajuste fino en el programa (trim) o recolocando la bocina un diente.
 - Alimenta el servo a 5 V desde el MP1584, que da hasta 3 A, de sobra para el servo y el ESP32. La señal sale de cualquier GPIO del ESP32‑C3 (por ejemplo, GPIO 4) con PWM de 50 Hz.
+
+## Extras
+Parachoques con faros LED, ruedas con banda de goma y bocina impresa: `MONTAJE_extras.md` (placa 4).
 
 ## Revisiones
 - `revision_v2_1.md` y `revision_v2_2.md` (la 2 es la definitiva; resultado: TODO CORRECTO).
