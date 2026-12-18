@@ -19,3 +19,15 @@ Ajustes contra hilos: retracción con limpieza (wipe), recorridos sin cruzar por
 2. Lija un poco las espaldas con una lija fina para que el pegamento agarre mejor.
 3. Pon pegamento instantáneo (tipo Super Glue, en gel si puede ser) en una de ellas. Que sean gotas finas y lejos del borde, para que no rebose.
 4. Junta las dos piezas, **alineando las anillas y el contorno**, y aprieta 30–60 s.
+
+---
+# Versión 60 mm, 13 mm de grosor, una pieza con soportes
+
+**Archivo:** `llavero_G7_costal_60mm_13mm_soportes_M600.gcode`
+60 × 30,7 × 13,1 mm · relieve morado de 1,2 a 4,76 mm por cara (antes 1,2–3,44) · 138 capas · ~4 h 30 min
+**Empieza con filamento BLANCO.**
+
+| Cambio | Capa | Altura | Cuándo |
+|---|---|---|---|
+| Blanco → morado | 22 de 138 | Z = 1,88 mm | ~30 min después de empezar |
+| Morado → blanco | 124 de 138 | Z = 11,48 mm | ~4 h 15 min después de empezar |

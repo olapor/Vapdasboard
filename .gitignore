@@ -6,3 +6,4 @@ llavero_g7/v3/*.stl
 llavero_g7/v3/*.npy
 llavero_g7/v3/*.pkl
 llavero_g7/v3/base.gcode
+llavero_g7/v3/base60.gcode
