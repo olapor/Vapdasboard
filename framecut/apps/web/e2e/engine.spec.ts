@@ -1,7 +1,12 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createProject, FLICKS_PER_SECOND as S, framesToFlicks } from '@framecut/core';
-import type { Asset, AudioSegment, Clip, ProjectDocument } from '@framecut/core';
+import {
+  createMediaClip,
+  createProject,
+  FLICKS_PER_SECOND as S,
+  framesToFlicks,
+} from '@framecut/core';
+import type { Asset, AudioSegment, MediaClip, ProjectDocument } from '@framecut/core';
 import { openHarness } from './harness/open';
 import { at, decode } from './harness/picture';
 import type { Rgb } from './harness/picture';
@@ -25,7 +30,7 @@ const video = (name: string, seconds = 3): Asset => ({
   audio: null,
 });
 
-type ClipInit = Pick<Clip, 'assetId'> & Partial<Clip>;
+type ClipInit = Pick<MediaClip, 'assetId'> & Partial<MediaClip>;
 
 function project(...clips: ClipInit[]): ProjectDocument {
   const base = createProject({ name: 'x' }, { createId: () => 'id', now: new Date(0) });
@@ -40,8 +45,9 @@ function project(...clips: ClipInit[]): ProjectDocument {
       muted: false,
       hidden: false,
       locked: false,
+      transitions: [],
       clips: [
-        {
+        createMediaClip({
           id: `clip-${index}`,
           start: 0,
           duration: 3 * S,
@@ -49,7 +55,7 @@ function project(...clips: ClipInit[]): ProjectDocument {
           sourceOut: 3 * S,
           speed: 1,
           ...clip,
-        },
+        }),
       ],
     })),
   };
@@ -124,6 +130,30 @@ test('velocidad, recorte y clips que empiezan más tarde', async ({ page }) => {
       names.map((_, i) => (i < 1 || i > 25 ? 'otro' : i < 14 ? 'verde' : 'azul')),
     );
   }
+});
+
+test('en una transición, exportar y buscar dan la misma imagen', async ({ page }) => {
+  // El segundo clip empieza en el principio del original: antes del corte queda congelado en él.
+  const document = project({ assetId: 'h264-aac.mp4', duration: S, sourceOut: S });
+  const [track] = document.tracks;
+  if (!track) throw new Error('Falta la pista');
+  const second = createMediaClip({
+    id: 'clip-1',
+    assetId: 'h264-aac.mp4',
+    start: S,
+    duration: S,
+    sourceIn: 0,
+    sourceOut: S,
+    speed: 1,
+  });
+  track.clips.push(second);
+  track.transitions.push({ from: 'clip-0', to: 'clip-1', type: 'dissolve', duration: S });
+  const all = await renderTimes(page, document, frames(50), 'renderNext');
+  expect(all.problems).toEqual([]);
+  const picked = [0, 12, 13, 20, 24, 25, 30, 37, 38, 49];
+  const times = picked.map((i) => frames(50)[i] ?? 0);
+  const sought = await renderTimes(page, document, times, 'render');
+  expect(sought.pictures).toEqual(picked.map((i) => all.pictures[i]));
 });
 
 test('un archivo que falta o está roto se comunica, y el resto se sigue viendo', async ({

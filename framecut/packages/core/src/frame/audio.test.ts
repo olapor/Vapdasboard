@@ -130,6 +130,20 @@ describe('fundido cruzado', () => {
     expect(gainAt(a, 2 * S + 10 * FRAME)).toBeCloseTo(0, 10);
   });
 
+  it('en una división los dos lados son el mismo sonido: se mantiene la suma, no la potencia', () => {
+    const state = run(
+      projectWith({ V1: [media('a', 0, 4, { speed: 1.5 })] }),
+      { type: 'clips.split', payload: { time: 2 * S, splits: [{ clipId: 'a', newId: 'b' }] } },
+      cross,
+    );
+    const [a, b] = segments(state);
+    for (let frame = -12; frame <= 12; frame++) {
+      const time = 2 * S + frame * FRAME;
+      const sum = (frame < 10 ? gainAt(a, time) : 0) + (frame >= -10 ? gainAt(b, time) : 0);
+      expect(sum).toBeCloseTo(1, 10);
+    }
+  });
+
   it('sin material sobrante no pide lo que no hay y acaba en silencio, sin golpe', () => {
     const state = run(
       projectWith({ V1: [media('a', 0, 2, { sourceIn: 8 * S }), media('b', 2, 2)] }),

@@ -4,7 +4,7 @@ import { asSourceError, createMediaLibrary } from '../frames/media-library';
 import type { LoadMedia, SourceProblem } from '../frames/media-library';
 import { openAudio } from './audio-reader';
 import type { AudioReader } from './audio-reader';
-import { gainAt, resample, RESAMPLE_MARGIN } from './dsp';
+import { gainReader, resample, RESAMPLE_MARGIN } from './dsp';
 import type { StereoBlock } from './dsp';
 
 /** Mezclas seguidas sin usar un archivo antes de cerrar su decodificador. */
@@ -86,9 +86,8 @@ export function createAudioMixer(load: LoadMedia): AudioMixer {
     const to = Math.ceil(position + (last - first) * step) + RESAMPLE_MARGIN;
     const input = await reader.read(from, to);
 
-    const { gain } = segment;
-    const constant = gain.length === 1 ? (gain[0]?.value ?? 1) : undefined;
-    const level = (index: number) => constant ?? gainAt(gain, elapsed + index * sampleFlicks);
+    const gain = gainReader(segment.gain);
+    const level = (index: number) => gain(elapsed + index * sampleFlicks);
     for (const channel of ['left', 'right'] as const) {
       resample(
         input[channel],

@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { createProject, FLICKS_PER_SECOND } from '@framecut/core';
+import { createMediaClip, createProject, FLICKS_PER_SECOND } from '@framecut/core';
 import { outputSize, shownTime } from './monitor-frame';
 
 const HD = { width: 1920, height: 1080 };
@@ -14,12 +14,20 @@ it('dibuja los píxeles que se ven, sin pasar de los del proyecto', () => {
 it('en el final exacto muestra el último fotograma', () => {
   const project = createProject({ name: 'x' }, { createId: () => 'id', now: new Date(0) });
   expect(shownTime(project, 0)).toBe(0);
-  const clip = { id: 'c', assetId: 'a', start: 0, sourceIn: 0, sourceOut: 1, speed: 1 };
+  const clip = createMediaClip({
+    id: 'c',
+    assetId: 'a',
+    start: 0,
+    duration: FLICKS_PER_SECOND,
+    sourceIn: 0,
+    sourceOut: FLICKS_PER_SECOND,
+    speed: 1,
+  });
   const [track] = project.tracks;
   if (!track) throw new Error('Sin pistas');
   const document = {
     ...project,
-    tracks: [{ ...track, clips: [{ ...clip, duration: FLICKS_PER_SECOND }] }],
+    tracks: [{ ...track, clips: [clip] }],
   };
   expect(shownTime(document, FLICKS_PER_SECOND)).toBe((FLICKS_PER_SECOND * 24) / 25);
   expect(shownTime(document, FLICKS_PER_SECOND / 5)).toBe(FLICKS_PER_SECOND / 5);

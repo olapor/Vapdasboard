@@ -1,4 +1,4 @@
-import { evaluate, flicksToSeconds, frameDuration } from '@framecut/core';
+import { evaluate, findClip, flicksToSeconds, frameDuration } from '@framecut/core';
 import type { ClipLayer, FrameGraph, ProjectDocument } from '@framecut/core';
 import type { VideoSample } from 'mediabunny';
 import { ExactFrames } from '../frames/exact-frames';
@@ -11,7 +11,6 @@ import { openVideo } from '../frames/video-source';
 import type { FrameReader } from '../frames/video-source';
 import { createCompositor } from './compositor';
 import type { CompositorOptions, LayerImage } from './compositor';
-import { coversFrame } from './geometry';
 
 /** Antelación con la que se abre el siguiente clip durante la reproducción, en flicks: un segundo. */
 const LOOKAHEAD = 705_600_000;
@@ -184,14 +183,12 @@ export function createSceneRenderer({
     images: Map<string, LayerImage>,
     frames: readonly DecodedVideo[],
   ) => {
-    const visible = withoutCovered(graph, frames, canvas);
-    const needed = new Set(mediaLayers(visible).map((layer) => layer.clipId));
     await Promise.all(
       frames.map(async ({ clipId, assetId, frame }) => {
-        if (needed.has(clipId)) images.set(clipId, await videoImage(clipId, assetId, frame));
+        images.set(clipId, await videoImage(clipId, assetId, frame));
       }),
     );
-    compositor.render(visible, (layer) => images.get(layer.clipId), time);
+    compositor.render(graph, (layer) => images.get(layer.clipId), time);
   };
 
   return {
@@ -210,7 +207,8 @@ export function createSceneRenderer({
     renderNext(document, time) {
       closeUnused(document, time);
       return renderWhenReady(document, time, async (video) => {
-        const frame = await stream(video, time).at(video.time);
+        // Sin paso no se descarta ningún fotograma: aquí manda la exactitud, no la memoria.
+        const frame = await stream({ ...video, step: 0 }, time).at(video.time);
         if (!frame) throw new Error('El vídeo no tiene fotogramas');
         return { frame, owned: false };
       });
@@ -301,27 +299,6 @@ interface DecodedVideo {
   frame: VideoSample;
 }
 
-/** Quita las capas que quedan enteras debajo de un vídeo opaco: no hace falta ni subirlas. */
-function withoutCovered(
-  graph: FrameGraph,
-  frames: readonly DecodedVideo[],
-  output: { width: number; height: number },
-): FrameGraph {
-  const bottom = graph.layers.findLastIndex((layer) => {
-    if (layer.kind !== 'clip') return false;
-    const frame = frames.find((item) => item.clipId === layer.clipId)?.frame;
-    return (
-      frame?.hasAlpha === false &&
-      coversFrame(
-        { width: frame.displayWidth, height: frame.displayHeight },
-        layer.transform,
-        output,
-      )
-    );
-  });
-  return bottom > 0 ? { ...graph, layers: graph.layers.slice(bottom) } : graph;
-}
-
 type MediaLayer = ClipLayer & { source: Exclude<ClipLayer['source'], { kind: 'text' }> };
 
 function mediaLayers(graph: FrameGraph): MediaLayer[] {
@@ -339,26 +316,15 @@ interface PlannedVideo {
 }
 
 function plannedVideos(document: ProjectDocument, time: number): PlannedVideo[] {
-  const frame = frameDuration(document.settings.frameRate);
-  const after = sourceTimes(document, time + frame);
-  const before = sourceTimes(document, time - frame);
+  const frame = flicksToSeconds(frameDuration(document.settings.frameRate));
   return mediaLayers(evaluate(document, time)).flatMap(({ clipId, source }) => {
     if (source.kind !== 'video') return [];
-    const next = after.get(clipId);
-    const previous = before.get(clipId);
-    const step =
-      next !== undefined ? next - source.time : previous !== undefined ? source.time - previous : 0;
-    const { assetId } = source;
-    return [{ clipId, assetId, time: flicksToSeconds(source.time), step: flicksToSeconds(step) }];
+    // La velocidad del clip y no la diferencia entre dos fotogramas: en una transición, la imagen
+    // puede quedarse congelada mientras no hay material, y no por eso hay que releer nada.
+    const clip = findClip(document, clipId)?.clip;
+    const step = clip?.kind === 'media' ? clip.speed * frame : 0;
+    return [{ clipId, assetId: source.assetId, time: flicksToSeconds(source.time), step }];
   });
-}
-
-function sourceTimes(document: ProjectDocument, time: number): Map<string, number> {
-  return new Map(
-    mediaLayers(evaluate(document, time)).flatMap(({ clipId, source }) =>
-      source.kind === 'video' ? [[clipId, source.time] as const] : [],
-    ),
-  );
 }
 
 function stillImage(assetId: string, bitmap: ImageBitmap): LayerImage {

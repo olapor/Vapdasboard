@@ -1,26 +1,7 @@
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
 import { control, withClips } from './monitor-helpers';
-
-interface Probe {
-  context: AudioContext;
-  analyser: AnalyserNode;
-}
-
-/** Escucha lo que la aplicación manda a los altavoces, sin alterarlo. */
-const listen = (page: Page) =>
-  page.addInitScript(() => {
-    const connect = AudioNode.prototype.connect;
-    AudioNode.prototype.connect = function (this: AudioNode, ...args: unknown[]) {
-      const [target] = args;
-      if (target instanceof AudioDestinationNode) {
-        const analyser = new AnalyserNode(this.context, { fftSize: 32768 });
-        Reflect.apply(connect, this, [analyser]);
-        Object.assign(window, { probe: { context: this.context, analyser } });
-      }
-      return Reflect.apply(connect, this, args) as AudioNode;
-    } as typeof connect;
-  });
+import { listen } from './sound';
+import type { Probe } from './sound';
 
 test.beforeEach(async ({ page }) => listen(page));
 
@@ -40,12 +21,14 @@ test('imagen y sonido coinciden', async ({ page }) => {
     const samples = new Float32Array(analyser.fftSize);
     let lit = true;
     let heardAt = 0;
-    const end = context.currentTime + 3.9;
+    const begin = context.currentTime;
+    const end = begin + 3.9;
     while (context.currentTime < end) {
       await new Promise(requestAnimationFrame);
       copy.drawImage(canvas, 0, 0, 1, 1);
       const bright = (copy.getImageData(0, 0, 1, 1).data[0] ?? 0) > 128;
-      if (bright && !lit) flashes.push(context.currentTime);
+      // El primer destello no cuenta: ya está en pantalla antes de que empiece a sonar.
+      if (bright && !lit && context.currentTime > begin + 0.5) flashes.push(context.currentTime);
       lit = bright;
       if (context.currentTime - heardAt < 0.3) continue;
       heardAt = context.currentTime;
@@ -69,7 +52,7 @@ test('imagen y sonido coinciden', async ({ page }) => {
   });
   console.log(`Imagen respecto al sonido (ms): ${offsets.join(', ')}; salida: ${latency * 1000}`);
   expect(offsets.length).toBeGreaterThanOrEqual(2);
-  for (const offset of offsets) expect(Math.abs(offset)).toBeLessThan(80);
+  for (const offset of offsets) expect(Math.abs(offset)).toBeLessThan(60);
   // Entre pitidos pasa un segundo exacto: el sonido no se retrasa ni se corta.
   beeps.slice(1).forEach((beep, i) => expect(beep - (beeps[i] ?? 0)).toBeCloseTo(1, 2));
 });

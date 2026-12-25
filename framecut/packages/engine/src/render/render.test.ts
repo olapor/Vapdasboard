@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { IDENTITY_TRANSFORM } from '@framecut/core';
-import { contain, coversFrame, effectSize, layerMatrix, orientationMatrix } from './geometry';
+import { contain, effectSize, layerMatrix, orientationMatrix } from './geometry';
 import type { Matrix } from './geometry';
 import { breakLines } from './text-layout';
 
@@ -61,19 +61,6 @@ describe('colocación', () => {
       height: 2000,
     });
   });
-});
-
-it('coversFrame solo descarta lo que de verdad queda tapado', () => {
-  const wide = { width: 1280, height: 720 };
-  const cover = (image: typeof wide, transform = {}) =>
-    coversFrame(image, { ...IDENTITY_TRANSFORM, ...transform }, HD);
-  expect(cover(wide)).toBe(true);
-  expect(cover({ width: 400, height: 300 })).toBe(false);
-  expect(cover({ width: 400, height: 300 }, { scale: 1.34 })).toBe(true);
-  expect(cover(wide, { opacity: 0.99 })).toBe(false);
-  expect(cover(wide, { rotation: 1 })).toBe(false);
-  expect(cover(wide, { x: 0.01 })).toBe(false);
-  expect(cover(wide, { x: 0.1, scale: 1.2 })).toBe(true);
 });
 
 describe('breakLines', () => {

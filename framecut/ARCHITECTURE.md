@@ -3,13 +3,13 @@
 Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
 fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
 
-**Estado actual: fases 1 a 3 terminadas. Siguientes: fases 4 y 5.**
+**Estado actual: fases 1 a 5 terminadas. Siguiente: fase 6.**
 
 ---
 
 ## 1. Punto de partida
 
-El repositorio contenía una aplicación ajena a este proyecto: *Caja Vapers* (`/index.html`), un único
+El repositorio contenía una aplicación ajena a este proyecto: _Caja Vapers_ (`/index.html`), un único
 fichero HTML en funcionamiento. No se modifica. FRAMECUT vive entero en `/framecut`, con sus propias
 dependencias, de modo que se puede extraer a un repositorio propio sin cambiar código
 (`git subtree split --prefix=framecut`).
@@ -88,30 +88,31 @@ Regla de dependencias: `web → engine → core` y `render-worker → engine →
 
 ### Rutas
 
-| Ruta | Contenido | Fase |
-|---|---|---|
-| `/` | Proyectos: crear, abrir, renombrar, duplicar, eliminar | 1 |
-| `/editor/[projectId]` | Editor | 1 |
-| `/entrar`, `/cuenta`, `/planes` | Cuenta, consumo y facturación | 7–8 |
-| `/api/*` | Subidas, renders, webhooks | 7–8 |
+| Ruta                            | Contenido                                              | Fase |
+| ------------------------------- | ------------------------------------------------------ | ---- |
+| `/`                             | Proyectos: crear, abrir, renombrar, duplicar, eliminar | 1    |
+| `/editor/[projectId]`           | Editor                                                 | 1    |
+| `/entrar`, `/cuenta`, `/planes` | Cuenta, consumo y facturación                          | 7–8  |
+| `/api/*`                        | Subidas, renders, webhooks                             | 7–8  |
 
 ## 5. Dependencias
 
-| Dependencia | Uso | Fase | Motivo |
-|---|---|---|---|
-| Next.js 16, React 19 | Aplicación | 1 | Requisito |
-| TypeScript 6.0 estricto | Todo | 1 | La 7 existe, pero `typescript-eslint` exige < 6.1 |
-| Tailwind CSS 4 | Estilos | 1 | Requisito. Identidad definida como tokens en CSS |
-| Zod 4 | Esquema del proyecto | 1 | Un documento cargado es entrada no fiable, también el local |
-| Immer | Comandos | 1 | Genera los parches inversos; evita escribir a mano el «deshacer» de cada comando |
-| Zustand | Estado de la sesión | 1 | Suscripción por selector: mover un clip no repinta el editor entero |
-| `idb` | IndexedDB | 1 | Envoltorio mínimo con promesas |
-| Radix UI | Diálogos y menús | 1 | Foco, teclado y ARIA correctos sin imponer estilo |
-| react-resizable-panels | Paneles | 1 | Separadores accesibles con teclado |
-| Vitest, Playwright, axe | Pruebas | 1 | Requisito; axe automatiza accesibilidad |
-| Mediabunny (MPL-2.0) | Leer y escribir MP4/MOV/WebM | 2 | TypeScript puro sobre WebCodecs; lee por fragmentos sin cargar el archivo entero |
-| Supabase, SDK S3 | Cuentas, R2 | 7 | Requisito |
-| Stripe | Pagos | 8 | Requisito |
+| Dependencia             | Uso                          | Fase | Motivo                                                                                                  |
+| ----------------------- | ---------------------------- | ---- | ------------------------------------------------------------------------------------------------------- |
+| Next.js 16, React 19    | Aplicación                   | 1    | Requisito                                                                                               |
+| TypeScript 6.0 estricto | Todo                         | 1    | La 7 existe, pero `typescript-eslint` exige < 6.1                                                       |
+| Tailwind CSS 4          | Estilos                      | 1    | Requisito. Identidad definida como tokens en CSS                                                        |
+| Zod 4                   | Esquema del proyecto         | 1    | Un documento cargado es entrada no fiable, también el local                                             |
+| Immer                   | Comandos                     | 1    | Genera los parches inversos; evita escribir a mano el «deshacer» de cada comando                        |
+| Zustand                 | Estado de la sesión          | 1    | Suscripción por selector: mover un clip no repinta el editor entero                                     |
+| `idb`                   | IndexedDB                    | 1    | Envoltorio mínimo con promesas                                                                          |
+| Radix UI                | Diálogos y menús             | 1    | Foco, teclado y ARIA correctos sin imponer estilo                                                       |
+| react-resizable-panels  | Paneles                      | 1    | Separadores accesibles con teclado                                                                      |
+| Vitest, Playwright, axe | Pruebas                      | 1    | Requisito; axe automatiza accesibilidad                                                                 |
+| Mediabunny (MPL-2.0)    | Leer y escribir MP4/MOV/WebM | 2    | TypeScript puro sobre WebCodecs; lee por fragmentos sin cargar el archivo entero                        |
+| Vite (solo desarrollo)  | Banco de pruebas             | 4    | Compila el motor en una página vacía para comprobar píxeles; no llega a producción. Ya venía con Vitest |
+| Supabase, SDK S3        | Cuentas, R2                  | 7    | Requisito                                                                                               |
+| Stripe                  | Pagos                        | 8    | Requisito                                                                                               |
 
 **FFmpeg.wasm no está en la lista.** Es lento, está limitado por la memoria de la pestaña y distribuir x264
 al navegador implica obligaciones GPL. Solo se reconsiderará para formatos que nada más pueda leer.
@@ -185,7 +186,8 @@ fuera del clip no se puede cambiar. Al quitar el último, la propiedad se queda 
 - La duración va de 2 fotogramas a la del clip más corto. Con ese límite, dos transiciones seguidas nunca se pisan.
 - En la transición se usa el material del original que queda fuera del clip. **Si no queda, la imagen se congela** en su
   primer o su último fotograma; nunca se piden tiempos fuera del original.
-- El sonido hace siempre un fundido cruzado de potencia constante. Si al original no le queda sonido, el fundido
+- El sonido hace siempre un fundido cruzado: de potencia constante entre sonidos distintos, y recto cuando el corte es la
+  división de un mismo clip, porque ahí los dos lados son idénticos y la otra curva subiría 3 dB. Si al original no le queda sonido, el fundido
   termina en el propio corte en vez de cortarse de golpe. En pistas de audio es el único tipo que existe.
 - Tras **cada** comando se revisan todas (`settleTransitions`, desde `execute`): se retiran las que ya no unen dos
   clips contiguos y se acortan las que no caben. Dividir un clip pasa la de su final a la segunda mitad; dos clips que
@@ -202,18 +204,18 @@ la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 
 ### 6.3 Base de datos (Fase 7)
 
-| Tabla | Campos principales | Escritura |
-|---|---|---|
-| `profiles` | `user_id`, nombre | Usuario |
-| `projects` | `id`, `owner_id`, `name`, `revision`, fechas | Usuario |
-| `project_documents` | `project_id`, `document jsonb`, `revision` | Usuario, con control de revisión |
-| `project_versions` | copias periódicas para recuperación | Servidor |
-| `assets` | `owner_id`, `r2_key`, `bytes`, `sha256`, `probe jsonb`, `status` | Servidor |
-| `asset_variants` | `asset_id`, `kind` (proxy, miniatura, onda), `r2_key` | Servidor |
-| `render_jobs` | `status`, `progress`, `attempts`, `document jsonb`, `settings`, `error` | Servidor |
-| `subscriptions` | `stripe_customer_id`, `plan`, `status`, `period_end` | Webhook |
-| `usage_ledger` | apuntes de bytes y segundos de render, solo inserción | Servidor |
-| `stripe_events` | `event_id` único, para procesar cada evento una vez | Webhook |
+| Tabla               | Campos principales                                                      | Escritura                        |
+| ------------------- | ----------------------------------------------------------------------- | -------------------------------- |
+| `profiles`          | `user_id`, nombre                                                       | Usuario                          |
+| `projects`          | `id`, `owner_id`, `name`, `revision`, fechas                            | Usuario                          |
+| `project_documents` | `project_id`, `document jsonb`, `revision`                              | Usuario, con control de revisión |
+| `project_versions`  | copias periódicas para recuperación                                     | Servidor                         |
+| `assets`            | `owner_id`, `r2_key`, `bytes`, `sha256`, `probe jsonb`, `status`        | Servidor                         |
+| `asset_variants`    | `asset_id`, `kind` (proxy, miniatura, onda), `r2_key`                   | Servidor                         |
+| `render_jobs`       | `status`, `progress`, `attempts`, `document jsonb`, `settings`, `error` | Servidor                         |
+| `subscriptions`     | `stripe_customer_id`, `plan`, `status`, `period_end`                    | Webhook                          |
+| `usage_ledger`      | apuntes de bytes y segundos de render, solo inserción                   | Servidor                         |
+| `stripe_events`     | `event_id` único, para procesar cada evento una vez                     | Webhook                          |
 
 RLS activado en todas, con denegación por defecto. El usuario solo lee sus filas. Las tablas marcadas «Servidor» y
 «Webhook» no tienen política de escritura para clientes: solo escribe la clave de servicio, que nunca sale
@@ -255,20 +257,49 @@ Un comando es un objeto serializable `{ type, payload }`. Al ejecutarlo:
 `t`, qué fotograma de qué origen, y con qué transformación y efectos ya interpolados. Es la frontera que separa
 timeline, previsualización y render.
 
-- **Decodificación** en Worker con WebCodecs y caché de fotogramas alrededor del cabezal.
-- **Composición** en WebGL2 sobre `OffscreenCanvas`. Los efectos son shaders GLSL.
-- **Reloj maestro**: el de `AudioContext`. Si el vídeo se retrasa, se descartan fotogramas, nunca audio.
-- **Nada se renderiza por adelantado.** Mover un clip cambia el documento y se compone solo el fotograma visible.
+Hay un Worker para la imagen y otro para el sonido: la interfaz no espera a ninguno. Los dos leen los archivos
+directamente de IndexedDB. El código está en `packages/engine` (`render`, `frames`, `audio`) y en
+`apps/web/src/features/editor/preview`.
+
+**Imagen.** Dos piezas, ambas sin saber nada de la interfaz y utilizables también desde la página:
+
+- `createCompositor(canvas)` dibuja un FrameGraph en WebGL2. Es determinista (el grano sale del instante, no del azar)
+  y no depende del tamaño de salida. Una capa sin cambios conserva sus píxeles exactos.
+- `createSceneRenderer({ canvas, load })` le une los medios. `render` da el fotograma exacto en cualquier orden;
+  `renderNext`, igual de exacto, avanza decodificando cada fotograma una vez, para exportar; `renderLive` nunca espera.
+
+Los efectos se aplican a la capa antes de colocarla, y los textos se maquetan siempre a 1080 líneas y se escalan: el
+salto de línea no cambia con el tamaño del monitor. Todas las cachés tienen límite y cada fotograma se cierra.
+
+**Sonido.** `createAudioMixer` mezcla `audioSegments(doc)` con aritmética propia, en vez de con nodos de Web Audio: la
+exportación usará la misma mezcla y sonará igual. Cambiar la velocidad de un clip **cambia también su tono**. No hay
+limitador: si la suma pasa del máximo, se recorta.
+
+**Reproducción.**
+
+- **Reloj maestro**: el de `AudioContext`, contando el retardo de la salida. Si la imagen se retrasa se descartan
+  fotogramas, nunca audio.
+- **Nada se renderiza por adelantado.** El sonido se mezcla con un segundo de antelación; al editar en marcha se
+  rehace desde 0,12 s después. La imagen se compone al vuelo, y también refleja un gesto a medias.
+- Al buscar solo se atiende la última petición. Buscar en marcha sigue desde el sitio nuevo; ir fotograma a fotograma
+  pausa. Al llegar al final se para y se queda el último fotograma. Con la página oculta, se pausa.
+- El lienzo tiene los píxeles que se ven, sin pasar del tamaño del proyecto.
+- **Sin tarjeta gráfica** los fotogramas se convierten a RGBA antes de subirlos: mismos píxeles, menos espera.
+  Sin WebGL2, o si un archivo falta o no se puede leer, el monitor lo dice.
 - **Archivos que el dispositivo no puede decodificar**: hoy se rechazan al importar, con la causa. Desde la Fase 7
   el servidor podrá generar un proxy.
 
+**Medido** en un equipo de 4 núcleos **sin GPU** (WebGL por software), dos vídeos de 1080p30 visibles a la vez en un
+monitor de 810×456: entre 27 y 30 imágenes distintas por segundo, con esperas de hasta 0,1 s. Imagen y sonido difieren
+menos de 30 ms. Se repite con `E2E_PERF=1 pnpm exec playwright test fluidez`. Falta medirlo en teléfonos reales.
+
 ## 9. Exportación (Fase 6)
 
-| | Local | Servidor |
-|---|---|---|
-| Codificador | WebCodecs, si el dispositivo admite H.264 | FFmpeg nativo (libx264) |
-| Coste para FRAMECUT | Ninguno | CPU por minuto |
-| Límite | Memoria, batería, pestaña abierta | Cuota del plan |
+|                     | Local                                     | Servidor                |
+| ------------------- | ----------------------------------------- | ----------------------- |
+| Codificador         | WebCodecs, si el dispositivo admite H.264 | FFmpeg nativo (libx264) |
+| Coste para FRAMECUT | Ninguno                                   | CPU por minuto          |
+| Límite              | Memoria, batería, pestaña abierta         | Cuota del plan          |
 
 **Coherencia visual.** Reescribir cada efecto como filtro de FFmpeg haría que lo exportado no coincidiera con lo
 previsualizado. Propuesta: FFmpeg decodifica, codifica y mezcla audio; la imagen se compone con el mismo
@@ -282,7 +313,7 @@ queued → running → succeeded
    └────────┴────→ canceled
 ```
 
-- El worker renueva una reserva temporal (*lease*); si muere, otro recoge el trabajo.
+- El worker renueva una reserva temporal (_lease_); si muere, otro recoge el trabajo.
 - Progreso leído de `ffmpeg -progress`. Cancelar envía `SIGTERM` y borra temporales.
 - Un error permanente (archivo corrupto) no se reintenta.
 - Los segundos se reservan al encolar y se liquidan al terminar; un fallo los devuelve.
@@ -327,11 +358,11 @@ que el montador usaba para localizar cada corte.
   con la aplicación, sin peticiones a terceros.
 - **Símbolo**: un fotograma partido por un corte en diagonal, con las mitades desplazadas.
 
-| Ancho | Distribución |
-|---|---|
-| ≥ 1024 px | Medios · monitor · inspector arriba; timeline abajo. Paneles redimensionables y ocultables |
-| 640–1023 px | Monitor y panel lateral con pestañas; timeline abajo |
-| < 640 px | Monitor arriba; un panel visible y barra de pestañas inferior. En horizontal, lado a lado |
+| Ancho       | Distribución                                                                               |
+| ----------- | ------------------------------------------------------------------------------------------ |
+| ≥ 1024 px   | Medios · monitor · inspector arriba; timeline abajo. Paneles redimensionables y ocultables |
+| 640–1023 px | Monitor y panel lateral con pestañas; timeline abajo                                       |
+| < 640 px    | Monitor arriba; un panel visible y barra de pestañas inferior. En horizontal, lado a lado  |
 
 Accesibilidad: WCAG 2.2 AA; todo utilizable con teclado; `F6` recorre los paneles; objetivos táctiles de 44 px;
 se respeta `prefers-reduced-motion`.
@@ -344,15 +375,16 @@ navegador. El núcleo no contiene textos de interfaz: devuelve identificadores q
 
 ## 13. Plan de pruebas
 
-| Nivel | Herramienta | Qué cubre |
-|---|---|---|
-| Núcleo | Vitest | Tiempo exacto, esquema, y que `deshacer(ejecutar(doc)) = doc` para cada comando |
-| Datos | Vitest + `fake-indexeddb` | Repositorio, conflictos de revisión, documentos dañados |
-| Extremo a extremo | Playwright | Flujos reales en escritorio, tablet y móvil |
-| Accesibilidad | axe en Playwright | Cada pantalla y diálogo, más recorridos solo con teclado |
-| Motor (F2–F6) | Vitest + Playwright | Archivos generados con FFmpeg: códec, FPS variable, rotación, sin audio, corruptos |
-| Exportación (F6) | `ffprobe` + SSIM | Duración, FPS y códec exactos; fotogramas comparados con la previsualización |
-| Servidor (F7–F8) | pgTAP, Stripe CLI | Usuario A no accede a nada de B; webhooks repetidos, desordenados o falsos |
+| Nivel                    | Herramienta               | Qué cubre                                                                                              |
+| ------------------------ | ------------------------- | ------------------------------------------------------------------------------------------------------ |
+| Núcleo                   | Vitest                    | Tiempo exacto, esquema, y que `deshacer(ejecutar(doc)) = doc` para cada comando                        |
+| Datos                    | Vitest + `fake-indexeddb` | Repositorio, conflictos de revisión, documentos dañados                                                |
+| Extremo a extremo        | Playwright                | Flujos reales en escritorio, tablet y móvil                                                            |
+| Accesibilidad            | axe en Playwright         | Cada pantalla y diálogo, más recorridos solo con teclado                                               |
+| Motor (F2–F6)            | Vitest + Playwright       | Archivos generados con FFmpeg: códec, FPS variable, rotación, sin audio, corruptos                     |
+| Previsualización (F4–F5) | Playwright                | Píxeles de cada ajuste, efecto y transición; volumen, cortes y sincronía medidos en la salida de audio |
+| Exportación (F6)         | `ffprobe` + SSIM          | Duración, FPS y códec exactos; fotogramas comparados con la previsualización                           |
+| Servidor (F7–F8)         | pgTAP, Stripe CLI         | Usuario A no accede a nada de B; webhooks repetidos, desordenados o falsos                             |
 
 `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.
 Chromium es el único navegador probado hasta ahora; Safari y Firefox están pendientes y son
@@ -360,25 +392,25 @@ imprescindibles antes del lanzamiento, porque sus códecs difieren.
 
 ## 14. Fases y decisiones
 
-| Fase | Se cierra cuando… | Prioridad |
-|---|---|---|
-| 1 Diseño y navegación | Se crean, abren y conservan proyectos; el editor se adapta a los tres tamaños | Núcleo |
-| 2 Importación | Un archivo real entra con metadatos, miniatura y onda, y sigue ahí al recargar | Núcleo |
-| 3 Timeline | Se corta, recorta y mueve con precisión de fotograma, todo reversible | Núcleo |
-| 4 Previsualización | 1080p30 con dos pistas, fluido y con audio sincronizado | Núcleo |
-| 5 Audio, texto y efectos | Cada efecto se ve igual parado, en reproducción y con keyframes | Núcleo |
-| 6 Exportación | `ffprobe` confirma lo pedido y la imagen coincide con la previsualización | Núcleo |
-| 7 Cuentas y nube | Las pruebas de aislamiento entre usuarios pasan | Negocio |
-| 8 Suscripciones | El plan solo cambia por webhook y las cuotas se aplican en servidor | Negocio |
-| 9 IA | Por definir; subtítulos automáticos es la primera candidata | Expansión |
-| 10 Lanzamiento | Carga, auditoría de seguridad, copias restauradas de verdad, monitorización | Lanzamiento |
+| Fase                     | Se cierra cuando…                                                              | Prioridad   |
+| ------------------------ | ------------------------------------------------------------------------------ | ----------- |
+| 1 Diseño y navegación    | Se crean, abren y conservan proyectos; el editor se adapta a los tres tamaños  | Núcleo      |
+| 2 Importación            | Un archivo real entra con metadatos, miniatura y onda, y sigue ahí al recargar | Núcleo      |
+| 3 Timeline               | Se corta, recorta y mueve con precisión de fotograma, todo reversible          | Núcleo      |
+| 4 Previsualización       | 1080p30 con dos pistas, fluido y con audio sincronizado                        | Núcleo      |
+| 5 Audio, texto y efectos | Cada efecto se ve igual parado, en reproducción y con keyframes                | Núcleo      |
+| 6 Exportación            | `ffprobe` confirma lo pedido y la imagen coincide con la previsualización      | Núcleo      |
+| 7 Cuentas y nube         | Las pruebas de aislamiento entre usuarios pasan                                | Negocio     |
+| 8 Suscripciones          | El plan solo cambia por webhook y las cuotas se aplican en servidor            | Negocio     |
+| 9 IA                     | Por definir; subtítulos automáticos es la primera candidata                    | Expansión   |
+| 10 Lanzamiento           | Carga, auditoría de seguridad, copias restauradas de verdad, monitorización    | Lanzamiento |
 
 Decisiones que necesitan respuesta del propietario:
 
-| # | Decisión | Recomendación | Antes de |
-|---|---|---|---|
-| D1 | Dónde vive el código: el repositorio actual es **público** y compartido con otra app | Repositorio privado propio | Fase 7 |
-| D3 | Composición en servidor: mismos shaders, o filtros de FFmpeg | Mismos shaders: algo más de CPU, resultado fiel | Fase 6 |
-| D4 | Alojamiento del render: contenedores bajo demanda o servidor fijo | Bajo demanda: coste cero sin trabajos | Fase 6 |
-| D5 | Precios y límites de los cuatro planes | Con costes medidos en la Fase 6 | Fase 8 |
-| D6 | Licencias de patentes H.264/AAC en un producto comercial | Consulta con asesoría legal | Fase 8 |
+| #   | Decisión                                                                             | Recomendación                                   | Antes de |
+| --- | ------------------------------------------------------------------------------------ | ----------------------------------------------- | -------- |
+| D1  | Dónde vive el código: el repositorio actual es **público** y compartido con otra app | Repositorio privado propio                      | Fase 7   |
+| D3  | Composición en servidor: mismos shaders, o filtros de FFmpeg                         | Mismos shaders: algo más de CPU, resultado fiel | Fase 6   |
+| D4  | Alojamiento del render: contenedores bajo demanda o servidor fijo                    | Bajo demanda: coste cero sin trabajos           | Fase 6   |
+| D5  | Precios y límites de los cuatro planes                                               | Con costes medidos en la Fase 6                 | Fase 8   |
+| D6  | Licencias de patentes H.264/AAC en un producto comercial                             | Consulta con asesoría legal                     | Fase 8   |

@@ -345,9 +345,12 @@ test('con el dedo: todo mide al menos 44 px y cabe a 390 px', async ({ page, isM
   const controls = 'button, input:not([type="file"]), select, textarea';
   expect(await small(`[data-editor-panel="timeline"] :is(${controls})`)).toEqual([]);
 
-  // Con un clip seleccionado, el botón del corte no tapa su tirador de recorte.
+  // Con un clip seleccionado, el botón del corte no tapa su tirador de recorte, ni este su nombre.
   await clip(page, 'h264-aac.mp4').tap({ position: { x: 30, y: 8 } });
   const handle = await page.locator('[data-trim="end"]').first().boundingBox();
+  const start = await page.locator('[data-trim="start"]').first().boundingBox();
+  const name = await page.locator('[data-clip-id]').getByText('h264-aac.mp4').boundingBox();
+  expect(name?.x ?? 0).toBeGreaterThanOrEqual((start?.x ?? NaN) + (start?.width ?? NaN));
   const cut = await page.getByRole('button', { name: /^Añadir transición/ }).boundingBox();
   expect(cut?.x ?? 0).toBeGreaterThanOrEqual((handle?.x ?? NaN) + (handle?.width ?? NaN) - 1);
 

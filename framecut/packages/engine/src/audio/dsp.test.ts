@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { gainAt, resample, toStereo } from './dsp';
+import { gainReader, resample, toStereo } from './dsp';
 
 const one = () => 1;
 
@@ -32,13 +32,14 @@ describe('resample', () => {
   });
 });
 
-it('gainAt interpola y mantiene los extremos', () => {
+it('gainReader interpola y mantiene los extremos', () => {
   const points = [
     { time: 10, value: 0 },
     { time: 20, value: 1 },
     { time: 20, value: 0.5 },
   ];
-  expect([0, 10, 15, 19.99, 20, 99].map((t) => gainAt(points, t))).toEqual([
+  const gain = gainReader(points);
+  expect([0, 10, 15, 19.99, 20, 99].map(gain)).toEqual([
     0,
     0,
     0.5,
@@ -46,7 +47,8 @@ it('gainAt interpola y mantiene los extremos', () => {
     0.5,
     0.5,
   ]);
-  expect(gainAt([], 5)).toBe(1);
+  expect(gain(15)).toBe(0.5); // También volviendo atrás: cada canal empieza de nuevo.
+  expect(gainReader([])(5)).toBe(1);
 });
 
 it('toStereo reparte mono y 5.1', () => {

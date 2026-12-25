@@ -227,7 +227,10 @@ test('cambiar de distribución conserva la imagen', async ({ page, isMobile }) =
   await expect(page.getByRole('tab', { name: 'Medios' })).toBeVisible();
   await expectColor(page, 'verde');
   await page.setViewportSize({ width: 1440, height: 900 });
+  // La distribución nueva vuelve a crear los campos: escribir antes sería hacerlo en el que se va.
+  await expect(page.getByRole('tab', { name: 'Medios' })).toBeHidden();
   await seek(page, '2:10');
+  await expect(timecode(page)).toHaveText('00:00:02:10');
   await expectColor(page, 'azul');
   // El lienzo tiene los píxeles que se ven, con la proporción del proyecto.
   const [width, height, shown] = await monitor(page)

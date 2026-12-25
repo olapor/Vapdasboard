@@ -68,15 +68,3 @@ export function effectSize(size: Size, scale: number, limit: number): Size {
     height: Math.max(1, Math.round(size.height * factor)),
   };
 }
-
-/** Si la imagen, opaca, tapa por completo la salida. */
-export function coversFrame(image: Size, transform: LayerTransform, output: Size): boolean {
-  if (transform.opacity < 1 || transform.rotation % 180 !== 0) return false;
-  const size = contain(image, output);
-  // Media décima de píxel de margen para los errores de redondeo.
-  const covers = (length: number, shift: number, total: number) =>
-    length * transform.scale + 0.05 >= total * (1 + 2 * Math.abs(shift));
-  return (
-    covers(size.width, transform.x, output.width) && covers(size.height, transform.y, output.height)
-  );
-}

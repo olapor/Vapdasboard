@@ -101,6 +101,8 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
           className={cx(
             'absolute top-0.5 truncate rounded-sm px-1 text-xs',
             track.kind === 'video' ? 'left-1 max-w-[calc(100%-0.5rem)] bg-well/75' : 'inset-x-1',
+            // Los tiradores de recorte no deben tapar el principio del nombre.
+            selected && !track.locked && 'mx-1.5 pointer-coarse:mx-5.5',
           )}
         >
           {title}

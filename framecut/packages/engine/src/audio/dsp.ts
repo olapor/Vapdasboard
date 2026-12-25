@@ -61,13 +61,19 @@ export function resample(
   }
 }
 
-/** Volumen en un instante del tramo, en línea recta entre puntos. */
-export function gainAt(points: readonly GainPoint[], time: number): number {
-  const after = points.findIndex((point) => point.time > time);
-  if (after === 0) return points[0]?.value ?? 1;
-  const from = points.at(after === -1 ? -1 : after - 1);
-  const to = after === -1 ? undefined : points[after];
-  if (!from) return 1;
-  if (!to) return from.value;
-  return from.value + ((time - from.time) / (to.time - from.time)) * (to.value - from.value);
+/**
+ * Volumen a lo largo del tramo, en línea recta entre puntos. Recuerda por dónde va: con tiempos
+ * crecientes no recorre la lista en cada muestra.
+ */
+export function gainReader(points: readonly GainPoint[]): (time: number) => number {
+  let index = 0;
+  return (time) => {
+    if (time < (points[index]?.time ?? 0)) index = 0;
+    let to = points[index + 1];
+    while (to && to.time <= time) to = points[++index + 1];
+    const from = points[index];
+    if (!from) return 1;
+    if (!to || time <= from.time) return from.value;
+    return from.value + ((time - from.time) / (to.time - from.time)) * (to.value - from.value);
+  };
 }
