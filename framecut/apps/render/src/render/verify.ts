@@ -109,16 +109,17 @@ function expectedVideo({ settings, frames }: RenderPlan) {
   };
 }
 
-const expectedAudio = ({ samples, document }: RenderPlan) =>
-  samples > 0
-    ? { codec_name: 'aac', sample_rate: document.settings.sampleRate, channels: 2 }
-    : undefined;
+const expectedAudio = ({ document }: RenderPlan) => ({
+  codec_name: 'aac',
+  sample_rate: document.settings.sampleRate,
+  channels: 2,
+});
 
 function mismatches(
   actual: Record<string, unknown> | undefined,
-  expected: Record<string, string | number> | undefined,
+  expected: Record<string, string | number>,
 ): string[] {
-  if (!actual || !expected) return actual === expected ? [] : ['pista de más o de menos'];
+  if (!actual) return ['falta una pista'];
   return Object.entries(expected).flatMap(([field, value]) =>
     actual[field] === value ? [] : [`${field}: ${String(actual[field])} en vez de ${value}`],
   );

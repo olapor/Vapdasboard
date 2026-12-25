@@ -1,8 +1,12 @@
 import '@fontsource-variable/archivo/wdth.css';
 import { audioSegments, frameDuration } from '@framecut/core';
-import { createAudioMixer, createSceneRenderer, RenderError } from '@framecut/engine';
+import {
+  createAudioMixer,
+  createNv12Reader,
+  createSceneRenderer,
+  RenderError,
+} from '@framecut/engine';
 import type { LoadMedia, SourceProblem } from '@framecut/engine';
-import { frameBytes } from '../protocol';
 import type { PageApi, PageJob, PageOutcome, TrackName } from '../protocol';
 
 /** Existe porque Chromium se abre con `--expose-gc`. */
@@ -22,7 +26,7 @@ async function renderJob(job: PageJob): Promise<PageOutcome> {
   // Sin sus fuentes, los textos saldrían con otra letra: mejor fallar que exportarlos así.
   await Promise.all([...document.fonts].map((font) => font.load()));
   try {
-    await Promise.all([renderVideo(job, load), job.samples > 0 && renderAudio(job, load)]);
+    await Promise.all([renderVideo(job, load), renderAudio(job, load)]);
     return { ok: true };
   } catch (error) {
     if (error instanceof MediaProblem) {
@@ -48,25 +52,21 @@ async function renderVideo(
   const { width, height, frameRate } = settings;
   const canvas = new OffscreenCanvas(width, height);
   const renderer = createSceneRenderer({ canvas, load });
-  const pixels = new Uint8Array(frameBytes(settings));
+  // El mismo contexto que ya usa el compositor. Si no le cabe, Chromium reduce el lienzo sin avisar.
+  const gl = canvas.getContext('webgl2');
+  if (gl?.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) {
+    throw new RenderError('webgl-unavailable');
+  }
+  const reader = createNv12Reader(gl, width, height);
   const step = frameDuration(frameRate);
   const send = sender('video');
   for (let index = 0; index < frames; index++) {
     assertReadable(await renderer.renderNext(project, index * step));
-    readPixels(canvas, pixels);
-    await send(pixels);
+    // Justo después de dibujar: el lienzo no conserva su contenido.
+    await send(reader.read().data);
   }
   await send.flush();
   renderer.dispose();
-}
-
-/** Hay que llamarla justo después de dibujar: el lienzo no conserva su contenido. */
-function readPixels(canvas: OffscreenCanvas, pixels: Uint8Array): void {
-  const gl = canvas.getContext('webgl2');
-  if (!gl) throw new RenderError('webgl-unavailable');
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
-  if (gl.isContextLost()) throw new RenderError('context-lost');
 }
 
 async function renderAudio(

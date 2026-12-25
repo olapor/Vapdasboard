@@ -28,6 +28,7 @@ import {
   temporaryFolder,
   until,
 } from './render-helpers';
+import type { ProcessInfo } from './render-helpers';
 
 const codeOf = (promise: Promise<unknown>) =>
   promise.then(
@@ -111,22 +112,28 @@ describe('límites y cancelación', () => {
     onStarted: () => void = () => undefined,
   ) => {
     const before = new Set((await descendants(process.pid)).map(({ pid }) => pid));
-    let running: Awaited<ReturnType<typeof descendants>> = [];
-    const result = codeOf(
+    // Se anotan todo el rato: con la máquina cargada, un límite puede saltar antes del primer
+    // fotograma.
+    const seen = new Map<string, ProcessInfo>();
+    const timer = setInterval(() => {
+      void descendants(process.pid).then((all) => {
+        for (const info of all) {
+          if (!before.has(info.pid)) seen.set(`${info.pid}@${info.started}`, info);
+        }
+      });
+    }, 30);
+    let started = false;
+    const code = await codeOf(
       render(await benchmarkProject(), exportSettings({ width: 1920, height: 1080 }), {
         sources: ['hd30'],
         ...options,
         onProgress: () => {
-          if (running.length > 0) return;
-          running = [{ pid: 0, parent: 0, started: '', name: 'pendiente' }];
-          void descendants(process.pid).then((all) => {
-            running = all.filter(({ pid }) => !before.has(pid));
-            onStarted();
-          });
+          if (!started) onStarted();
+          started = true;
         },
       }),
-    );
-    const code = await result;
+    ).finally(() => clearInterval(timer));
+    const running = [...seen.values()];
     const names = running.map(({ name }) => name);
     expect(names).toContain('ffmpeg');
     expect(names.filter((name) => name.startsWith('chrome')).length).toBeGreaterThan(2);
@@ -147,7 +154,7 @@ describe('límites y cancelación', () => {
 
   test('pasarse de tiempo o de memoria lo detiene, y no se reintenta', async () => {
     expect(await interrupted({ limits: { jobTimeoutSeconds: 4 } })).toBe('time-exceeded');
-    expect(await interrupted({ limits: { maxMemoryBytes: 50 * 1024 ** 2 } })).toBe(
+    expect(await interrupted({ limits: { maxMemoryBytes: 150 * 1024 ** 2 } })).toBe(
       'memory-exceeded',
     );
   });
@@ -164,30 +171,34 @@ describe('límites y cancelación', () => {
 
 describe('procesos que fallan', () => {
   test.each([
-    ['ffmpeg', 'encoder-failed (pasajero)'],
-    ['chrome-headless', 'browser-failed (pasajero)'],
-  ])('si %s muere a mitad, se sabe quién ha sido y no queda nada', async (victim, expected) => {
-    const document = await benchmarkProject();
-    let started: Awaited<ReturnType<typeof descendants>> = [];
-    let killed = false;
-    const attempt = render(document, exportSettings({ width: 1280, height: 720 }), {
-      sources: ['hd30'],
-      onProgress: () => {
-        if (killed) return;
-        killed = true;
-        void descendants(process.pid).then((all) => {
-          started = all;
-          // De Chromium, el proceso de la página: el último que se abre.
-          const target = all.filter(({ name }) => victim.startsWith(name.slice(0, 6))).at(-1);
-          if (target) process.kill(target.pid, 'SIGKILL');
-        });
-      },
-    });
-    expect(await codeOf(attempt)).toBe(expected);
-    const own = started.filter(({ name }) => /^(ffmpeg|chrome)/.test(name));
-    expect(own.length).toBeGreaterThan(3);
-    await until(async () => (await survivors(own)).length === 0, 5);
-  });
+    ['pipe:3', 'encoder-failed (pasajero)'],
+    ['--type=renderer', 'browser-failed (pasajero)'],
+  ])(
+    'si muere a mitad el proceso con %s, se sabe quién ha sido y no queda nada',
+    async (victim, expected) => {
+      const document = await benchmarkProject();
+      let started: Awaited<ReturnType<typeof descendants>> = [];
+      let killed = false;
+      const attempt = render(document, exportSettings({ width: 1280, height: 720 }), {
+        sources: ['hd30'],
+        onProgress: () => {
+          if (killed) return;
+          killed = true;
+          void descendants(process.pid).then(async (all) => {
+            started = all;
+            for (const { pid } of all) {
+              const command = await readFile(`/proc/${pid}/cmdline`, 'latin1').catch(() => '');
+              if (command.includes(victim)) process.kill(pid, 'SIGKILL');
+            }
+          });
+        },
+      });
+      expect(await codeOf(attempt)).toBe(expected);
+      const own = started.filter(({ name }) => /^(ffmpeg|chrome)/.test(name));
+      expect(own.length).toBeGreaterThan(3);
+      await until(async () => (await survivors(own)).length === 0, 5);
+    },
+  );
 
   test('si la página se queda parada, se corta', async () => {
     const script = 'globalThis.renderJob = () => new Promise(() => undefined);';

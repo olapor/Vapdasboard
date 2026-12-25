@@ -7,7 +7,7 @@
   },
   "scripts": {
     "dev": "pnpm --filter @framecut/web dev",
-    "build": "pnpm --filter @framecut/web build",
+    "build": "pnpm -r build",
     "start": "pnpm --filter @framecut/web start",
     "typecheck": "pnpm -r typecheck",
     "lint": "pnpm -r lint",

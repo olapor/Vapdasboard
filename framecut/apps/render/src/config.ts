@@ -16,7 +16,8 @@ const renderFields = {
   RENDER_CHROMIUM_PATH: z.string().min(1).optional(),
   /** Solo se debe quitar en desarrollo: es lo que contiene un archivo que explote un fallo. */
   RENDER_CHROMIUM_SANDBOX: z.stringbool().default(true),
-  RENDER_X264_PRESET: z.enum(PRESETS).default('veryfast'),
+  /** Componer cuesta mucho más que codificar: uno más rápido apenas ahorra y se ve peor. */
+  RENDER_X264_PRESET: z.enum(PRESETS).default('medium'),
   /** Hilos de cada FFmpeg. Cero, los que decida x264. */
   RENDER_X264_THREADS: z.coerce.number().int().min(0).default(0),
   RENDER_MAX_DURATION_SECONDS: positive.default(3600),

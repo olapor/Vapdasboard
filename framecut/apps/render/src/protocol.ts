@@ -5,7 +5,7 @@ export interface PageJob {
   document: ProjectDocument;
   settings: ExportSettings;
   frames: number;
-  /** Muestras por canal, o cero si el proyecto no tiene sonido. */
+  /** Muestras por canal. */
   samples: number;
   /** Recurso de cada archivo entregado a la página, en el mismo orden. */
   assetIds: string[];
@@ -22,9 +22,12 @@ export interface PageApi {
 
 export type TrackName = 'video' | 'audio';
 
-/** RGBA, con la primera fila abajo, como lo entrega WebGL. */
-export const frameBytes = ({ width, height }: Pick<ExportSettings, 'width' | 'height'>) =>
-  width * height * 4;
+/** Bytes por fila de NV12: el motor los entrega de cuatro en cuatro. */
+export const rowBytes = ({ width }: Pick<ExportSettings, 'width'>) => Math.ceil(width / 4) * 4;
+
+/** NV12: todas las filas de luma y después la mitad de croma. */
+export const frameBytes = (size: Pick<ExportSettings, 'width' | 'height'>) =>
+  rowBytes(size) * size.height * 1.5;
 
 /** Dos canales intercalados en coma flotante de 32 bits. */
 export const SAMPLE_BYTES = 8;

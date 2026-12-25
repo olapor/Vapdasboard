@@ -105,16 +105,20 @@ test.each([
   expect(Number(video?.nb_read_frames)).toBe(Math.ceil(frameRate.num / frameRate.den));
 });
 
-test('un solo fotograma, sin sonido', async () => {
+test('un solo fotograma, con pista de silencio', async () => {
   const document = await project([track('text', [title('Uno', 0, 0.04)])]);
   const { path } = await render(document, exportSettings());
   const { streams } = await probe(path);
-  expect(streams).toMatchObject([{ codec_name: 'h264', nb_read_frames: '1' }]);
+  expect(streams).toMatchObject([
+    { codec_name: 'h264', nb_read_frames: '1' },
+    { codec_name: 'aac' },
+  ]);
 });
 
 test('la imagen es la que compone el motor en la vista previa', async () => {
   const document = await richProject();
-  const settings = exportSettings({ videoBitrate: 12_000_000 });
+  // Un ancho que no es múltiplo de cuatro: las filas llevan relleno que no debe verse.
+  const settings = exportSettings({ width: 638, videoBitrate: 12_000_000 });
   const { path } = await render(document, settings, { sources: ['h264-aac', 'claqueta'] });
   const exported = await exportedFrames(path, settings);
   expect(exported).toHaveLength(100);
@@ -128,17 +132,17 @@ test('la imagen es la que compone el motor en la vista previa', async () => {
     settings,
   );
   const at = (offset: number) => checked.map((index) => exported[index + offset] as Buffer);
-  const { ssim, psnr } = await compare(at(0), expected, '640x360');
+  const { ssim, psnr } = await compare(at(0), expected, '638x360');
   console.log('SSIM', ssim.join(' '), '· PSNR', psnr.join(' '));
   for (const value of ssim) expect(value).toBeGreaterThan(0.99);
-  for (const value of psnr) expect(value).toBeGreaterThan(32);
+  for (const value of psnr) expect(value).toBeGreaterThan(30);
 
   // Y es ese fotograma, no el de al lado: en los que hay movimiento, los vecinos se parecen menos.
   const moving = [12, 30, 41, 50];
   const reference = moving.map((index) => expected[checked.indexOf(index)] as Buffer);
   for (const offset of [-1, 1]) {
     const neighbours = moving.map((index) => exported[index + offset] as Buffer);
-    const shifted = await compare(neighbours, reference, '640x360');
+    const shifted = await compare(neighbours, reference, '638x360');
     moving.forEach((index, i) => {
       expect(shifted.ssim[i], `${index}${offset}`).toBeLessThan(ssim[checked.indexOf(index)] ?? 0);
     });

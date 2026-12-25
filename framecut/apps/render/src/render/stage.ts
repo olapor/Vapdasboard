@@ -16,7 +16,7 @@ export interface StageOptions {
   page: PageFiles;
   plan: RenderPlan;
   video: Writable;
-  audio: Writable | undefined;
+  audio: Writable;
   onFrame: (sent: number) => void;
   /** Chromium ha intentado salir de este servidor. */
   onBlocked: () => void;
@@ -130,7 +130,7 @@ type Receive = (request: IncomingMessage, index: number) => Promise<boolean>;
  * los ha admitido: es lo que frena a la página.
  */
 function receiver(
-  pipe: Writable | undefined,
+  pipe: Writable,
   total: number,
   blockBytes?: () => number,
   onBlock?: (received: number) => void,
@@ -139,7 +139,7 @@ function receiver(
   let received = 0;
   return async (request, index) => {
     const bytes = Number(request.headers['content-length']);
-    if (!pipe || index !== next || !(bytes > 0)) return false;
+    if (index !== next || !(bytes > 0)) return false;
     if (blockBytes && bytes !== blockBytes()) return false;
     const units = blockBytes ? 1 : bytes;
     if (received + units > total) return false;

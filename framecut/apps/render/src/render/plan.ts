@@ -3,7 +3,6 @@ import {
   exportSettingsSchema,
   FLICKS_PER_SECOND,
   frameDuration,
-  audioSegments,
   parseProjectDocument,
 } from '@framecut/core';
 import type { Asset, ExportSettings, ProjectDocument } from '@framecut/core';
@@ -23,7 +22,7 @@ export interface RenderPlan {
   document: ProjectDocument;
   settings: ExportSettings;
   frames: number;
-  /** Muestras por canal. Cero si nada suena: el archivo sale sin pista de sonido. */
+  /** Muestras por canal. Siempre hay pista de sonido, aunque sea silencio, como en el navegador. */
   samples: number;
   /** Recursos que se van a ver o a oír. */
   assets: Asset[];
@@ -47,7 +46,7 @@ export function planRender(input: unknown, options: unknown, limits: RenderLimit
     document,
     settings,
     frames,
-    samples: audioSegments(document).length > 0 ? Math.ceil(duration / sampleFlicks) : 0,
+    samples: Math.round(duration / sampleFlicks),
     assets: usedAssets(document),
   };
 }
