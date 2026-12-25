@@ -6,9 +6,12 @@ exportación desde el navegador.**
 Hoy se pueden importar vídeo, audio e imágenes; montarlos en varias pistas; añadir títulos, transiciones, color,
 efectos, fundidos y animaciones; reproducir el resultado con sonido, y exportarlo a MP4 (H.264 y AAC). Todo se deshace y
 se guarda solo. El vídeo se crea en el propio dispositivo, con la pestaña abierta, y su velocidad depende de él. Los
-proyectos se guardan únicamente en el navegador donde se crean. Solo se ha probado en Chromium.
+proyectos se guardan únicamente en el navegador donde se crean; con «Guardar copia» y «Abrir copia» pasan a otro
+dispositivo. Se puede instalar y usar sin conexión. Solo se ha probado en Chromium.
 
 La nube está preparada pero sin conectar: [puesta en marcha](./docs/puesta-en-marcha-nube.md).
+El servicio que exporta en el servidor está en [apps/render](./apps/render/README.md). Funciona en local; todavía no está
+conectado a la aplicación.
 
 La arquitectura, las fases y las decisiones pendientes están en [ARCHITECTURE.md](./ARCHITECTURE.md).
 

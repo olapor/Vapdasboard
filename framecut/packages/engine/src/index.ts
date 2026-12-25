@@ -15,3 +15,5 @@ export { ExportError } from './export/export-error';
 export type { ExportErrorCode } from './export/export-error';
 export { findVideoEncoding } from './export/video-encoding';
 export type { VideoEncoding } from './export/video-encoding';
+export { createNv12Reader } from './export/nv12-reader';
+export type { Nv12Reader } from './export/nv12-reader';

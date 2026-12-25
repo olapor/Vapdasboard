@@ -3,7 +3,8 @@
 Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
 fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
 
-**Estado actual: fases 1 a 5 terminadas, y de la 6, la exportación local.**
+**Estado actual: fases 1 a 5 terminadas. De la 6, la exportación local y el servicio de render, que espera a la nube de la
+Fase 7 para atender a usuarios.**
 
 ---
 
@@ -71,21 +72,22 @@ framecut/
 │  │     └─ commands/       Comandos e historial (deshacer/rehacer)
 │  ├─ engine/               Leer, componer, mezclar y exportar sobre WebCodecs y WebGL2. Sin React
 │  └─ cloud/                Lógica de servidor: R2, análisis de archivos, planes y Stripe
-├─ supabase/migrations/     Tablas, RLS y funciones de Postgres
 ├─ apps/
-│  └─ web/                  Aplicación Next.js
-│     ├─ src/app/           Rutas (solo composición, sin lógica)
-│     ├─ src/features/      projects/ · editor/
-│     ├─ src/data/          Repositorio de proyectos (IndexedDB hoy, nube en Fase 7)
-│     ├─ src/i18n/          Textos en español e inglés
-│     ├─ src/ui/            Componentes base de la identidad visual
-│     └─ e2e/               Pruebas Playwright
+│  ├─ web/                  Aplicación Next.js
+│  │   ├─ src/app/           Rutas (solo composición, sin lógica)
+│  │   ├─ src/features/      projects/ · editor/
+│  │   ├─ src/data/          Repositorio de proyectos (IndexedDB hoy, nube en Fase 7)
+│  │   ├─ src/i18n/          Textos en español e inglés
+│  │   ├─ src/ui/            Componentes base de la identidad visual
+│  │   └─ e2e/               Pruebas Playwright
+│  └─ render/               Servicio de exportación: Node, Chromium y FFmpeg nativo. Con su Dockerfile
+├─ supabase/migrations/     SQL de cuentas, proyectos, archivos, cuotas y cola de exportación
 │
 │  Previsto, todavía no existe:
-└─ apps/render-worker/      Fase 6. Servicio Node + FFmpeg nativo en contenedor
+└─ API, cuentas y pagos     Fases 7 y 8
 ```
 
-Regla de dependencias: `web → engine → core`, `render-worker → engine → core` y `cloud → core`. Nunca al revés.
+Regla de dependencias: `web → engine → core`, `render → engine → core` y `cloud → core`. Nunca al revés.
 
 ### Rutas
 
@@ -242,6 +244,11 @@ Construida y probada en local contra Postgres; la aplicación todavía no la usa
 - **Borrado.** Un archivo se elimina con el último proyecto que lo usa. Cada fila borrada anota su objeto en la cola. Una cuenta con
   una suscripción viva no se puede borrar: se le seguiría cobrando.
 
+`render_jobs` ya existe (`supabase/migrations`). Además de lo anterior guarda la reserva (`lease_token`,
+`lease_expires_at`), `run_after` y la clave de salida. Las restricciones impiden estados incoherentes: solo un trabajo en
+marcha tiene reserva, solo uno terminado tiene salida y solo uno fallido tiene código de error. El dueño lee sus filas,
+pero no todas las columnas: hay que pedirlas por su nombre, porque `select *` se rechaza.
+
 ### 6.4 Archivos importados (Fase 2)
 
 El documento describe cada archivo (`Asset`); el archivo está en IndexedDB, en el almacén `media`, con la misma
@@ -351,26 +358,56 @@ codificadores de hardware y en teléfonos reales.
 
 ### Servidor
 
-**Coherencia visual.** Reescribir cada efecto como filtro de FFmpeg haría que lo exportado no coincidiera con lo
-previsualizado. Propuesta: FFmpeg decodifica, codifica y mezcla audio; la imagen se compone con el mismo
-FrameGraph y los mismos shaders que el navegador. Requiere tu confirmación antes de la Fase 6 (§14).
+El servicio está en `apps/render`. Se puede usar ya en local; atender a usuarios depende de los originales en la nube
+(Fase 7). Lo que cambiará entonces es la implementación de `MediaStorage`: hoy es una carpeta en disco.
 
-**Cola.** Sobre Postgres (`SELECT … FOR UPDATE SKIP LOCKED`), sin añadir Redis.
+**Coherencia visual.** Chromium sin interfaz compone con `createSceneRenderer` y `renderNext`, lee el lienzo con el mismo
+conversor a NV12 que la exportación local y mezcla con `createAudioMixer`. FFmpeg solo codifica. Reescribir los efectos
+como filtros suyos habría dado otra imagen.
+
+```
+documento ─► validar y limitar ─► Chromium (página local) ─► servidor local ─► FFmpeg ─► ffprobe ─► almacén
+                                   compone y mezcla          sin guardar       x264+AAC   verifica
+```
+
+- **Sin película en memoria ni en disco.** La página envía un fotograma mientras compone el siguiente y no pasa de ahí: el
+  servidor responde cuando FFmpeg lo ha aceptado. Solo se escribe el MP4.
+- **Se comprueba antes de darlo por bueno**: códecs, perfil, tamaño, fps, fotogramas, duraciones, color e índice delante.
+- **Procesos.** Un Chromium por trabajo. Al terminar, cancelar o fallar se cierran él y FFmpeg y se borra la carpeta
+  temporal; si matan al worker, los dos acaban solos y el siguiente arranque borra lo que quedara.
+
+**Cola.** Sobre Postgres (`SELECT … FOR UPDATE SKIP LOCKED`), sin Redis. Tabla en §6.3.
 
 ```
 queued → running → succeeded
-   │        ├────→ failed ──(error transitorio, máx. 3 intentos con espera creciente)──→ queued
+   │        ├────→ failed
+   │        ├────→ queued     fallo pasajero o worker caído, con espera creciente; apagado, sin ella
    └────────┴────→ canceled
 ```
 
-- El worker renueva una reserva temporal (_lease_); si muere, otro recoge el trabajo.
-- Progreso leído de `ffmpeg -progress`. Cancelar envía `SIGTERM` y borra temporales.
-- Un error permanente (archivo corrupto) no se reintenta.
-- Los segundos se reservan al encolar y se liquidan al terminar; un fallo los devuelve.
+- Cada intento tiene una **reserva** con clave propia y caducidad. Toda escritura la exige, en una sola sentencia: quien la
+  ha perdido no puede cambiar nada. La clave forma parte de la ruta de salida, así que tampoco pisa el archivo de otro.
+- El **latido** (5 s) renueva la reserva y guarda el progreso en la misma escritura. Si el trabajo se ha cancelado, no
+  renueva nada, y el worker lo detiene.
+- **Reintentos** solo de fallos pasajeros, hasta 3 intentos: 30 s, 2 min… Un documento no válido, un medio ilegible o un
+  límite superado fallan a la primera. Al trabajo se guarda un código; el detalle, solo en los registros.
+- `SIGTERM` devuelve el trabajo a la cola sin gastar un intento.
+- Previsto en la Fase 8: reservar los segundos de la cuota al encolar y liquidarlos al terminar.
 
-**Dependencia entre fases.** El render en servidor necesita los originales en la nube, que llegan en la Fase 7. Por eso
-la Fase 6 entrega la exportación local completa y el worker probado en contenedor con archivos locales; se
-conecta a usuarios reales al cerrar la Fase 7.
+**Seguridad.** Los medios solo los abre Chromium, con su aislamiento activado; FFmpeg recibe píxeles y muestras. Chromium
+usa como proxy el servidor local del trabajo, que rechaza todo lo que no sea su página: no alcanza internet ni otros
+puertos de la máquina. Ese servidor escucha en `127.0.0.1`, en un puerto y una ruta al azar. Los programas se lanzan sin
+intérprete, sin variables con claves, y con límites de tiempo, de inactividad y de memoria.
+
+**Medido** en 4 núcleos compartidos con otras tareas y **sin GPU**, 10 s a 1080p30 y 8 Mb/s, preajuste `medium`:
+
+| Proyecto                                   | Tiempo | CPU por minuto exportado | Memoria máxima |
+| ------------------------------------------ | ------ | ------------------------ | -------------- |
+| Un vídeo sin ajustes                       | 38 s   | 11 min                   | 1,0 GB         |
+| Dos vídeos con color, transición y título  | 52 s   | 17 min                   | 1,1 GB         |
+
+El 85 % es Chromium imitando la tarjeta gráfica. Frente a lo que dibuja la vista previa, la luminancia da un SSIM de 0,995
+o más a 12 Mb/s y 638×360. Falta probarlo con GPU y construir la imagen del contenedor.
 
 ## 10. Persistencia
 
@@ -471,7 +508,7 @@ Decisiones que necesitan respuesta del propietario:
 | #   | Decisión                                                                             | Recomendación                                   | Antes de |
 | --- | ------------------------------------------------------------------------------------ | ----------------------------------------------- | -------- |
 | D1  | Dónde vive el código: el repositorio actual es **público** y compartido con otra app | Repositorio privado propio                      | Fase 7   |
-| D3  | Composición en servidor: mismos shaders, o filtros de FFmpeg                         | Mismos shaders: algo más de CPU, resultado fiel | Fase 6   |
+| D3  | Composición en servidor: mismos shaders, o filtros de FFmpeg                         | **Resuelta: mismos shaders** (§9)               | Fase 6   |
 | D4  | Alojamiento del render: contenedores bajo demanda o servidor fijo                    | Bajo demanda: coste cero sin trabajos           | Fase 6   |
 | D5  | Precios y límites de los cuatro planes                                               | Con costes medidos en la Fase 6                 | Fase 8   |
 | D6  | Licencias de patentes H.264/AAC en un producto comercial                             | Consulta con asesoría legal                     | Fase 8   |

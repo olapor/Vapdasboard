@@ -21,6 +21,49 @@ importers:
         specifier: ~6.0.3
         version: 6.0.3
 
+  apps/render:
+    dependencies:
+      pg:
+        specifier: ^8.23.1
+        version: 8.23.1
+      playwright-core:
+        specifier: 1.63.0
+        version: 1.63.0
+    devDependencies:
+      '@fontsource-variable/archivo':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@framecut/core':
+        specifier: workspace:*
+        version: link:../../packages/core
+      '@framecut/engine':
+        specifier: workspace:*
+        version: link:../../packages/engine
+      '@types/node':
+        specifier: ^22.20.8
+        version: 22.20.8
+      '@types/pg':
+        specifier: ^8.23.1
+        version: 8.23.1
+      eslint:
+        specifier: ^9.39.5
+        version: 9.39.5(jiti@2.7.0)
+      typescript:
+        specifier: ~6.0.3
+        version: 6.0.3
+      typescript-eslint:
+        specifier: ^8.77.0
+        version: 8.77.0(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
+      vite:
+        specifier: ^8.4.6
+        version: 8.4.6(@types/node@22.20.8)(jiti@2.7.0)
+      vitest:
+        specifier: ^5.1.2
+        version: 5.1.2(@types/node@22.20.8)(vite@8.4.6(@types/node@22.20.8)(jiti@2.7.0))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
+
   apps/web:
     dependencies:
       '@fontsource-variable/archivo':

@@ -9,3 +9,4 @@ playwright-report/
 !.env.example
 # Se genera al compilar.
 apps/web/public/sw.js
+dist/

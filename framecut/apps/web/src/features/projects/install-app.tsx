@@ -17,7 +17,8 @@ export function InstallApp() {
         variant="secondary"
         onClick={() => (state === 'ready' ? install() : setHelpOpen(true))}
       >
-        <MonitorDown className="size-4" aria-hidden="true" /> {t.install.action}
+        <MonitorDown className="size-4" aria-hidden="true" />
+        <span className="max-[25rem]:sr-only">{t.install.action}</span>
       </Button>
       <Dialog open={helpOpen} onOpenChange={setHelpOpen} title={t.install.iosTitle}>
         <p className="text-base">{t.install.iosBody}</p>
