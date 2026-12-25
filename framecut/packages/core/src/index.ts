@@ -8,6 +8,7 @@ export * from './project/create';
 export * from './project/parse';
 export * from './commands/history';
 export type { ClipSection } from './commands/clip-commands';
+export * from './export/settings';
 export * from './frame/audio';
 export * from './frame/evaluate';
 export * from './frame/graph';
