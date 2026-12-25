@@ -2,7 +2,7 @@ import { createSceneRenderer, RenderError } from '@framecut/engine';
 import type { SceneRenderer, SourceProblem } from '@framecut/engine';
 import type { ProjectDocument } from '@framecut/core';
 import { mediaStore } from '@/data';
-import { loadFonts } from './fonts';
+import { loadDocumentFonts, registerFonts } from './fonts';
 import type { FontFile } from './fonts';
 
 export type RenderRequest =
@@ -27,7 +27,8 @@ type Job = Extract<RenderRequest, { type: 'render' }>;
 const post = (response: RenderResponse) => self.postMessage(response);
 
 let renderer: SceneRenderer | undefined;
-let fontsReady: Promise<unknown> = Promise.resolve();
+/** Último documento cuyas letras ya están cargadas. */
+let lettered: ProjectDocument | undefined;
 let project: ProjectDocument | undefined;
 /** Solo se guarda la última petición: al buscar, las intermedias que no dé tiempo a dibujar sobran. */
 let next: Job | undefined;
@@ -71,23 +72,27 @@ function init(canvas: OffscreenCanvas, fonts: FontFile[]) {
     post({ type: 'unsupported' });
     return;
   }
-  // Sin su letra se usa otra del sistema: es mejor que no ver nada.
-  fontsReady = loadFonts(fonts).catch(() => undefined);
+  registerFonts(fonts);
   post({ type: 'ready' });
 }
 
 async function work() {
   if (busy) return;
   busy = true;
-  await fontsReady;
   while (next && renderer && project) {
     const job = next;
     next = undefined;
+    const document = project;
+    if (document !== lettered) {
+      // Sin su letra se usa otra del sistema: es mejor que no ver nada.
+      await loadDocumentFonts(document).catch(() => undefined);
+      lettered = document;
+    }
     renderer.resize(job.width, job.height);
     try {
       const result = job.live
-        ? await renderer.renderLive(project, job.time)
-        : { drawn: true, problems: await renderer.render(project, job.time) };
+        ? await renderer.renderLive(document, job.time)
+        : { drawn: true, problems: await renderer.render(document, job.time) };
       post({ type: 'rendered', id: job.id, ...result });
     } catch (error) {
       // Al recuperar el contexto se pide otra vez la imagen.

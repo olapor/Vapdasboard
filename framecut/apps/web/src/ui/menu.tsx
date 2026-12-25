@@ -21,7 +21,7 @@ export function MenuContent(props: ComponentProps<typeof DropdownMenu.Content>) 
       <DropdownMenu.Content
         align="end"
         sideOffset={4}
-        className="z-50 min-w-52 rounded-box border border-line bg-raised p-1"
+        className="z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-52 overflow-y-auto rounded-box border border-line bg-raised p-1"
         {...props}
       />
     </DropdownMenu.Portal>

@@ -4,7 +4,7 @@ import { assetSchema } from './asset';
 import { clipEnd, clipSchema } from './clip';
 import { contiguousPairs, maxTransition, transitionSchema } from './transition';
 
-export const SCHEMA_VERSION = 2;
+export const SCHEMA_VERSION = 3;
 
 export const MIN_DIMENSION = 16;
 export const MAX_DIMENSION = 7680;

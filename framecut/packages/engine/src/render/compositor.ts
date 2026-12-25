@@ -1,34 +1,44 @@
+import { curveTable, framedSize, IDENTITY_TRANSFORM } from '@framecut/core';
 import type {
+  BlendMode,
   ClipLayer,
-  ColorAdjustments,
   FrameGraph,
+  FrameLayer,
+  Framing,
   LayerEffect,
-  TextStyle,
   TransitionLayer,
+  ToneCurves,
   TransitionType,
 } from '@framecut/core';
 import { LruCache } from '../lru-cache';
 import {
-  contain,
   effectSize,
   FULL_FRAME,
   layerMatrix,
   orientationMatrix,
+  sourceMatrix,
   type QuarterTurn,
   type Size,
 } from './geometry';
 import { buildMipmaps, createProgram, createSurfacePool, createTexture } from './gl';
 import type { Gl, Program, Surface } from './gl';
 import {
+  ABERRATION_FRAGMENT,
+  BLEND_FRAGMENT,
   BLUR_FRAGMENT,
+  GLITCH_FRAGMENT,
+  GLOW_FRAGMENT,
   GRAIN_FRAGMENT,
   LAYER_FRAGMENT,
   MONOCHROME_FRAGMENT,
+  PIXELATE_FRAGMENT,
   QUAD_VERTEX,
+  SHARPEN_FRAGMENT,
   TRANSITION_FRAGMENT,
   VIGNETTE_FRAGMENT,
 } from './shaders';
 import { rasterizeText } from './text-image';
+import { countLetters } from './text-layout';
 
 export type RenderErrorCode =
   /** Este navegador no ofrece WebGL2 aquí. */
@@ -89,17 +99,61 @@ export interface CompositorOptions {
   onRestored?: () => void;
 }
 
-const TRANSITIONS: Record<TransitionType, number> = {
-  dissolve: 0,
-  'dip-to-black': 1,
-  'wipe-left': 2,
-  'slide-left': 3,
+const LEFT = { u_direction: [-1, 0] };
+const RIGHT = { u_direction: [1, 0] };
+const UP = { u_direction: [0, -1] };
+const DOWN = { u_direction: [0, 1] };
+
+const TRANSITIONS: Record<TransitionType, Record<string, number | readonly number[]>> = {
+  dissolve: { u_type: 0 },
+  'dip-to-black': { u_type: 1, u_through: [0, 0, 0] },
+  'dip-to-white': { u_type: 1, u_through: [1, 1, 1] },
+  'wipe-left': { u_type: 2, ...LEFT },
+  'wipe-right': { u_type: 2, ...RIGHT },
+  'wipe-up': { u_type: 2, ...UP },
+  'wipe-down': { u_type: 2, ...DOWN },
+  'slide-left': { u_type: 3, ...LEFT },
+  'slide-right': { u_type: 3, ...RIGHT },
+  'slide-up': { u_type: 3, ...UP },
+  'slide-down': { u_type: 3, ...DOWN },
+  'cover-left': { u_type: 4, ...LEFT },
+  'cover-right': { u_type: 4, ...RIGHT },
+  'cover-up': { u_type: 4, ...UP },
+  'cover-down': { u_type: 4, ...DOWN },
+  zoom: { u_type: 5 },
+  circle: { u_type: 6 },
+  clock: { u_type: 7 },
+};
+
+/** Número de cada modo en `BLEND_FRAGMENT`. */
+const BLENDS: Record<BlendMode, number> = {
+  normal: 0,
+  multiply: 1,
+  darken: 2,
+  'color-burn': 3,
+  screen: 4,
+  lighten: 5,
+  add: 6,
+  'color-dodge': 7,
+  overlay: 8,
+  'soft-light': 9,
+  'hard-light': 10,
+  difference: 11,
 };
 
 /** Desenfoque máximo, como fracción del lado menor de la capa. */
 const MAX_BLUR = 0.05;
 /** Por encima de este radio se desenfoca una copia reducida: el resultado es el mismo y cuesta mucho menos. */
 const MAX_SIGMA = 6;
+/** Lado mayor de la copia que se desenfoca como fondo. Va tan borrosa que más píxeles no se notarían. */
+const BACKDROP_SIDE = 480;
+/** Celdas de pixelado a lo largo del lado menor, con el efecto al mínimo y al máximo. */
+const PIXEL_CELLS = { most: 240, least: 8 };
+/** La interferencia cambia 12 veces por segundo, a cualquier frecuencia. */
+const GLITCH_STEP = 58_800_000;
+/** Curvas de color que se conservan. */
+const CURVE_TEXTURES = 32;
+const CURVE_STEPS = 256;
 /** Filas del grano. Fijas, para que tenga el mismo tamaño aparente en cualquier salida. */
 const GRAIN_ROWS = 540;
 /** El grano cambia en cada fotograma a cualquier frecuencia admitida. Son flicks: 1/240 s. */
@@ -189,7 +243,14 @@ function createResources(gl: Gl) {
     vignette: program(VIGNETTE_FRAGMENT),
     grain: program(GRAIN_FRAGMENT),
     monochrome: program(MONOCHROME_FRAGMENT),
+    sharpen: program(SHARPEN_FRAGMENT),
+    glow: program(GLOW_FRAGMENT),
+    pixelate: program(PIXELATE_FRAGMENT),
+    aberration: program(ABERRATION_FRAGMENT),
+    glitch: program(GLITCH_FRAGMENT),
     transition: program(TRANSITION_FRAGMENT),
+    blend: program(BLEND_FRAGMENT),
+    curves: new LruCache<WebGLTexture>(CURVE_TEXTURES, (texture) => gl.deleteTexture(texture)),
     surfaces: createSurfacePool(gl),
     textures: new LruCache<Texture>(TEXTURE_PIXELS, (texture) => gl.deleteTexture(texture.handle)),
     maxSide: Math.min(8192, Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))),
@@ -215,14 +276,73 @@ function renderGraph(
   target: Target,
 ): void {
   const frame: Frame = { gl, resources, resolve, time, output: target };
-  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-  gl.clearColor(...parseColor(graph.background), 1);
-  gl.clear(gl.COLOR_BUFFER_BIT);
-  for (const layer of graph.layers) {
-    if (layer.kind === 'clip') drawClip(frame, layer, target);
-    else drawTransition(frame, layer, target);
+  if (graph.layers.some(blends)) {
+    renderBlended(frame, graph, target);
+  } else {
+    clear(gl, target, graph.background);
+    for (const layer of graph.layers) drawLayer(frame, layer, target);
   }
   resources.surfaces.recycle();
+}
+
+/** Modo de una capa y, si es una transición entre dos distintos, por dónde va el paso de uno a otro. */
+const blendOf = (layer: FrameLayer) =>
+  layer.kind === 'clip'
+    ? { from: layer.blend, to: layer.blend, progress: 0 }
+    : { from: layer.from.blend, to: layer.to.blend, progress: clamp01(layer.progress) };
+
+const blends = (layer: FrameLayer) => {
+  const { from, to } = blendOf(layer);
+  return from !== 'normal' || to !== 'normal';
+};
+
+/**
+ * Un modo de fusión necesita leer lo que ya hay debajo, y del lienzo no se puede leer mientras se
+ * dibuja en él: se compone en una superficie aparte y se copia al final.
+ */
+function renderBlended(frame: Frame, graph: FrameGraph, target: Target): void {
+  const { gl, resources, output } = frame;
+  let below = resources.surfaces.acquire(output);
+  clear(gl, below, graph.background);
+  for (const layer of graph.layers) {
+    if (!blends(layer)) {
+      drawLayer(frame, layer, below);
+      continue;
+    }
+    const above = resources.surfaces.acquire(output);
+    drawLayer(frame, layer, above);
+    const result = resources.surfaces.acquire(output);
+    const { from, to, progress } = blendOf(layer);
+    bindPair(gl, below, above);
+    drawQuad(frame, result, resources.blend, {
+      u_layer: 1,
+      u_from: BLENDS[from],
+      u_to: BLENDS[to],
+      u_progress: progress,
+    });
+    below = result;
+  }
+  gl.bindTexture(gl.TEXTURE_2D, below.texture);
+  drawQuad(frame, target, resources.layer, PLAIN);
+}
+
+function clear(gl: Gl, target: Target, color: string): void {
+  gl.bindFramebuffer(gl.FRAMEBUFFER, target.framebuffer);
+  gl.clearColor(...parseColor(color), 1);
+  gl.clear(gl.COLOR_BUFFER_BIT);
+}
+
+function drawLayer(frame: Frame, layer: FrameLayer, target: Target): void {
+  if (layer.kind === 'clip') drawClip(frame, layer, target);
+  else drawTransition(frame, layer, target);
+}
+
+/** Deja la primera en la unidad 0, que es la activa, y la segunda en la 1. */
+function bindPair(gl: Gl, first: Surface, second: Surface): void {
+  gl.activeTexture(gl.TEXTURE1);
+  gl.bindTexture(gl.TEXTURE_2D, second.texture);
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, first.texture);
 }
 
 function parseColor(hex: string): [number, number, number] {
@@ -261,18 +381,27 @@ function drawTransition(frame: Frame, layer: TransitionLayer, target: Target): v
     drawClip(frame, clip, surface);
     return surface;
   }) as [Surface, Surface];
-  gl.activeTexture(gl.TEXTURE1);
-  gl.bindTexture(gl.TEXTURE_2D, to.texture);
-  gl.activeTexture(gl.TEXTURE0);
-  gl.bindTexture(gl.TEXTURE_2D, from.texture);
+  bindPair(gl, from, to);
   drawQuad(
     frame,
     target,
     resources.transition,
-    { u_to: 1, u_type: TRANSITIONS[layer.type], u_progress: progress },
+    { u_to: 1, u_progress: progress, ...TRANSITIONS[layer.type] },
     true,
   );
 }
+
+/** Una textura tal cual, sin ajustes de capa. */
+const PLAIN = {
+  u_inset: [0, 0],
+  u_orientation: orientationMatrix(0, false),
+  u_shrink: false,
+  u_adjust: false,
+  u_curved: false,
+  u_key: false,
+  u_radius: 0,
+  u_opacity: 1,
+};
 
 function drawClip(frame: Frame, layer: ClipLayer, target: Target): void {
   const { gl, resources, output } = frame;
@@ -281,70 +410,183 @@ function drawClip(frame: Frame, layer: ClipLayer, target: Target): void {
   const texture = layerTexture(frame, layer);
   if (!texture) return;
 
-  const size = contain(texture, output);
-  const effects = layer.effects.filter((effect) => effect.amount > 0);
+  const { framing, transform } = layer;
+  const size = framedSize(texture, output, framing);
+  const backdrop = layer.effects.find(({ type, amount }) => type === 'backdrop' && amount > 0);
+  if (backdrop) {
+    drawBackdrop(frame, layer, texture, backdrop.amount, opacity, target);
+    gl.bindTexture(gl.TEXTURE_2D, texture.handle);
+  }
+  const effects = layer.effects.filter(({ type, amount }) => type !== 'backdrop' && amount > 0);
   const source = {
-    u_orientation: orientationMatrix(texture.rotation, texture.flip),
+    ...sourceUniforms(texture, framing),
     u_shrink: !texture.mipmaps && reduction(texture, layer, output) > 1.3,
+    ...lookUniforms(frame, layer),
+    ...keyUniforms(layer),
   };
   const placement = {
-    u_matrix: layerMatrix(size, layer.transform, output),
-    u_size: [size.width * layer.transform.scale, size.height * layer.transform.scale],
+    u_matrix: layerMatrix(size, transform, output),
+    u_size: [size.width * transform.scale, size.height * transform.scale],
+    u_radius: (framing.radius * Math.min(size.width, size.height) * transform.scale) / 2,
     u_opacity: opacity,
   };
   if (effects.length === 0) {
-    const uniforms = { ...source, ...placement, ...colorUniforms(layer.color) };
-    drawQuad(frame, target, resources.layer, uniforms, true);
+    drawQuad(frame, target, resources.layer, { ...source, ...placement }, true);
     return;
   }
 
   // Los efectos se aplican sobre la imagen de la capa, antes de colocarla: la siguen al moverla.
   const limit = Math.min(resources.maxSide, 2 * Math.max(output.width, output.height));
-  const area = effectSize(size, layer.transform.scale, limit);
+  const area = effectSize(size, transform.scale, limit);
   let surface = resources.surfaces.acquire(area);
   gl.bindTexture(gl.TEXTURE_2D, texture.handle);
-  drawQuad(frame, surface, resources.layer, {
-    ...source,
-    ...colorUniforms(layer.color),
-    u_opacity: 1,
-  });
+  drawQuad(frame, surface, resources.layer, { ...PLAIN, ...source });
   for (const effect of effects) surface = applyEffect(frame, effect, surface);
   gl.bindTexture(gl.TEXTURE_2D, surface.texture);
-  const uniforms = {
-    ...placement,
-    u_orientation: orientationMatrix(0, false),
-    u_shrink: false,
-    u_adjust: false,
-  };
-  drawQuad(frame, target, resources.layer, uniforms, true);
+  drawQuad(frame, target, resources.layer, { ...PLAIN, ...placement }, true);
 }
 
-function colorUniforms(color: ColorAdjustments) {
+/** Llena el proyecto con la propia imagen, ampliada y muy desenfocada. */
+function drawBackdrop(
+  frame: Frame,
+  layer: ClipLayer,
+  texture: Texture,
+  amount: number,
+  opacity: number,
+  target: Target,
+): void {
+  const { gl, resources, output } = frame;
+  const factor = Math.min(1, BACKDROP_SIDE / Math.max(output.width, output.height));
+  const area = {
+    width: Math.max(1, Math.round(output.width * factor)),
+    height: Math.max(1, Math.round(output.height * factor)),
+  };
+  const size = framedSize(texture, area, { ...layer.framing, fit: 'cover' });
+  if (!texture.mipmaps) {
+    gl.bindTexture(gl.TEXTURE_2D, texture.handle);
+    buildMipmaps(gl);
+    texture.mipmaps = true;
+  }
+  const surface = resources.surfaces.acquire(area);
+  gl.bindTexture(gl.TEXTURE_2D, texture.handle);
+  drawQuad(frame, surface, resources.layer, {
+    ...PLAIN,
+    ...lookUniforms(frame, layer),
+    ...sourceUniforms(texture, layer.framing),
+    u_matrix: layerMatrix(size, IDENTITY_TRANSFORM, area),
+    u_size: [size.width, size.height],
+  });
+  const sigma = (0.01 + 0.07 * clamp01(amount)) * Math.min(area.width, area.height);
+  gl.bindTexture(gl.TEXTURE_2D, blur(frame, surface, sigma).texture);
+  drawQuad(frame, target, resources.layer, { ...PLAIN, u_opacity: opacity }, true);
+}
+
+/** Qué parte de la textura se lee. */
+function sourceUniforms(texture: Texture, framing: Framing) {
+  const { left, top, right, bottom } = framing.crop;
+  return {
+    u_orientation: sourceMatrix(texture.rotation, texture.flip, framing),
+    u_inset: [
+      left + right > 0 ? Math.min(0.5, 0.5 / (texture.width * (1 - left - right))) : 0,
+      top + bottom > 0 ? Math.min(0.5, 0.5 / (texture.height * (1 - top - bottom))) : 0,
+    ],
+  };
+}
+
+function keyUniforms({ chroma }: ClipLayer) {
+  if (!chroma) return { u_key: false };
+  return {
+    u_key: true,
+    u_keyColor: parseColor(chroma.color),
+    u_keyRange: [chroma.tolerance, chroma.softness],
+    u_spill: chroma.spill,
+  };
+}
+
+function lookUniforms(frame: Frame, { color, curves }: ClipLayer) {
+  const curved = Object.values(curves).some((points: unknown[]) => points.length > 0);
+  if (curved) bindCurves(frame, curves);
   return {
     u_adjust: Object.values(color).some((value) => value !== 0),
     u_exposure: color.exposure,
     u_contrast: color.contrast,
     u_saturation: color.saturation,
     u_balance: [color.temperature, color.tint],
+    u_tones: [color.highlights, color.shadows],
+    u_curved: curved,
+    u_curves: 2,
   };
+}
+
+/** Deja en la unidad 2 una tabla con la curva general ya aplicada antes que la de cada canal. */
+function bindCurves({ gl, resources }: Frame, curves: ToneCurves): void {
+  const key = JSON.stringify([curves.master, curves.red, curves.green, curves.blue]);
+  gl.activeTexture(gl.TEXTURE2);
+  const existing = resources.curves.get(key);
+  if (existing) {
+    gl.bindTexture(gl.TEXTURE_2D, existing);
+  } else {
+    const master = curveTable(curves.master, CURVE_STEPS);
+    // Más resolución que la tabla final: la curva del canal se lee en valores intermedios.
+    const channels = [curves.red, curves.green, curves.blue].map((points) =>
+      curveTable(points, CURVE_STEPS * 16),
+    );
+    const data = new Uint8Array(CURVE_STEPS * 4).fill(255);
+    master.forEach((value, index) => {
+      channels.forEach((table, channel) => {
+        const output = table[Math.round(value * (table.length - 1))] ?? value;
+        data[index * 4 + channel] = Math.round(output * 255);
+      });
+    });
+    const texture = createTexture(gl);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, CURVE_STEPS, 1, 0, gl.RGBA, gl.UNSIGNED_BYTE, data);
+    resources.curves.replace(key, texture, 1);
+  }
+  gl.activeTexture(gl.TEXTURE0);
 }
 
 function applyEffect(frame: Frame, effect: LayerEffect, input: Surface): Surface {
   const { gl, resources, time } = frame;
-  if (effect.type === 'blur') return blur(frame, input, effect.amount);
+  const { type } = effect;
+  const amount = clamp01(effect.amount);
+  if (type === 'backdrop') return input;
+  const shortest = Math.min(input.width, input.height);
+  const sigma = amount * MAX_BLUR * shortest;
+  if (type === 'blur') return blur(frame, input, sigma);
+  const uniforms: Record<string, number | number[]> = { u_amount: amount };
+  if (type === 'glow') {
+    const soft = blur(frame, input, 0.03 * shortest);
+    const result = resources.surfaces.acquire(input);
+    bindPair(gl, input, soft);
+    drawQuad(frame, result, resources.glow, { ...uniforms, u_soft: 1 });
+    return result;
+  }
   const result = resources.surfaces.acquire(input);
   gl.bindTexture(gl.TEXTURE_2D, input.texture);
-  drawQuad(frame, result, resources[effect.type], {
-    u_amount: clamp01(effect.amount),
-    u_cells: [(GRAIN_ROWS * input.width) / input.height, GRAIN_ROWS],
-    u_seed: Math.floor(time / GRAIN_STEP) % 2 ** 32,
-  });
+  if (type === 'grain') {
+    uniforms.u_cells = [(GRAIN_ROWS * input.width) / input.height, GRAIN_ROWS];
+    uniforms.u_seed = Math.floor(time / GRAIN_STEP) % 2 ** 32;
+  } else if (type === 'glitch') {
+    uniforms.u_seed = Math.floor(time / GLITCH_STEP) % 2 ** 32;
+  } else if (type === 'sharpen') {
+    const reach = Math.max(1, input.height / 1080);
+    uniforms.u_step = [reach / input.width, reach / input.height];
+  } else if (type === 'pixelate') {
+    // El tamaño crece de forma exponencial: así cada punto del deslizador cambia lo mismo a la vista.
+    const { most, least } = PIXEL_CELLS;
+    const cell = Math.max(1, shortest / (most * (least / most) ** amount));
+    uniforms.u_cells = [input.width / cell, input.height / cell];
+    uniforms.u_level = Math.log2(cell);
+    buildMipmaps(gl);
+  }
+  drawQuad(frame, result, resources[type], uniforms);
   return result;
 }
 
-function blur(frame: Frame, input: Surface, amount: number): Surface {
+/** `sigma` es el radio del desenfoque, en píxeles de la superficie. */
+function blur(frame: Frame, input: Surface, sigma: number): Surface {
   const { gl, resources } = frame;
-  const sigma = clamp01(amount) * MAX_BLUR * Math.min(input.width, input.height);
   const factor = Math.max(1, sigma / MAX_SIGMA);
   const area = {
     width: Math.max(1, Math.round(input.width / factor)),
@@ -355,13 +597,7 @@ function blur(frame: Frame, input: Surface, amount: number): Surface {
     source = resources.surfaces.acquire(area);
     gl.bindTexture(gl.TEXTURE_2D, input.texture);
     buildMipmaps(gl);
-    const uniforms = {
-      u_orientation: orientationMatrix(0, false),
-      u_opacity: 1,
-      u_shrink: false,
-      u_adjust: false,
-    };
-    drawQuad(frame, source, resources.layer, uniforms);
+    drawQuad(frame, source, resources.layer, PLAIN);
   }
   for (const direction of [
     [1 / area.width, 0],
@@ -380,7 +616,7 @@ function layerTexture(frame: Frame, layer: ClipLayer): Texture | undefined {
   const { gl, resources, output } = frame;
   const image =
     layer.source.kind === 'text'
-      ? textImage(layer.source.text, layer.transform.scale, output, resources.maxSide)
+      ? textImage(layer.source, layer.transform.scale, output, resources.maxSide)
       : frame.resolve(layer);
   if (!image) return undefined;
 
@@ -418,23 +654,32 @@ function layerTexture(frame: Frame, layer: ClipLayer): Texture | undefined {
   return texture;
 }
 
-/** Cuántos píxeles de la imagen caben, a lo ancho, en uno de la salida. */
-const reduction = (texture: Texture, layer: ClipLayer, output: Size) =>
-  texture.width / (contain(texture, output).width * layer.transform.scale);
+/** Cuántos píxeles de la imagen caben, en la dirección en que más se reduce, en uno de la salida. */
+function reduction(texture: Texture, { framing, transform }: ClipLayer, output: Size): number {
+  const { crop } = framing;
+  const size = framedSize(texture, output, framing);
+  const across = (texture.width * (1 - crop.left - crop.right)) / size.width;
+  const down = (texture.height * (1 - crop.top - crop.bottom)) / size.height;
+  return Math.max(across, down) / transform.scale;
+}
 
 function textImage(
-  style: TextStyle,
+  { text: style, reveal }: Extract<ClipLayer['source'], { kind: 'text' }>,
   scale: number,
   output: Size,
   maxSide: number,
 ): LayerImage | undefined {
   if (style.content.trim() === '') return undefined;
+  // En letras enteras: entre una y la siguiente, la imagen es la misma.
+  const letters = countLetters(style.content);
+  const visible = Math.floor(clamp01(reveal) * letters + 1e-6);
+  if (visible === 0 && style.box === null) return undefined;
   // Por potencias de dos: ampliar un texto con keyframes no obliga a dibujarlo en cada fotograma.
   const wanted = Math.min(MAX_TEXT_SCALE, 2 ** Math.ceil(Math.log2(Math.max(1, scale))));
   const sharpness = Math.min(wanted, maxSide / Math.max(output.width, output.height));
   const width = Math.round(output.width * sharpness);
   const height = Math.round(output.height * sharpness);
-  const version = JSON.stringify([style, width, height]);
+  const version = JSON.stringify([style, visible, width, height]);
   return {
     slot: `text:${version}`,
     version,
@@ -443,7 +688,7 @@ function textImage(
     rotation: 0,
     flip: false,
     straightAlpha: true,
-    withSource: (use) => use(rasterizeText(style, { width, height })),
+    withSource: (use) => use(rasterizeText(style, { width, height }, visible / letters)),
   };
 }
 

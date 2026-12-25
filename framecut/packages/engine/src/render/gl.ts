@@ -55,6 +55,8 @@ function uniformSetter(
       return (value) => gl.uniform1ui(location, Number(value));
     case gl.FLOAT_VEC2:
       return (value) => gl.uniform2fv(location, value as number[]);
+    case gl.FLOAT_VEC3:
+      return (value) => gl.uniform3fv(location, value as number[]);
     case gl.FLOAT_MAT3:
       return (value) => gl.uniformMatrix3fv(location, false, value as number[]);
     default:

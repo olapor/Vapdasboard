@@ -1,12 +1,27 @@
 import { z } from 'zod';
-import { IDENTITY_TRANSFORM, NEUTRAL_COLOR } from '../frame/graph';
-import type { ColorAdjustments, LayerEffect, LayerTransform, TextStyle } from '../frame/graph';
+import { IDENTITY_TRANSFORM, NEUTRAL_COLOR, neutralCurves, neutralFraming } from '../frame/graph';
+import type {
+  BlendMode,
+  ChromaKey,
+  ColorAdjustments,
+  Framing,
+  LayerEffect,
+  LayerTransform,
+  TextStyle,
+  ToneCurves,
+} from '../frame/graph';
+import { deepCopy } from './deep-copy';
+import { TEXT_PRESETS } from './text-presets';
+import type { TextPreset } from './text-presets';
 
 export const MIN_SPEED = 0.1;
 export const MAX_SPEED = 10;
 export const MAX_TEXT_LENGTH = 2000;
 export const MIN_TEXT_SIZE = 0.01;
 export const MAX_TEXT_SIZE = 0.5;
+/** Entre dos lados opuestos siempre queda algo de imagen. */
+export const MAX_CROP = 0.95;
+export const MAX_CURVE_POINTS = 16;
 
 export const speedSchema = z.number().min(MIN_SPEED).max(MAX_SPEED);
 
@@ -48,25 +63,146 @@ export const colorSchema = z.strictObject({
   saturation: adjustment,
   temperature: adjustment,
   tint: adjustment,
+  highlights: adjustment,
+  shadows: adjustment,
 }) satisfies z.ZodType<ColorAdjustments>;
 
-export const effectTypeSchema = z.enum(['blur', 'vignette', 'grain', 'monochrome']);
+const fraction = z.number().min(0).max(1);
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/);
+
+const cropSide = z.number().min(0).max(MAX_CROP);
+/** Margen para el redondeo de la suma. */
+const CROP_LIMIT = MAX_CROP + 1e-9;
+export const cropSchema = z
+  .strictObject({ left: cropSide, top: cropSide, right: cropSide, bottom: cropSide })
+  .refine(
+    ({ left, top, right, bottom }) => left + right <= CROP_LIMIT && top + bottom <= CROP_LIMIT,
+    'El recorte no deja imagen',
+  );
+
+export const framingSchema = z.strictObject({
+  fit: z.enum(['contain', 'cover', 'stretch']),
+  crop: cropSchema,
+  flipX: z.boolean(),
+  flipY: z.boolean(),
+  radius: fraction,
+}) satisfies z.ZodType<Framing>;
+
+export const blendModeSchema = z.enum([
+  'normal',
+  'multiply',
+  'darken',
+  'color-burn',
+  'screen',
+  'lighten',
+  'add',
+  'color-dodge',
+  'overlay',
+  'soft-light',
+  'hard-light',
+  'difference',
+]) satisfies z.ZodType<BlendMode>;
+
+export const chromaSchema = z.strictObject({
+  color: hexColor,
+  tolerance: fraction,
+  softness: fraction,
+  spill: fraction,
+}) satisfies z.ZodType<ChromaKey>;
+
+/** Vacía, o de un extremo a otro con los puntos en orden. */
+export const curvePointsSchema = z
+  .array(z.strictObject({ x: fraction, y: fraction }))
+  .max(MAX_CURVE_POINTS)
+  .refine(
+    (list) =>
+      list.length !== 1 &&
+      list.every(({ x }, index) => index === 0 || x > (list[index - 1]?.x ?? 0)),
+    'Curva desordenada o con un solo punto',
+  );
+
+export const curvesSchema = z.strictObject({
+  master: curvePointsSchema,
+  red: curvePointsSchema,
+  green: curvePointsSchema,
+  blue: curvePointsSchema,
+}) satisfies z.ZodType<ToneCurves>;
+
+export const effectTypeSchema = z.enum([
+  'blur',
+  'backdrop',
+  'sharpen',
+  'glow',
+  'vignette',
+  'grain',
+  'monochrome',
+  'pixelate',
+  'aberration',
+  'glitch',
+]);
 export const effectSchema = z.strictObject({
   type: effectTypeSchema,
   amount: z.number().min(0).max(1),
 }) satisfies z.ZodType<LayerEffect>;
 export type EffectType = z.infer<typeof effectTypeSchema>;
 
-const hexColor = z.string().regex(/^#[0-9a-f]{6}$/);
 export const textStyleSchema = z.strictObject({
   content: z.string().max(MAX_TEXT_LENGTH),
-  font: z.enum(['archivo', 'serif', 'mono']),
+  font: z.enum([
+    'archivo',
+    'montserrat',
+    'oswald',
+    'anton',
+    'bebas',
+    'playfair',
+    'dm-serif',
+    'jetbrains',
+    'caveat',
+    'pacifico',
+    'bangers',
+    'marker',
+    'serif',
+    'mono',
+  ]),
   weight: z.union([z.literal(400), z.literal(700)]),
+  italic: z.boolean(),
   size: z.number().min(MIN_TEXT_SIZE).max(MAX_TEXT_SIZE),
   color: hexColor,
   align: z.enum(['left', 'center', 'right']),
   box: hexColor.nullable(),
+  boxOpacity: fraction,
+  boxRadius: fraction,
+  letterSpacing: z.number().min(-0.2).max(1),
+  lineHeight: z.number().min(0.7).max(3),
+  outline: z.strictObject({ color: hexColor, width: z.number().min(0.01).max(0.3) }).nullable(),
+  shadow: z
+    .strictObject({
+      color: hexColor,
+      opacity: fraction,
+      blur: fraction,
+      distance: fraction,
+      angle: z.number().min(-180).max(180),
+    })
+    .nullable(),
 }) satisfies z.ZodType<TextStyle>;
+
+export const textAnimationTypeSchema = z.enum([
+  'fade',
+  'slide-up',
+  'slide-down',
+  'slide-left',
+  'slide-right',
+  'scale',
+  'type',
+]);
+export type TextAnimationType = z.infer<typeof textAnimationTypeSchema>;
+
+/** Duración en flicks. Si el clip es más corto, se acorta al verse, sin cambiar lo guardado. */
+export const textAnimationSchema = z.strictObject({
+  type: textAnimationTypeSchema,
+  duration: z.int().positive(),
+});
+export type TextAnimation = z.infer<typeof textAnimationSchema>;
 
 export const clipAudioSchema = z.strictObject({
   /** 1 es el volumen original. */
@@ -121,6 +257,8 @@ const base = {
   duration: z.int().positive(),
   transform: transformSchema,
   color: colorSchema,
+  curves: curvesSchema,
+  blend: blendModeSchema,
   /** En orden de aplicación. Como mucho uno de cada tipo. */
   effects: z
     .array(effectSchema)
@@ -140,12 +278,18 @@ export const mediaClipSchema = z.strictObject({
   sourceOut: z.int().positive(),
   speed: speedSchema,
   audio: clipAudioSchema,
+  framing: framingSchema,
+  chroma: chromaSchema.nullable(),
 });
 
 export const textClipSchema = z.strictObject({
   ...base,
   kind: z.literal('text'),
   text: textStyleSchema,
+  animation: z.strictObject({
+    in: textAnimationSchema.nullable(),
+    out: textAnimationSchema.nullable(),
+  }),
 });
 
 export const clipSchema = z.discriminatedUnion('kind', [mediaClipSchema, textClipSchema]);
@@ -166,21 +310,38 @@ export const DEFAULT_TEXT: TextStyle = {
   color: '#ffffff',
   align: 'center',
   box: null,
+  italic: false,
+  boxOpacity: 1,
+  boxRadius: 0,
+  letterSpacing: 0,
+  lineHeight: 1.2,
+  outline: null,
+  shadow: null,
+};
+
+export const DEFAULT_CHROMA: ChromaKey = {
+  color: '#00b140',
+  tolerance: 0.35,
+  softness: 0.15,
+  spill: 0.6,
 };
 
 /** Un clip recién creado no altera nada. Devuelve objetos nuevos: nadie comparte los de otro. */
 const untouched = () => ({
   transform: { ...IDENTITY_TRANSFORM },
   color: { ...NEUTRAL_COLOR },
+  curves: neutralCurves(),
+  blend: 'normal' as const,
   effects: [],
   keyframes: {},
 });
 
-/** Lo que la versión 1 del documento no guardaba de sus clips. */
-export const mediaClipDefaults = () => ({
+const mediaClipDefaults = () => ({
   kind: 'media' as const,
   ...untouched(),
   audio: { ...DEFAULT_AUDIO },
+  framing: neutralFraming(),
+  chroma: null,
 });
 
 type MediaClipInput = Pick<
@@ -193,22 +354,19 @@ export const createMediaClip = (input: MediaClipInput): MediaClip => ({
   ...input,
 });
 
-export type TextPreset = 'title' | 'subtitle';
-
-const PRESETS: Record<TextPreset, { text: Partial<TextStyle>; y: number }> = {
-  title: { text: {}, y: 0 },
-  subtitle: { text: { size: 0.055, weight: 400, box: '#000000' }, y: 0.38 },
+type TextClipInput = Pick<TextClip, 'id' | 'start' | 'duration'> & {
+  preset: TextPreset;
+  content: string;
 };
 
-export function createTextClip(
-  input: Pick<TextClip, 'id' | 'start' | 'duration'> & { preset: TextPreset; content: string },
-): TextClip {
-  const { preset, content, ...position } = input;
-  const { text, y } = PRESETS[preset];
+export function createTextClip({ preset, content, ...position }: TextClipInput): TextClip {
+  const { text = {}, transform = {}, animation = {} } = TEXT_PRESETS[preset];
   const clip = { kind: 'text' as const, ...untouched(), ...position };
-  return {
+  // Copia profunda: los estilos llevan objetos dentro y nadie debe compartir los del catálogo.
+  return deepCopy({
     ...clip,
-    transform: { ...clip.transform, y },
+    transform: { ...clip.transform, ...transform },
     text: { ...DEFAULT_TEXT, ...text, content },
-  };
+    animation: { in: null, out: null, ...animation },
+  });
 }

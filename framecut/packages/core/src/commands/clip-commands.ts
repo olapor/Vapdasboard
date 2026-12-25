@@ -1,19 +1,30 @@
+import { current } from 'immer';
 import type { Draft } from 'immer';
 import { z } from 'zod';
-import { IDENTITY_TRANSFORM, NEUTRAL_COLOR } from '../frame/graph';
+import { IDENTITY_TRANSFORM, NEUTRAL_COLOR, neutralCurves, neutralFraming } from '../frame/graph';
+import type { Crop } from '../frame/graph';
 import {
   animatablePropertySchema,
+  blendModeSchema,
+  chromaSchema,
   clipAudioSchema,
   colorSchema,
+  cropSchema,
+  curvePointsSchema,
   curveSchema,
+  curvesSchema,
   DEFAULT_AUDIO,
   DEFAULT_TEXT,
   effectSchema,
   effectTypeSchema,
+  framingSchema,
+  MAX_CROP,
+  textAnimationSchema,
   textStyleSchema,
   transformSchema,
 } from '../project/clip';
 import type { AnimatableProperty, Clip, Keyframe } from '../project/clip';
+import { currentFilter, FILTER_NAMES, filterLook } from '../project/filters';
 import { hasProperty, keyframeIndexAt, valueAt } from '../project/keyframes';
 import type { ProjectDocument } from '../project/schema';
 import { frameDuration } from '../time';
@@ -29,7 +40,16 @@ const property = z.strictObject({
   time: z.int(),
 });
 
-export const clipSectionSchema = z.enum(['transform', 'color', 'effects', 'audio', 'text']);
+export const clipSectionSchema = z.enum([
+  'transform',
+  'framing',
+  'color',
+  'curves',
+  'effects',
+  'audio',
+  'text',
+  'animation',
+]);
 export type ClipSection = z.infer<typeof clipSectionSchema>;
 
 export const clipCommands = {
@@ -118,6 +138,78 @@ export const clipCommands = {
       if (index !== -1) clip?.effects.splice(index, 1);
     },
   }),
+  /** Cada lado del recorte se detiene antes de llegar al opuesto. */
+  'clips.setFraming': define({
+    payload: z.strictObject({
+      clipId: z.string(),
+      changes: framingSchema.omit({ crop: true }).partial(),
+      crop: z.strictObject(cropSchema.shape).partial().optional(),
+    }),
+    apply: (draft, { clipId, changes, crop = {} }) => {
+      const clip = editableClip(draft, clipId)?.clip;
+      if (clip?.kind !== 'media') return;
+      assignDefined(clip.framing, changes);
+      for (const side of ['left', 'top', 'right', 'bottom'] as const) {
+        const wanted = crop[side];
+        if (wanted === undefined) continue;
+        const room = MAX_CROP - clip.framing.crop[OPPOSITE[side]];
+        clip.framing.crop[side] = Math.min(wanted, Math.max(0, room));
+      }
+    },
+  }),
+  'clips.setBlend': define({
+    payload: z.strictObject({ clipId: z.string(), blend: blendModeSchema }),
+    apply: (draft, { clipId, blend }) => {
+      const clip = editableClip(draft, clipId)?.clip;
+      if (clip) clip.blend = blend;
+    },
+  }),
+  /** `null` deja de quitar el color. */
+  'clips.setChroma': define({
+    payload: z.strictObject({ clipId: z.string(), chroma: chromaSchema.nullable() }),
+    apply: (draft, { clipId, chroma }) => {
+      const clip = editableClip(draft, clipId)?.clip;
+      if (clip?.kind !== 'media') return;
+      if (clip.chroma && chroma) assignDefined(clip.chroma, chroma);
+      else clip.chroma = chroma;
+    },
+  }),
+  /** Una lista vacía devuelve el canal a su sitio. */
+  'clips.setCurve': define({
+    payload: z.strictObject({
+      clipId: z.string(),
+      channel: curvesSchema.keyof(),
+      points: curvePointsSchema,
+    }),
+    apply: (draft, { clipId, channel, points }) => {
+      const clip = editableClip(draft, clipId)?.clip;
+      if (!clip || JSON.stringify(clip.curves[channel]) === JSON.stringify(points)) return;
+      clip.curves[channel] = points;
+    },
+  }),
+  /** Sustituye color, curvas y los efectos de aspecto. Los demás efectos se conservan. */
+  'clips.applyFilter': define({
+    payload: z.strictObject({ clipId: z.string(), filter: z.enum(FILTER_NAMES).nullable() }),
+    apply: (draft, { clipId, filter }) => {
+      const clip = editableClip(draft, clipId)?.clip;
+      if (!clip || currentFilter(clip) === filter) return;
+      Object.assign(clip, filterLook(filter, current(clip).effects));
+    },
+  }),
+  'clips.setTextAnimation': define({
+    payload: z.strictObject({
+      clipId: z.string(),
+      edge: z.enum(['in', 'out']),
+      animation: textAnimationSchema.nullable(),
+    }),
+    apply: (draft, { clipId, edge, animation }) => {
+      const clip = editableClip(draft, clipId)?.clip;
+      if (clip?.kind !== 'text') return;
+      const existing = clip.animation[edge];
+      if (existing && animation) Object.assign(existing, animation);
+      else clip.animation[edge] = animation;
+    },
+  }),
   /** Alargar un fundido no invade el otro: se detiene donde empieza. */
   'clips.setFade': define({
     payload: z.strictObject({
@@ -150,6 +242,13 @@ export const clipCommands = {
   }),
 };
 
+const OPPOSITE: Record<keyof Crop, keyof Crop> = {
+  left: 'right',
+  right: 'left',
+  top: 'bottom',
+  bottom: 'top',
+};
+
 function assignDefined<T extends object>(
   target: T,
   changes: { [K in keyof T]?: T[K] | undefined },
@@ -162,7 +261,20 @@ function assignDefined<T extends object>(
 const RESETS: Record<ClipSection, (clip: Draft<Clip>) => void> = {
   transform: (clip) => {
     Object.assign(clip.transform, IDENTITY_TRANSFORM);
+    clip.blend = 'normal';
     dropKeyframes(clip, ['x', 'y', 'scale', 'rotation', 'opacity']);
+  },
+  framing: (clip) => {
+    if (clip.kind !== 'media') return;
+    const { crop, ...rest } = neutralFraming();
+    Object.assign(clip.framing, rest);
+    Object.assign(clip.framing.crop, crop);
+  },
+  curves: (clip) => {
+    clip.curves = neutralCurves();
+  },
+  animation: (clip) => {
+    if (clip.kind === 'text') Object.assign(clip.animation, { in: null, out: null });
   },
   color: (clip) => {
     Object.assign(clip.color, NEUTRAL_COLOR);
