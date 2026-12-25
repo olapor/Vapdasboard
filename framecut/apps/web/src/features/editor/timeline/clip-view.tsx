@@ -1,6 +1,6 @@
 import type { MouseEvent, PointerEvent } from 'react';
-import { clipEnd, formatTimecode } from '@framecut/core';
-import type { Asset, Clip, FrameRate, Track } from '@framecut/core';
+import { clipEnd, formatTimecode, frameDuration, keyframeTimes } from '@framecut/core';
+import type { Asset, Clip, FrameRate, MediaClip, Track, TrackKind } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
 import { useLoaded } from '../media/use-loaded';
@@ -8,6 +8,7 @@ import { useEditor, useSession } from '../session/session-context';
 import type { EditorSession } from '../session/editor-session';
 import { selectedClipIds } from './actions';
 import { startMove, startTrim } from './clip-gestures';
+import { useClipTitle } from './clip-title';
 import { timeToX } from './geometry';
 import { toPixels } from './scale';
 import { useTimelineView } from './timeline-view';
@@ -16,9 +17,16 @@ import { Waveform } from './waveform';
 interface ClipViewProps {
   clip: Clip;
   track: Track;
-  asset: Asset;
+  /** Ausente en los clips de texto. */
+  asset: Asset | undefined;
   frameRate: FrameRate;
 }
+
+const CLIP_COLORS: Record<TrackKind, string> = {
+  video: 'bg-clip-video',
+  audio: 'bg-clip-audio',
+  text: 'bg-text-clip',
+};
 
 const isMultiSelect = (event: MouseEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
 
@@ -31,7 +39,9 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
     ({ selection }) => selection?.kind === 'clips' && selection.ids.includes(clip.id),
   );
   const width = toPixels(clip.duration, zoom);
-  const title = clip.speed === 1 ? asset.name : `${asset.name} · ${Math.round(clip.speed * 100)} %`;
+  const name = useClipTitle(clip, asset);
+  const speed = clip.kind === 'media' ? clip.speed : 1;
+  const title = speed === 1 ? name : `${name} · ${Math.round(speed * 100)} %`;
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || isMultiSelect(event)) return;
@@ -53,7 +63,7 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
       data-clip-id={clip.id}
       className={cx(
         'group absolute inset-y-1 overflow-hidden rounded-ctl',
-        track.kind === 'audio' ? 'bg-clip-audio' : 'bg-clip-video',
+        CLIP_COLORS[track.kind],
         selected && 'z-10 outline-2 -outline-offset-2 outline-edge',
       )}
       style={{ left: timeToX(clip.start, zoom), width }}
@@ -74,24 +84,28 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
           selected && !track.locked && 'cursor-grab touch-none',
         )}
       >
-        {asset.kind !== 'audio' && <ClipThumbnail assetId={asset.id} />}
-        {asset.kind !== 'image' && asset.audio && (
-          <Waveform
-            clip={clip}
-            className={cx(
-              'pointer-events-none absolute bottom-0.5',
-              track.kind === 'audio' ? 'h-7 text-track-audio' : 'h-3.5 text-track-video/70',
-            )}
-          />
+        {asset && asset.kind !== 'audio' && <ClipThumbnail assetId={asset.id} />}
+        {clip.kind === 'media' && asset && asset.kind !== 'image' && asset.audio && (
+          <>
+            <Waveform
+              clip={clip}
+              className={cx(
+                'pointer-events-none absolute bottom-0.5',
+                track.kind === 'audio' ? 'h-7 text-track-audio' : 'h-3.5 text-track-video/70',
+              )}
+            />
+            <Fades clip={clip} className={track.kind === 'audio' ? 'h-full' : 'h-4.5'} />
+          </>
         )}
         <span
           className={cx(
             'absolute top-0.5 truncate rounded-sm px-1 text-xs',
-            track.kind === 'audio' ? 'inset-x-1' : 'left-1 max-w-[calc(100%-0.5rem)] bg-well/75',
+            track.kind === 'video' ? 'left-1 max-w-[calc(100%-0.5rem)] bg-well/75' : 'inset-x-1',
           )}
         >
           {title}
         </span>
+        <KeyframeMarks clip={clip} frameRate={frameRate} />
       </button>
       {!track.locked && width > 12 && (
         <>
@@ -101,6 +115,54 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
       )}
     </div>
   );
+}
+
+function Fades({ clip, className }: { clip: MediaClip; className: string }) {
+  const { fadeIn, fadeOut } = clip.audio;
+  return (
+    <>
+      {fadeIn > 0 && <Fade side="in" duration={fadeIn} className={cx('left-0', className)} />}
+      {fadeOut > 0 && (
+        <Fade side="out" duration={fadeOut} className={cx('right-0 -scale-x-100', className)} />
+      )}
+    </>
+  );
+}
+
+interface FadeProps {
+  side: 'in' | 'out';
+  duration: number;
+  className: string;
+}
+
+/** La línea es el volumen; lo que deja encima, oscurecido, es lo que no se oye. */
+function Fade({ side, duration, className }: FadeProps) {
+  const zoom = useEditor((state) => state.zoom);
+  return (
+    <svg
+      data-fade={side}
+      aria-hidden="true"
+      viewBox="0 0 1 1"
+      preserveAspectRatio="none"
+      className={cx('pointer-events-none absolute bottom-0', className)}
+      style={{ width: toPixels(duration, zoom) }}
+    >
+      <path d="M0 0H1L0 1z" className="fill-well/70" />
+      <path d="M0 1L1 0" className="stroke-ink" vectorEffect="non-scaling-stroke" />
+    </svg>
+  );
+}
+
+function KeyframeMarks({ clip, frameRate }: { clip: Clip; frameRate: FrameRate }) {
+  const zoom = useEditor((state) => state.zoom);
+  return keyframeTimes(clip, frameDuration(frameRate)).map((time) => (
+    <span
+      key={time}
+      data-keyframe
+      className="pointer-events-none absolute top-6 size-2 -translate-x-1/2 rotate-45 border border-well bg-ink"
+      style={{ left: toPixels(time - clip.start, zoom) }}
+    />
+  ));
 }
 
 function selectionAfterClick(session: EditorSession, id: string, event: MouseEvent) {

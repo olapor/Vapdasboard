@@ -1,12 +1,14 @@
 import { useRef } from 'react';
-import { Plus } from 'lucide-react';
+import { Plus, Type } from 'lucide-react';
 import { useStore } from 'zustand';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { cx } from '@/ui/cx';
+import { Menu, MenuContent, MenuTrigger } from '@/ui/menu';
 import { AssetTile } from '../media/asset-tile';
 import { ImportStatus } from '../media/import-status';
 import { useDocument, useSession } from '../session/session-context';
+import { AddTextItems } from '../timeline/add-text-items';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
@@ -25,10 +27,22 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
   const list = Object.values(assets);
   const empty = list.length === 0 && entries.length === 0;
 
-  const importButton = (
-    <Button variant={empty ? 'primary' : 'secondary'} onClick={() => input.current?.click()}>
-      <Plus className="size-4" aria-hidden="true" /> {t.media.import}
-    </Button>
+  const addButtons = (
+    <div className="flex shrink-0 flex-wrap gap-2">
+      <Button variant={empty ? 'primary' : 'secondary'} onClick={() => input.current?.click()}>
+        <Plus className="size-4" aria-hidden="true" /> {t.media.import}
+      </Button>
+      <Menu>
+        <MenuTrigger asChild>
+          <Button variant="secondary">
+            <Type className="size-4" aria-hidden="true" /> {t.text.add}
+          </Button>
+        </MenuTrigger>
+        <MenuContent align="start">
+          <AddTextItems />
+        </MenuContent>
+      </Menu>
+    </div>
   );
 
   return (
@@ -56,11 +70,11 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
           <div className="m-auto flex flex-col items-center gap-3 p-3 text-center text-balance">
             <p className="font-medium">{t.media.empty}</p>
             <p className="text-muted">{t.media.emptyHint}</p>
-            {importButton}
+            {addButtons}
           </div>
         ) : (
           <>
-            <div className="shrink-0">{importButton}</div>
+            {addButtons}
             {entries.length > 0 && (
               <ul className="flex shrink-0 flex-col gap-2">
                 {entries.map((entry) => (

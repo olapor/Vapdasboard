@@ -1,11 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '../project/asset';
-import { clipEnd } from '../project/clip';
-import type { Clip } from '../project/clip';
+import { clipEnd, createMediaClip, createTextClip } from '../project/clip';
+import type { MediaClip } from '../project/clip';
 import { createProject } from '../project/create';
 import { parseProjectDocument } from '../project/parse';
 import { createEditState, execute, undo } from '../commands/history';
 import type { Command, EditState } from '../commands/history';
+import { evaluate } from '../frame/evaluate';
+import type { ProjectDocument } from '../project/schema';
 import { FLICKS_PER_SECOND, frameDuration, FRAME_RATES } from '../time';
 import { formatTimecode, parseTimecode } from './timecode';
 import { initialTiming } from './timing';
@@ -36,18 +38,31 @@ const audio: Asset = {
   audio: { codec: 'MP3', channels: 2, sampleRate: 44100 },
 };
 
-const clip = (id: string, start: number, seconds: number, extra: Partial<Clip> = {}): Clip => ({
-  id,
-  assetId: 'video',
-  start: start * S,
-  duration: seconds * S,
-  sourceIn: 0,
-  sourceOut: seconds * S,
-  speed: 1,
+const clip = (
+  id: string,
+  start: number,
+  seconds: number,
+  extra: Partial<MediaClip> = {},
+): MediaClip => ({
+  ...createMediaClip({
+    id,
+    assetId: 'video',
+    start: start * S,
+    duration: seconds * S,
+    sourceIn: 0,
+    sourceOut: seconds * S,
+    speed: 1,
+  }),
   ...extra,
 });
 
-function setup(...clips: Clip[]): EditState {
+/** Los clips de medios de una pista. */
+const media = (state: EditState, trackId = 'V1') =>
+  (state.document.tracks.find((t) => t.id === trackId)?.clips ?? []).filter(
+    (c) => c.kind === 'media',
+  );
+
+function setup(...clips: MediaClip[]): EditState {
   const project = createProject({ name: 'x' }, { createId: () => 'id', now: new Date(0) });
   return createEditState({
     ...project,
@@ -65,9 +80,8 @@ const run = (state: EditState, ...commands: Command[]) =>
 
 /** Resumen legible: `id[inicio-final]@sourceIn`, en segundos. */
 function layout(state: EditState, trackId = 'V1'): string[] {
-  const track = state.document.tracks.find((t) => t.id === trackId);
   const s = (value: number) => Number((value / S).toFixed(3));
-  return (track?.clips ?? []).map(
+  return media(state, trackId).map(
     (c) => `${c.id}[${s(c.start)}-${s(clipEnd(c))}]@${s(c.sourceIn)}`,
   );
 }
@@ -103,6 +117,25 @@ describe('colocar y mover', () => {
     expect(layout(moved)).toEqual(['a[1-3]@0', 'b[3-5]@0']);
   });
 
+  it('partir dos veces el mismo clip con otro no repite identificadores', () => {
+    const both: Command = {
+      type: 'clips.move',
+      payload: {
+        moves: [
+          { clipId: 'a~b', trackId: 'V1', start: 20 * S },
+          { clipId: 'b', trackId: 'V1', start: S },
+        ],
+      },
+    };
+    const start = setup(clip('a', 0, 6), clip('b', 8, 1));
+    for (const again of [move('b', 1), both]) {
+      const state = run(start, move('b', 4), move('b', 8), again);
+      const ids = media(state).map((c) => c.id);
+      expect(new Set(ids).size).toBe(ids.length);
+      expect(ids).toHaveLength(4);
+    }
+  });
+
   it('ajusta la posición al fotograma más cercano', () => {
     expect(layout(run(setup(clip('a', 0, 1)), move('a', 1.013)))).toEqual(['a[1-2]@0']);
   });
@@ -131,7 +164,7 @@ describe('recortar', () => {
   it('recorta por ambos lados y mantiene el origen alineado', () => {
     const state = run(setup(clip('a', 2, 4)), trim('a', 'start', 3), trim('a', 'end', 5));
     expect(layout(state)).toEqual(['a[3-5]@1']);
-    expect(state.document.tracks[1]?.clips[0]?.sourceOut).toBe(3 * S);
+    expect(media(state)[0]?.sourceOut).toBe(3 * S);
   });
 
   it('no pide más material del que existe', () => {
@@ -162,7 +195,7 @@ describe('dividir, eliminar y velocidad', () => {
       payload: { time: 2 * S, splits: [{ clipId: 'a', newId: 'b' }] },
     });
     expect(layout(state)).toEqual(['a[1-2]@0', 'b[2-5]@2']);
-    const [a, b] = state.document.tracks[1]?.clips ?? [];
+    const [a, b] = media(state);
     expect(a?.sourceOut).toBe(b?.sourceIn);
     expect(b?.sourceOut).toBe(8 * S);
   });
@@ -217,6 +250,9 @@ describe('pistas', () => {
       { type: 'tracks.add', payload: { id: 'z', kind: 'text' } },
     );
     expect(state.document.tracks.map((t) => t.name)).toEqual(['A2', 'A1', 'V1', 'V2', 'T1']);
+    // Un vídeo añadido después no tapa los textos.
+    const later = run(state, { type: 'tracks.add', payload: { id: 'w', kind: 'video' } });
+    expect(later.document.tracks.map((t) => t.name).slice(3)).toEqual(['V2', 'V3', 'T1']);
   });
 });
 
@@ -243,39 +279,132 @@ it('cualquier secuencia de ediciones deja un documento válido y reversible', ()
   let seed = 42;
   const random = (max: number) => {
     seed = (seed * 1103515245 + 12345) % 2147483648;
-    return seed % max;
+    return (seed >> 8) % max;
   };
-  const start = setup(clip('a', 0, 3), clip('b', 4, 3), clip('c', 8, 2, { assetId: 'image' }));
-  let state = run(start, { type: 'tracks.add', payload: { id: 'V2', kind: 'video' } });
-  for (let i = 0; i < 400; i++) {
-    const ids = state.document.tracks.flatMap((t) => t.clips.map((c) => c.id));
-    const clipId = ids[random(ids.length || 1)] ?? 'nada';
+  const pick = <T>(items: readonly T[]): T | undefined => items[random(items.length || 1)];
+  const text = createTextClip({
+    id: 't',
+    start: S,
+    duration: 3 * S,
+    preset: 'title',
+    content: 'x',
+  });
+  const start = run(
+    setup(clip('a', 0, 3), clip('b', 3, 3), clip('c', 6, 2, { assetId: 'image' })),
+    { type: 'tracks.add', payload: { id: 'V2', kind: 'video' } },
+    { type: 'tracks.add', payload: { id: 'T1', kind: 'text' } },
+    { type: 'clips.add', payload: { items: [{ trackId: 'T1', clip: text }] } },
+  );
+  const rates = [
+    { num: 25, den: 1 },
+    { num: 30000, den: 1001 },
+    { num: 60, den: 1 },
+  ];
+  let state = start;
+  let transitions = 0;
+  let keyframes = 0;
+  let conformed = false;
+  for (let i = 0; i < 3000; i++) {
+    const { document } = state;
+    const oneFrame = frameDuration(document.settings.frameRate);
+    const placed = { start: random(300) * oneFrame, duration: 50 * oneFrame };
+    const track = pick(document.tracks);
+    const target = pick(document.tracks.flatMap((t) => t.clips));
+    const clipId = target?.id ?? 'nada';
     const time = random(12 * 25) * FRAME + random(1000);
-    const commands: Command[] = [
+    const inside = (target?.start ?? 0) + random(S);
+    const property = pick(['x', 'scale', 'opacity', 'volume'] as const) ?? 'x';
+    const edge = pick(['start', 'end'] as const) ?? 'end';
+    const command = pick<Command>([
       {
         type: 'clips.move',
-        payload: { moves: [{ clipId, trackId: i % 2 ? 'V1' : 'V2', start: time }] },
+        payload: { moves: [{ clipId, trackId: track?.id ?? '', start: time }] },
       },
-      { type: 'clips.trim', payload: { clipId, edge: i % 2 ? 'start' : 'end', time } },
-      { type: 'clips.split', payload: { time, splits: [{ clipId, newId: `n${i}` }] } },
+      { type: 'clips.trim', payload: { clipId, edge, time } },
+      { type: 'clips.split', payload: { time: inside, splits: [{ clipId, newId: `n${i}` }] } },
       { type: 'clips.setSpeed', payload: { clipId, speed: 0.25 + random(12) / 4 } },
-      { type: 'clips.remove', payload: { clipIds: i % 5 ? [] : [clipId], ripple: i % 2 === 0 } },
-    ];
-    state = run(state, ...commands.slice(random(commands.length)).slice(0, 1));
+      {
+        type: 'clips.remove',
+        payload: { clipIds: random(4) ? [] : [clipId], ripple: random(2) === 0 },
+      },
+      { type: 'transitions.set', payload: { from: clipId, type: 'dissolve', duration: 1 + time } },
+      { type: 'transitions.set', payload: { from: clipId, type: 'wipe-left', duration: S } },
+      { type: 'keyframes.add', payload: { clipId, property, time: inside } },
+      { type: 'keyframes.remove', payload: { clipId, property, time: inside } },
+      {
+        type: 'clips.setProperties',
+        payload: { clipId, time: inside, values: { [property]: (1 + random(100)) / 100 } },
+      },
+      { type: 'clips.setFade', payload: { clipId, edge: 'fadeIn', duration: time } },
+      { type: 'clips.setFade', payload: { clipId, edge: 'fadeOut', duration: random(S) } },
+      {
+        type: 'project.updateSettings',
+        payload: random(8) ? {} : { frameRate: pick(rates) },
+      },
+      {
+        type: 'clips.add',
+        payload: {
+          items: random(3)
+            ? []
+            : [
+                { trackId: 'T1', clip: { ...text, ...placed, id: `t${i}` } },
+                {
+                  trackId: 'V1',
+                  clip: clip(`v${i}`, 0, 0, { ...placed, sourceOut: placed.duration }),
+                },
+              ],
+        },
+      },
+    ]);
+    if (!command) continue;
+    const before = state;
+    state = run(state, command);
+    if (state === before) continue;
+    expect(undo(state).document, command.type).toEqual(before.document);
+
     const parsed = parseProjectDocument(state.document);
-    expect(parsed.ok || parsed.detail).toBe(true);
-    for (const track of state.document.tracks) {
-      for (const c of track.clips) {
+    expect(parsed.ok || parsed.detail, command.type).toBe(true);
+    const ids = state.document.tracks.flatMap((t) => t.clips.map((c) => c.id));
+    expect(new Set(ids).size).toBe(ids.length);
+    const frame = frameDuration(state.document.settings.frameRate);
+    // Al cambiar los fps el clip se redondea a la rejilla y deja de ser exacta esta relación.
+    conformed ||= frame !== FRAME;
+    for (const t of state.document.tracks) {
+      for (const transition of t.transitions) {
+        expect(transition.duration % frame).toBe(0);
+        transitions++;
+      }
+      for (const c of t.clips) {
+        keyframes += Object.keys(c.keyframes).length;
+        if (c.kind === 'text') continue;
         const asset = state.document.assets[c.assetId];
         if (asset?.kind === 'video') expect(c.sourceOut).toBeLessThanOrEqual(asset.duration);
-        expect(Math.abs((c.sourceOut - c.sourceIn) / c.speed - c.duration)).toBeLessThan(FRAME + 2);
+        if (!conformed) {
+          expect(Math.abs((c.sourceOut - c.sourceIn) / c.speed - c.duration)).toBeLessThan(
+            FRAME + 2,
+          );
+        }
+      }
+    }
+    checkFrames(state.document, random);
+  }
+  // Si dejaran de aparecer, la prueba pasaría sin comprobar nada.
+  expect(transitions).toBeGreaterThan(100);
+  expect(keyframes).toBeGreaterThan(100);
+});
+
+/** Ninguna imagen ni sonido puede pedir algo que el original no tiene. */
+function checkFrames(document: ProjectDocument, random: (max: number) => number) {
+  for (let n = 0; n < 5; n++) {
+    for (const layer of evaluate(document, random(15 * S)).layers) {
+      for (const item of layer.kind === 'transition' ? [layer.from, layer.to] : [layer]) {
+        if (item.source.kind !== 'video') continue;
+        expect(item.source.time).toBeGreaterThanOrEqual(0);
+        expect(item.source.time).toBeLessThan(10 * S);
       }
     }
   }
-  const depth = state.past.length;
-  for (let i = 0; i < depth; i++) state = undo(state);
-  if (depth < 200) expect(state.document).toEqual(start.document);
-});
+}
 
 it('un clip nuevo usa todo el recurso, en fotogramas enteros', () => {
   const odd = { ...video, duration: 10 * S + 1234 };

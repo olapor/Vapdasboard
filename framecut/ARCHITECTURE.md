@@ -132,43 +132,72 @@ Definido con Zod en `packages/core/src/project/schema.ts`, que es la fuente de v
 
 ```ts
 ProjectDocument {
-  schemaVersion: 1
+  schemaVersion: 2
   id, name, createdAt
   settings: { width, height, frameRate: {num, den}, sampleRate, background }
   assets: Record<AssetId, Asset>
   tracks: Track[]                    // orden = orden de composición, de abajo arriba
 }
 
-Track { id, kind: 'video' | 'audio' | 'text', name, muted, hidden, locked, clips: Clip[] }
-
-Clip {
-  id, kind: 'media' | 'text'
-  start, duration                    // posición y duración en la timeline
-  sourceIn, sourceOut, speed         // solo 'media': tramo usado del original
-  transform                          // posición, escala, rotación, ancla, opacidad
-  audio                              // volumen y fundidos
-  effects: Effect[]
-  keyframes: { [propiedad]: Keyframe[] }   // tiempo relativo al inicio del clip
+Track {
+  id, kind: 'video' | 'audio' | 'text', name, muted, hidden, locked
+  clips: Clip[]
+  transitions: { from: ClipId, to: ClipId, type, duration }[]
 }
+
+Clip = común + ({ kind: 'media', assetId, sourceIn, sourceOut, speed, audio }
+              | { kind: 'text', text: TextStyle })
+común {
+  id, start, duration                // posición y duración en la timeline
+  transform: { x, y, scale, rotation, opacity }
+  color: { exposure, contrast, saturation, temperature, tint }
+  effects: { type, amount }[]        // en orden de aplicación, uno de cada tipo como mucho
+  keyframes: { [x | y | scale | rotation | opacity | volume]?: { time, value, curve }[] }
+}
+audio: { volume, fadeIn, fadeOut }   // volumen de 0 a 2; fundidos en flicks de la timeline
 ```
 
+Los tipos de `transform`, `color`, `effects` y `text` son los del FrameGraph (`frame/graph.ts`): lo que se guarda es lo
+que recibe el compositor, sin conversiones por medio.
+
 Invariantes: los clips de una pista van ordenados y no se solapan; `sourceOut > sourceIn`; con velocidad
-constante, `duration = (sourceOut − sourceIn) / speed` redondeado. Las transiciones (Fase 5) se guardarán en la pista y
-referenciarán a los dos clips contiguos, sin necesidad de solaparlos.
+constante, `duration = (sourceOut − sourceIn) / speed` redondeado; `fadeIn + fadeOut ≤ duration`; una transición une dos
+clips que se tocan y no dura más que el más corto.
 
-Hoy existen los clips `media` con posición, tramo de origen y velocidad. Transformación, audio, efectos, keyframes y
-texto se añaden al esquema junto al código que los usa (Fase 5).
-
-**Reglas de edición** (Fase 3), en `packages/core/src/timeline`:
+**Reglas de edición**, en `packages/core/src/timeline`:
 
 - Colocar o mover un clip **sustituye** lo que haya debajo: lo recorta, lo parte o lo quita. Arrastrar enseña el
   resultado real antes de soltar, porque la vista previa ejecuta el mismo comando sin guardarlo.
-- Recortar no invade a los vecinos ni pide más material del que tiene el original.
+- Recortar no invade a los vecinos ni pide más material del que tiene el original. Imágenes y textos no tienen límite.
 - Cambiar la velocidad conserva el tramo de origen y ajusta la duración. Si crece, empuja lo justo a los siguientes.
 - Un comando que no cabe entero (pista bloqueada o de otro tipo) no hace nada; nunca se aplica a medias.
 - Cambiar los fps del proyecto recoloca los clips en la nueva rejilla.
+- Añadir un texto desde la interfaz no sustituye nada: si no hay sitio en el cabezal, crea otra pista de texto.
 
-`schemaVersion` permite migrar documentos antiguos al abrirlos. Un documento de una versión **posterior** a
+**Keyframes.** Su tiempo es relativo al inicio del clip y **pueden quedar fuera de él**. Dividir o recortar conserva los
+de la parte oculta, igual que el material del original: ningún fotograma cambia, tampoco con curva suave, y al alargar
+el clip la animación vuelve entera. Cambiar la velocidad los estira con la imagen. `curve` da forma al tramo que va de
+cada uno al siguiente. Una propiedad animada no tiene valor único: cambiarla crea o modifica el keyframe del cabezal, y
+fuera del clip no se puede cambiar. Al quitar el último, la propiedad se queda como se veía.
+
+**Transiciones.** Ocupan medio tramo a cada lado del corte, sin solapar los clips en la timeline.
+
+- La duración va de 2 fotogramas a la del clip más corto. Con ese límite, dos transiciones seguidas nunca se pisan.
+- En la transición se usa el material del original que queda fuera del clip. **Si no queda, la imagen se congela** en su
+  primer o su último fotograma; nunca se piden tiempos fuera del original.
+- El sonido hace siempre un fundido cruzado de potencia constante. Si al original no le queda sonido, el fundido
+  termina en el propio corte en vez de cortarse de golpe. En pistas de audio es el único tipo que existe.
+- Tras **cada** comando se revisan todas (`settleTransitions`, desde `execute`): se retiran las que ya no unen dos
+  clips contiguos y se acortan las que no caben. Dividir un clip pasa la de su final a la segunda mitad; dos clips que
+  cambian juntos de pista se la llevan.
+
+**Fundidos de audio.** Van en los bordes del clip y se acortan con él. Un borde nuevo, creado al dividir o al sustituir
+parte de un clip, no hereda fundido. `audioSegments` entrega la ganancia ya multiplicada (volumen, keyframes, fundidos y
+fundido cruzado) como puntos unidos por rectas, con más puntos donde hay curva.
+
+`schemaVersion` permite migrar documentos antiguos al abrirlos (`project/migrate.ts`). La versión 1, de las fases 1 a 3,
+solo tenía clips de medios sin ajustes: se completan con valores que no alteran nada y se guardan como versión 2 con el
+siguiente cambio. Un documento de una versión **posterior** a
 la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 
 ### 6.3 Base de datos (Fase 7)

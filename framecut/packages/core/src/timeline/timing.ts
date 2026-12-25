@@ -1,11 +1,10 @@
 import type { Asset } from '../project/asset';
-import type { Clip } from '../project/clip';
+import type { MediaClip } from '../project/clip';
 import { frameDuration } from '../time';
 import type { FrameRate } from '../time';
 
-export type ClipTiming = Pick<Clip, 'start' | 'duration' | 'sourceIn' | 'sourceOut' | 'speed'>;
+export type ClipTiming = Pick<MediaClip, 'start' | 'duration' | 'sourceIn' | 'sourceOut' | 'speed'>;
 
-/** Duración inicial de una imagen, que no tiene la suya. */
 const STILL_SECONDS = 5;
 
 export function snapToFrame(time: number, rate: FrameRate): number {
@@ -13,16 +12,18 @@ export function snapToFrame(time: number, rate: FrameRate): number {
   return Math.round(time / frame) * frame;
 }
 
-/** Cuánto material tiene el recurso. Una imagen puede durar lo que haga falta. */
-const sourceLength = (asset: Asset) => (asset.kind === 'image' ? Infinity : asset.duration);
+/** Duración inicial de una imagen o un texto, que no tienen la suya. */
+export const stillDuration = (rate: FrameRate) =>
+  Math.round((STILL_SECONDS * rate.num) / rate.den) * frameDuration(rate);
+
+/** Cuánto material hay. Una imagen, o un texto (sin recurso), pueden durar lo que haga falta. */
+const sourceLength = (asset: Asset | undefined) =>
+  !asset || asset.kind === 'image' ? Infinity : asset.duration;
 
 /** Todo el recurso, a velocidad normal. Se redondea hacia abajo: no hay material de sobra. */
 export function initialTiming(asset: Asset, start: number, rate: FrameRate): ClipTiming {
   const frame = frameDuration(rate);
-  const available =
-    asset.kind === 'image'
-      ? Math.round((STILL_SECONDS * rate.num) / rate.den) * frame
-      : asset.duration;
+  const available = asset.kind === 'image' ? stillDuration(rate) : asset.duration;
   const duration = Math.max(1, Math.floor(available / frame)) * frame;
   return { start, duration, sourceIn: 0, sourceOut: duration, speed: 1 };
 }
@@ -39,18 +40,18 @@ const withDuration = (timing: ClipTiming, duration: number): ClipTiming => ({
  */
 export function trimStart(
   timing: ClipTiming,
-  asset: Asset,
+  asset: Asset | undefined,
   time: number,
   min: number,
   rate: FrameRate,
 ): ClipTiming {
   const frame = frameDuration(rate);
   const end = timing.start + timing.duration;
-  const unused =
-    asset.kind === 'image' ? Infinity : Math.floor(timing.sourceIn / timing.speed / frame) * frame;
+  const unlimited = sourceLength(asset) === Infinity;
+  const unused = unlimited ? Infinity : Math.floor(timing.sourceIn / timing.speed / frame) * frame;
   const earliest = Math.max(0, min, timing.start - unused);
   const start = Math.min(end - frame, Math.max(earliest, snapToFrame(time, rate)));
-  if (asset.kind === 'image') return withDuration({ ...timing, start }, end - start);
+  if (unlimited) return withDuration({ ...timing, start }, end - start);
   const sourceIn = Math.max(0, timing.sourceIn + Math.round((start - timing.start) * timing.speed));
   return { ...timing, start, duration: end - start, sourceIn };
 }
@@ -58,7 +59,7 @@ export function trimStart(
 /** Mueve el final de un clip dejando fijo su inicio. `max` es el inicio del clip siguiente. */
 export function trimEnd(
   timing: ClipTiming,
-  asset: Asset,
+  asset: Asset | undefined,
   time: number,
   max: number,
   rate: FrameRate,

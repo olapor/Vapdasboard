@@ -1,0 +1,95 @@
+import type { Asset } from '../project/asset';
+import { clipEnd } from '../project/clip';
+import type { Clip, ClipAudio, MediaClip } from '../project/clip';
+import { mapKeyframes } from '../project/keyframes';
+import type { FrameRate } from '../time';
+import { changeSpeed, splitTiming, trimEnd, trimStart } from './timing';
+import type { ClipTiming } from './timing';
+
+/** Un texto se comporta como una imagen: tiene posición y duración, pero no un original que agotar. */
+const timingOf = (clip: Clip): ClipTiming =>
+  clip.kind === 'media'
+    ? clip
+    : {
+        start: clip.start,
+        duration: clip.duration,
+        sourceIn: 0,
+        sourceOut: clip.duration,
+        speed: 1,
+      };
+
+/** Si no caben los dos, se conserva el de entrada y se acorta el de salida. */
+export function fitFades(audio: ClipAudio, duration: number): ClipAudio {
+  const fadeIn = Math.min(audio.fadeIn, duration);
+  const fadeOut = Math.min(audio.fadeOut, duration - fadeIn);
+  return fadeIn === audio.fadeIn && fadeOut === audio.fadeOut
+    ? audio
+    : { ...audio, fadeIn, fadeOut };
+}
+
+/** Aplica un recorte. Los keyframes siguen en el mismo instante de la timeline. */
+function withTiming(clip: Clip, timing: ClipTiming): Clip {
+  const { start, duration, sourceIn, sourceOut, speed } = timing;
+  const shift = clip.start - start;
+  const keyframes =
+    shift === 0 ? clip.keyframes : mapKeyframes(clip.keyframes, (time) => time + shift);
+  return clip.kind === 'text'
+    ? { ...clip, start, duration, keyframes }
+    : {
+        ...clip,
+        start,
+        duration,
+        sourceIn,
+        sourceOut,
+        speed,
+        keyframes,
+        audio: fitFades(clip.audio, duration),
+      };
+}
+
+interface TrimOptions {
+  edge: 'start' | 'end';
+  time: number;
+  /** Hasta dónde puede crecer sin pisar a sus vecinos. */
+  limits: { min: number; max: number };
+  rate: FrameRate;
+}
+
+/** `asset` es `undefined` en un texto. */
+export function trimClip(clip: Clip, asset: Asset | undefined, options: TrimOptions): Clip {
+  const { edge, time, limits, rate } = options;
+  const timing = timingOf(clip);
+  return withTiming(
+    clip,
+    edge === 'start'
+      ? trimStart(timing, asset, time, limits.min, rate)
+      : trimEnd(timing, asset, time, limits.max, rate),
+  );
+}
+
+/** Parte un clip en dos que juntos se ven igual que antes. Los bordes nuevos no heredan fundidos. */
+export function splitClip(clip: Clip, time: number): [Clip, Clip] {
+  const [first, second] = splitTiming(timingOf(clip), time);
+  return [
+    withTiming(withoutFade(clip, 'fadeOut'), first),
+    withTiming(withoutFade(clip, 'fadeIn'), second),
+  ];
+}
+
+const withoutFade = (clip: Clip, fade: 'fadeIn' | 'fadeOut'): Clip =>
+  clip.kind === 'text' ? clip : { ...clip, audio: { ...clip.audio, [fade]: 0 } };
+
+/** Los keyframes se estiran con el clip: siguen marcando el mismo momento del original. */
+export function changeClipSpeed(clip: MediaClip, speed: number, rate: FrameRate): MediaClip {
+  const timing = changeSpeed(clip, speed, rate);
+  const ratio = clip.speed / speed;
+  return {
+    ...clip,
+    ...timing,
+    keyframes: mapKeyframes(clip.keyframes, (time) => Math.round(time * ratio)),
+    audio: fitFades(clip.audio, timing.duration),
+  };
+}
+
+export const clipContains = (clip: Clip, time: number) =>
+  clip.start <= time && clipEnd(clip) > time;

@@ -1,4 +1,3 @@
-import { useEffect, useRef } from 'react';
 import {
   dimensionSchema,
   findClip,
@@ -9,8 +8,10 @@ import {
 } from '@framecut/core';
 import { FORMATS, frameRateOptions } from '@/features/projects/formats';
 import { useLocale, useMessages } from '@/i18n';
+import { ColorInput } from '@/ui/color-input';
 import { CommitInput } from '@/ui/commit-input';
 import { Field } from '@/ui/field';
+import { TransitionInspector } from '../inspector/transition-inspector';
 import { AssetInspector } from '../media/asset-inspector';
 import { useDocument, useEditor, useSession } from '../session/session-context';
 import { ClipInspector, MultiClipInspector } from '../timeline/clip-inspector';
@@ -43,12 +44,28 @@ function SelectionInspector() {
       .map((id) => findClip(document, id))
       .filter((item) => item !== undefined);
     const [first] = found;
-    const asset = first && document.assets[first.clip.assetId];
     if (found.length > 1) return <MultiClipInspector count={found.length} />;
-    if (asset) {
+    if (first) {
+      const { clip, track } = first;
+      const asset = clip.kind === 'media' ? document.assets[clip.assetId] : undefined;
+      // La clave descarta lo que se estuviera escribiendo al pasar a otro clip.
+      return <ClipInspector key={clip.id} clip={clip} track={track} asset={asset} />;
+    }
+  }
+  if (selection?.kind === 'transition') {
+    const found = findClip(document, selection.from);
+    const transition = found?.track.transitions.find(({ from }) => from === selection.from);
+    const next = found?.track.clips[found.index + 1];
+    if (transition && next) {
+      const { clip, track } = found;
       return (
-        // La clave descarta lo que se estuviera escribiendo al pasar a otro clip.
-        <ClipInspector key={first.clip.id} clip={first.clip} track={first.track} asset={asset} />
+        <TransitionInspector
+          key={clip.id}
+          transition={transition}
+          track={track}
+          from={clip}
+          to={next}
+        />
       );
     }
   }
@@ -146,38 +163,20 @@ function ProjectSettingsForm() {
         )}
       </Field>
       <Field label={t.inspector.background}>
-        {(id) => <BackgroundInput id={id} value={settings.background} />}
+        {(id) => (
+          <ColorInput
+            id={id}
+            value={settings.background}
+            onInput={(background) =>
+              session.execute(
+                { type: 'project.updateSettings', payload: { background } },
+                { mergeKey: 'background' },
+              )
+            }
+            onCommit={session.closeGesture}
+          />
+        )}
       </Field>
     </div>
-  );
-}
-
-function BackgroundInput({ id, value }: { id: string; value: string }) {
-  const session = useSession();
-  const ref = useRef<HTMLInputElement>(null);
-
-  // El evento nativo `change` se emite una vez, al terminar de elegir. React lo confunde con
-  // `input`, que llega en continuo, así que hay que escucharlo directamente.
-  useEffect(() => {
-    const input = ref.current;
-    input?.addEventListener('change', session.closeGesture);
-    return () => input?.removeEventListener('change', session.closeGesture);
-  }, [session]);
-
-  return (
-    <input
-      id={id}
-      ref={ref}
-      type="color"
-      className="field p-1"
-      value={value}
-      onInput={(event) =>
-        session.execute(
-          { type: 'project.updateSettings', payload: { background: event.currentTarget.value } },
-          { mergeKey: 'background' },
-        )
-      }
-      onChange={() => undefined}
-    />
   );
 }

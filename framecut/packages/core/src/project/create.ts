@@ -29,6 +29,7 @@ export function createProject(input: CreateProjectInput, ctx: CreationContext): 
     hidden: false,
     locked: false,
     clips: [],
+    transitions: [],
   });
   return projectDocumentSchema.parse({
     schemaVersion: SCHEMA_VERSION,

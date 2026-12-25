@@ -16,7 +16,11 @@ import { createAutosaver } from './autosaver';
 import type { SaveStatus } from './autosaver';
 
 /** Lo que muestra el inspector. No forma parte del proyecto ni del historial. */
-export type Selection = { kind: 'asset'; id: string } | { kind: 'clips'; ids: string[] };
+export type Selection =
+  | { kind: 'asset'; id: string }
+  | { kind: 'clips'; ids: string[] }
+  /** La que sale de este clip. */
+  | { kind: 'transition'; from: string };
 
 export interface EditorState {
   edit: EditState;

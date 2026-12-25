@@ -2,6 +2,7 @@ import { applyPatches, enablePatches, produceWithPatches } from 'immer';
 import type { Patch } from 'immer';
 import type { z } from 'zod';
 import type { ProjectDocument } from '../project/schema';
+import { settleTransitions } from '../timeline/track';
 import { commandRegistry } from './registry';
 import type { Command, CommandType } from './registry';
 
@@ -58,6 +59,7 @@ export function execute(
 
   const [document, patches, inverse] = produceWithPatches(state.document, (draft) => {
     definition.apply(draft as ProjectDocument, payload.data);
+    for (const track of draft.tracks) settleTransitions(track, draft.settings.frameRate);
   });
   if (patches.length === 0) return state;
 
