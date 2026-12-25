@@ -26,7 +26,8 @@ export const fixture = (name: string) => `${import.meta.dirname}/fixtures/${name
 export const importFiles = (page: Page, ...names: string[]) =>
   page.locator('input[type="file"]').setInputFiles(names.map(fixture));
 
-export const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Guardado');
+export const saved = (page: Page) =>
+  expect(page.getByRole('banner').getByRole('status')).toHaveText('Guardado');
 
 export async function expectAccessible(page: Page) {
   // Nada debe ensanchar la página: en un teléfono, los controles quedarían fuera de la vista.

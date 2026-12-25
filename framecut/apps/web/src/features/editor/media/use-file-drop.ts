@@ -22,6 +22,7 @@ export function useFileDrop(onFiles: (files: File[]) => void): boolean {
       setDragging(over);
     };
     const listeners: Partial<Record<keyof WindowEventMap, (event: DragEvent) => void>> = {
+      dragenter: () => update(true),
       dragover: (event) => {
         event.preventDefault();
         update(true);

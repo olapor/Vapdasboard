@@ -345,8 +345,7 @@ editando, y cancelar es terminarlo. La reproducción queda en pausa, para no com
 - **Compilación.** Turbopack repite mediabunny en varios trozos al fundir módulos, y entonces deja de funcionar. Por eso
   `next.config.ts` desactiva `turbopackScopeHoisting`.
 
-**Medido** en un equipo de 4 núcleos compartidos, **sin GPU** y con el codificador por software: @@PERF@@
-Frente al monitor, la diferencia media es de 1 a 2,5 niveles de 255, casi toda del codificador. Imagen y sonido
+**Medido** en un equipo de 4 núcleos compartidos, **sin GPU** y con el codificador por software. Frente al monitor, la diferencia media es de 1 a 2,5 niveles de 255, casi toda del codificador. Imagen y sonido
 difieren menos de 0,1 ms cuando los fps coinciden con los del original. Falta probarlo en Safari, en Firefox, con
 codificadores de hardware y en teléfonos reales.
 
@@ -377,7 +376,9 @@ conecta a usuarios reales al cerrar la Fase 7.
 
 `ProjectRepository` es una interfaz con una implementación por medio. Hoy, IndexedDB; en la Fase 7, Supabase.
 
-- **Autoguardado** 600 ms después del último cambio y al ocultar la página. El estado que se muestra es el real.
+- **Autoguardado** 600 ms después del último cambio y al ocultar la página. El estado que se muestra es el real. Si la
+  página se cierra antes, lo pendiente queda en `localStorage` y se guarda al volver, salvo que otra pestaña haya
+  guardado algo entretanto (`data/rescue.ts`). Un documento que no se podría volver a abrir no se guarda.
 - **Control de revisión.** Guardar exige la revisión leída. Si otra pestaña guardó antes, se detiene y se avisa;
   nunca se sobrescribe en silencio.
 - **Limitación actual, visible en la interfaz:** los proyectos están solo en ese navegador.
