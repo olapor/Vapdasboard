@@ -446,3 +446,7 @@ Decisiones que necesitan respuesta del propietario:
 | D4  | Alojamiento del render: contenedores bajo demanda o servidor fijo                    | Bajo demanda: coste cero sin trabajos           | Fase 6   |
 | D5  | Precios y límites de los cuatro planes                                               | Con costes medidos en la Fase 6                 | Fase 8   |
 | D6  | Licencias de patentes H.264/AAC en un producto comercial                             | Consulta con asesoría legal                     | Fase 8   |
+
+**Criterio de costes del propietario:** abaratar al máximo. Proyectos y vídeos viven en el dispositivo y se exportan en
+él. La nube y el render en servidor son opcionales: la aplicación debe funcionar entera sin ellos, y solo se activan
+si un plan de pago cubre su coste.
