@@ -3,7 +3,7 @@
 Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
 fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
 
-**Estado actual: Fase 1 (diseño, estructura y navegación) terminada. Siguiente: Fase 2.**
+**Estado actual: fases 1 y 2 terminadas. Siguiente: Fase 3.**
 
 ---
 
@@ -64,11 +64,12 @@ dependencias, de modo que se puede extraer a un repositorio propio sin cambiar c
 ```
 framecut/
 ├─ packages/
-│  └─ core/                 Modelo, tiempo, comandos, historial. TypeScript puro.
-│     └─ src/
-│        ├─ time.ts         Unidad de tiempo y frecuencias de imagen
-│        ├─ project/        Esquema validado, creación, migraciones de versión
-│        └─ commands/       Comandos e historial (deshacer/rehacer)
+│  ├─ core/                 Modelo, tiempo, comandos, historial. TypeScript puro.
+│  │  └─ src/
+│  │     ├─ time.ts         Unidad de tiempo y frecuencias de imagen
+│  │     ├─ project/        Esquema validado, creación, migraciones de versión
+│  │     └─ commands/       Comandos e historial (deshacer/rehacer)
+│  └─ engine/               Lectura y análisis de medios sobre WebCodecs. Sin React
 ├─ apps/
 │  └─ web/                  Aplicación Next.js
 │     ├─ src/app/           Rutas (solo composición, sin lógica)
@@ -80,7 +81,6 @@ framecut/
 │
 │  Previsto, todavía no existe:
 ├─ apps/render-worker/      Fase 6. Servicio Node + FFmpeg nativo en contenedor
-├─ packages/engine/         Fases 2–6. Demux, decodificación, composición, audio
 └─ supabase/                Fase 7. Migraciones SQL, políticas RLS y sus pruebas
 ```
 
@@ -135,7 +135,7 @@ ProjectDocument {
   schemaVersion: 1
   id, name, createdAt
   settings: { width, height, frameRate: {num, den}, sampleRate, background }
-  assets: Record<AssetId, Asset>     // Fase 2
+  assets: Record<AssetId, Asset>
   tracks: Track[]                    // orden = orden de composición, de abajo arriba
 }
 
@@ -156,9 +156,8 @@ Invariantes: los clips de una pista van ordenados y no se solapan; `sourceOut > 
 constante, `duration = (sourceOut − sourceIn) / speed` redondeado. Las transiciones (Fase 5) se guardarán en la pista y
 referenciarán a los dos clips contiguos, sin necesidad de solaparlos.
 
-Fase 1 fija la estructura, los ajustes y las pistas. Los esquemas de recurso y clip se programan junto al
-código que los usa (Fases 2 y 3); hasta entonces el validador solo acepta colecciones vacías, de modo que no puede haber
-documentos con formatos sin definir.
+El esquema de clip se programa junto al código que lo usa (Fase 3); hasta entonces el validador solo acepta pistas
+vacías, de modo que no puede haber documentos con formatos sin definir.
 
 `schemaVersion` permite migrar documentos antiguos al abrirlos. Un documento de una versión **posterior** a
 la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
@@ -181,6 +180,22 @@ la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 RLS activado en todas, con denegación por defecto. El usuario solo lee sus filas. Las tablas marcadas «Servidor» y
 «Webhook» no tienen política de escritura para clientes: solo escribe la clave de servicio, que nunca sale
 del servidor. `render_jobs` guarda una copia del documento: seguir editando no altera un render en curso.
+
+### 6.4 Archivos importados (Fase 2)
+
+El documento describe cada archivo (`Asset`); el archivo está en IndexedDB, en el almacén `media`, con la misma
+clave, junto a su miniatura y su forma de onda. Se eligió IndexedDB frente a OPFS porque guarda archivo y
+referencia con las mismas transacciones y funciona igual en Safari; el navegador los lee por fragmentos, sin
+cargarlos en memoria.
+
+- **Análisis** en un Worker por archivo, dos a la vez. Cancelar es terminar el Worker.
+- **El contenido manda.** El tipo se deduce de los bytes, no del nombre. La lista de formatos es explícita y
+  excluye HLS: una lista de reproducción podría hacer que el navegador pidiera direcciones externas.
+- **Códecs.** Se comprueba que el dispositivo puede decodificar el archivo antes de aceptarlo. Si no puede, se
+  explica cuál falta. Si solo falla el audio, se importa sin sonido y se avisa.
+- **Límites en dispositivo**: 4 GB, 6 horas, 16 384 píxeles por lado.
+- **Limpieza.** Los proyectos duplicados comparten archivos. Los que ningún proyecto usa se borran al abrir la
+  pantalla de proyectos, solo si no hay editores abiertos (Web Locks) y todos los documentos son legibles.
 
 ## 7. Edición: comandos e historial (Fase 1, base)
 
@@ -206,8 +221,8 @@ timeline, previsualización y render.
 - **Composición** en WebGL2 sobre `OffscreenCanvas`. Los efectos son shaders GLSL.
 - **Reloj maestro**: el de `AudioContext`. Si el vídeo se retrasa, se descartan fotogramas, nunca audio.
 - **Nada se renderiza por adelantado.** Mover un clip cambia el documento y se compone solo el fotograma visible.
-- **Alternativas**, por archivo y en este orden: WebCodecs → `HTMLVideoElement` → proxy generado en servidor
-  (Fase 7). Si ninguna es posible, el archivo se marca como no reproducible con la causa.
+- **Archivos que el dispositivo no puede decodificar**: hoy se rechazan al importar, con la causa. Desde la Fase 7
+  el servidor podrá generar un proxy.
 
 ## 9. Exportación (Fase 6)
 

@@ -5,6 +5,15 @@
  */
 export const FLICKS_PER_SECOND = 705_600_000;
 
+/** Convierte segundos de una API externa. Dentro del proyecto no se usan segundos. */
+export function secondsToFlicks(seconds: number): number {
+  return Math.round(seconds * FLICKS_PER_SECOND);
+}
+
+export function flicksToSeconds(flicks: number): number {
+  return flicks / FLICKS_PER_SECOND;
+}
+
 export interface FrameRate {
   readonly num: number;
   readonly den: number;

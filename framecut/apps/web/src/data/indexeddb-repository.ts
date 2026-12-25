@@ -1,16 +1,8 @@
-import { openDB } from 'idb';
-import type { DBSchema, IDBPDatabase } from 'idb';
 import { parseProjectDocument } from '@framecut/core';
 import type { ProjectDocument } from '@framecut/core';
+import type { Connect } from './database';
 import { RevisionConflictError } from './project-repository';
 import type { LoadResult, ProjectRepository, ProjectSummary } from './project-repository';
-
-interface FramecutDB extends DBSchema {
-  projects: { key: string; value: ProjectSummary };
-  documents: { key: string; value: { id: string; revision: number; document: unknown } };
-}
-
-const DB_VERSION = 1;
 
 function summarize(document: ProjectDocument): ProjectSummary {
   const { width, height, frameRate, background } = document.settings;
@@ -25,30 +17,7 @@ function summarize(document: ProjectDocument): ProjectSummary {
   };
 }
 
-export function createIndexedDbRepository(databaseName = 'framecut'): ProjectRepository {
-  let connection: Promise<IDBPDatabase<FramecutDB>> | undefined;
-
-  const connect = () => {
-    connection ??= openDB<FramecutDB>(databaseName, DB_VERSION, {
-      upgrade(db) {
-        db.createObjectStore('projects', { keyPath: 'id' });
-        db.createObjectStore('documents', { keyPath: 'id' });
-      },
-      // Otra pestaña con una versión más nueva necesita actualizar la base de datos.
-      blocking(_current, _blocked, event) {
-        (event.target as IDBDatabase).close();
-        connection = undefined;
-      },
-      terminated() {
-        connection = undefined;
-      },
-    }).catch((error: unknown) => {
-      connection = undefined; // Permite reintentar.
-      throw error;
-    });
-    return connection;
-  };
-
+export function createIndexedDbRepository(connect: Connect): ProjectRepository {
   return {
     async list() {
       const summaries = await (await connect()).getAll('projects');

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Asset } from '../project/asset';
 import { createProject } from '../project/create';
 import {
   closeGesture,
@@ -11,8 +12,19 @@ import {
 } from './history';
 import type { Command, CommandType } from './history';
 
-const initial = () =>
-  createEditState(createProject({ name: 'Corto' }, { createId: () => 'id', now: new Date(0) }));
+const image = (id: string): Asset => ({
+  kind: 'image',
+  id,
+  name: `${id}.png`,
+  bytes: 10,
+  width: 40,
+  height: 30,
+});
+
+const initial = () => {
+  const project = createProject({ name: 'Corto' }, { createId: () => 'id', now: new Date(0) });
+  return createEditState({ ...project, assets: { existente: image('existente') } });
+};
 
 /** Un ejemplo por comando. Al ser un Record, añadir un comando sin ejemplo no compila. */
 const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
@@ -21,6 +33,8 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'project.updateSettings',
     payload: { width: 1080, height: 1920, frameRate: { num: 30000, den: 1001 } },
   },
+  'assets.add': { type: 'assets.add', payload: { assets: [image('nuevo')] } },
+  'assets.remove': { type: 'assets.remove', payload: { ids: ['existente'] } },
 };
 
 const background = (value: string): Command => ({

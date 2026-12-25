@@ -1,14 +1,85 @@
+import { useRef } from 'react';
+import { Plus } from 'lucide-react';
+import { useStore } from 'zustand';
 import { useMessages } from '@/i18n';
+import { Button } from '@/ui/button';
+import { cx } from '@/ui/cx';
+import { AssetTile } from '../media/asset-tile';
+import { ImportStatus } from '../media/import-status';
+import { useDocument, useSession } from '../session/session-context';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
-export function MediaPanel(props: PanelProps) {
+const ACCEPT = 'video/*,audio/*,image/*,.mkv,.mov,.m4a,.flac';
+
+interface MediaPanelProps extends PanelProps {
+  dragging: boolean;
+}
+
+export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
+  const { importer } = useSession();
   const t = useMessages();
+  const input = useRef<HTMLInputElement>(null);
+  const assets = useDocument((document) => document.assets);
+  const entries = useStore(importer.store, (state) => state.entries);
+  const list = Object.values(assets);
+  const empty = list.length === 0 && entries.length === 0;
+
+  const importButton = (
+    <Button variant={empty ? 'primary' : 'secondary'} onClick={() => input.current?.click()}>
+      <Plus className="size-4" aria-hidden="true" /> {t.media.import}
+    </Button>
+  );
+
   return (
     <PanelFrame id="media" title={t.media.title} {...props}>
-      <div className="flex min-h-0 grow flex-col justify-center gap-1 overflow-y-auto p-6 text-center text-balance">
-        <p className="font-medium">{t.media.empty}</p>
-        <p className="text-muted">{t.media.unavailable}</p>
+      <input
+        ref={input}
+        type="file"
+        multiple
+        hidden
+        accept={ACCEPT}
+        onChange={(event) => {
+          importer.add(event.target.files ?? []);
+          event.target.value = ''; // Permite volver a elegir el mismo archivo.
+        }}
+      />
+      <div
+        className={cx(
+          'flex min-h-0 grow flex-col gap-3 overflow-y-auto p-3',
+          dragging && 'bg-raised outline-2 -outline-offset-2 outline-edge',
+        )}
+      >
+        {dragging ? (
+          <p className="m-auto text-center font-medium text-balance">{t.media.dropHint}</p>
+        ) : empty ? (
+          <div className="m-auto flex flex-col items-center gap-3 p-3 text-center text-balance">
+            <p className="font-medium">{t.media.empty}</p>
+            <p className="text-muted">{t.media.emptyHint}</p>
+            {importButton}
+          </div>
+        ) : (
+          <>
+            <div className="shrink-0">{importButton}</div>
+            {entries.length > 0 && (
+              <ul className="flex shrink-0 flex-col gap-2">
+                {entries.map((entry) => (
+                  <ImportStatus key={entry.id} entry={entry} />
+                ))}
+              </ul>
+            )}
+            {list.length > 0 && (
+              <ul
+                aria-label={t.media.list}
+                className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3"
+              >
+                {list.map((asset) => (
+                  <AssetTile key={asset.id} asset={asset} />
+                ))}
+              </ul>
+            )}
+          </>
+        )}
       </div>
     </PanelFrame>
   );

@@ -1,5 +1,6 @@
 import type { Draft } from 'immer';
 import { z } from 'zod';
+import { assetSchema } from '../project/asset';
 import { projectNameSchema, projectSettingsSchema } from '../project/schema';
 import type { ProjectDocument } from '../project/schema';
 
@@ -28,6 +29,18 @@ export const commandRegistry = {
       }
       // Campo a campo: reasignar el objeto generaría un cambio aunque el valor fuese el mismo.
       if (frameRate) Object.assign(draft.settings.frameRate, frameRate);
+    },
+  }),
+  'assets.add': define({
+    payload: z.strictObject({ assets: z.array(assetSchema) }),
+    apply: (draft, { assets }) => {
+      for (const asset of assets) draft.assets[asset.id] ??= asset;
+    },
+  }),
+  'assets.remove': define({
+    payload: z.strictObject({ ids: z.array(z.string()) }),
+    apply: (draft, { ids }) => {
+      for (const id of ids) Reflect.deleteProperty(draft.assets, id);
     },
   }),
 };

@@ -3,9 +3,10 @@
 import { useEffect, useState } from 'react';
 import { useMediaQuery } from '@/ui/use-media-query';
 import { EditorHeader } from './editor-header';
+import { useFileDrop } from './media/use-file-drop';
 import { DesktopLayout, PhoneLayout, TabletLayout } from './layouts';
 import { SaveProblem } from './save-problem';
-import { useDocument } from './session/session-context';
+import { useDocument, useSession } from './session/session-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
 import { useShortcuts } from './use-shortcuts';
 
@@ -15,6 +16,9 @@ export function Editor() {
   // Un teléfono en horizontal supera los 640 px de ancho, pero no tiene alto para tres paneles.
   const tablet = useMediaQuery('(min-width: 640px) and (min-height: 500px)');
   const name = useDocument((document) => document.name);
+
+  const { importer } = useSession();
+  const dragging = useFileDrop((files) => importer.add(files));
 
   useShortcuts({ desktop, openHelp: () => setHelpOpen(true) });
   useEffect(() => {
@@ -26,7 +30,13 @@ export function Editor() {
       <EditorHeader desktop={desktop} onOpenHelp={() => setHelpOpen(true)} />
       <SaveProblem />
       <main className="min-h-0 grow">
-        {desktop ? <DesktopLayout /> : tablet ? <TabletLayout /> : <PhoneLayout />}
+        {desktop ? (
+          <DesktopLayout dragging={dragging} />
+        ) : tablet ? (
+          <TabletLayout dragging={dragging} />
+        ) : (
+          <PhoneLayout dragging={dragging} />
+        )}
       </main>
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
     </div>

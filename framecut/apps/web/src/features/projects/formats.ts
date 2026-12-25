@@ -13,9 +13,13 @@ export const FORMATS = [
 
 export type Format = (typeof FORMATS)[number];
 
-export function formatFrameRate(rate: FrameRate, locale: Locale): string {
+export function formatFrameRateValue(framesPerSecond: number, locale: Locale): string {
   const value = new Intl.NumberFormat(locale, { maximumFractionDigits: 3 });
-  return MESSAGES[locale].fps(value.format(rate.num / rate.den));
+  return MESSAGES[locale].fps(value.format(framesPerSecond));
+}
+
+export function formatFrameRate(rate: FrameRate, locale: Locale): string {
+  return formatFrameRateValue(rate.num / rate.den, locale);
 }
 
 export function frameRateOptions(locale: Locale) {

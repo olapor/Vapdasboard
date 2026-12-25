@@ -10,17 +10,27 @@ import {
 import { FORMATS, frameRateOptions } from '@/features/projects/formats';
 import { useLocale, useMessages } from '@/i18n';
 import { CommitInput } from '@/ui/commit-input';
-import { useDocument, useSession } from '../session/session-context';
+import { AssetInspector } from '../media/asset-inspector';
+import { useDocument, useEditor, useSession } from '../session/session-context';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
 export function InspectorPanel(props: PanelProps) {
   const t = useMessages();
+  const selection = useEditor((state) => state.selection);
+  // Deshacer una importación puede retirar el recurso seleccionado.
+  const asset = useDocument((document) => selection && document.assets[selection.id]);
   return (
     <PanelFrame id="inspector" title={t.inspector.title} {...props}>
       <div className="min-h-0 grow overflow-y-auto p-3">
-        <h3 className="mb-3 text-base font-semibold">{t.inspector.projectSettings}</h3>
-        <ProjectSettingsForm />
+        {asset ? (
+          <AssetInspector asset={asset} />
+        ) : (
+          <>
+            <h3 className="mb-3 text-base font-semibold">{t.inspector.projectSettings}</h3>
+            <ProjectSettingsForm />
+          </>
+        )}
       </div>
     </PanelFrame>
   );

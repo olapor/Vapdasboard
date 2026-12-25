@@ -91,6 +91,8 @@ export const es = {
     commands: {
       'project.rename': 'cambiar nombre',
       'project.updateSettings': 'cambiar ajustes del proyecto',
+      'assets.add': 'importar medios',
+      'assets.remove': 'quitar medio',
     },
     panels: 'Paneles',
     resetLayout: 'Restablecer distribución',
@@ -120,7 +122,39 @@ export const es = {
   media: {
     title: 'Medios',
     empty: 'Este proyecto no tiene medios',
-    unavailable: 'Esta versión todavía no permite importar archivos.',
+    emptyHint: 'Importa vídeo, audio o imágenes, o arrástralos hasta aquí.',
+    import: 'Importar',
+    dropHint: 'Suelta los archivos para importarlos',
+    list: 'Archivos del proyecto',
+    kinds: { video: 'Vídeo', audio: 'Audio', image: 'Imagen' },
+    missing: 'Archivo no disponible',
+    importing: (name: string) => `Importando ${name}`,
+    cancelImport: (name: string) => `Cancelar la importación de ${name}`,
+    dismiss: (name: string) => `Descartar el aviso de ${name}`,
+    noAudio: (codec: string) =>
+      `Importado sin sonido: este navegador no puede leer su audio (${codec}).`,
+    errors: {
+      'unsupported-file': () => 'No es un archivo de vídeo, audio o imagen compatible.',
+      'unsupported-codec': (codec: string) =>
+        `Este navegador no puede leer ${codec}. Conviértelo a H.264 o prueba con otro navegador.`,
+      damaged: () => 'El archivo está dañado o incompleto.',
+      'too-large': () => 'Es demasiado grande: el máximo son 4 GB, o 16 384 píxeles por lado.',
+      'too-long': () => 'Dura demasiado: el máximo son 6 horas.',
+      'storage-full': () => 'No queda espacio en este navegador para guardarlo.',
+    },
+    remove: 'Quitar del proyecto',
+    details: {
+      type: 'Tipo',
+      duration: 'Duración',
+      size: 'Tamaño',
+      dimensions: 'Dimensiones',
+      frameRate: 'Fotogramas por segundo',
+      videoCodec: 'Códec de vídeo',
+      audio: 'Audio',
+      none: 'Sin audio',
+      channels: { 1: 'mono', 2: 'estéreo' } as Record<number, string>,
+      manyChannels: (count: number) => `${count} canales`,
+    },
   },
 
   monitor: {

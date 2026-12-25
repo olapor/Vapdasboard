@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { projectRepository } from '@/data';
+import { mediaStore, projectRepository } from '@/data';
 import { useMessages } from '@/i18n';
 import { Button, ButtonLink } from '@/ui/button';
 import { Notice } from '@/ui/notice';
@@ -29,7 +29,12 @@ export function EditorScreen({ projectId }: { projectId: string }) {
       (result) => {
         if (disposed) return;
         if (result.status === 'ok') {
-          session = createEditorSession(projectRepository, result.document, result.revision);
+          session = createEditorSession(
+            projectRepository,
+            mediaStore,
+            result.document,
+            result.revision,
+          );
           setState({ status: 'ready', session });
         } else {
           setState({ status: result.status === 'unreadable' ? result.reason : 'not-found' });

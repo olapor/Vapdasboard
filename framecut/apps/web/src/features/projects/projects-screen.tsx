@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 import { HardDrive, Plus } from 'lucide-react';
-import { projectRepository } from '@/data';
+import { mediaStore, projectRepository } from '@/data';
 import type { ProjectSummary } from '@/data';
 import { useMessages } from '@/i18n';
 import { LanguageSelect } from '@/i18n/language-select';
@@ -41,6 +41,7 @@ export function ProjectsScreen() {
       if (document.visibilityState === 'visible') void refresh();
     };
     queueMicrotask(() => void refresh());
+    mediaStore.collectGarbage().catch(console.error);
     document.addEventListener('visibilitychange', onVisible);
     return () => document.removeEventListener('visibilitychange', onVisible);
   }, [refresh]);

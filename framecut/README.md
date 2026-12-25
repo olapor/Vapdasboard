@@ -1,9 +1,9 @@
 # FRAMECUT
 
-Editor de vídeo en el navegador. **Terminada la fase 1 de 10**: diseño, estructura y navegación.
+Editor de vídeo en el navegador. **Terminadas las fases 1 y 2 de 10**: diseño y navegación, e importación de medios.
 
-Hoy se pueden crear, abrir, renombrar, duplicar y eliminar proyectos, y cambiar sus ajustes (formato, tamaño,
-fotogramas por segundo y fondo) con deshacer, rehacer y autoguardado. Todavía **no** se puede importar, editar ni
+Hoy se pueden importar vídeo, audio e imágenes; crear, abrir, renombrar, duplicar y eliminar proyectos, y cambiar sus ajustes (formato, tamaño,
+fotogramas por segundo y fondo) con deshacer, rehacer y autoguardado. Todavía **no** se pueden montar clips ni
 exportar vídeo. Los proyectos se guardan solo en el navegador donde se crean.
 
 La arquitectura, las fases y las decisiones pendientes están en [ARCHITECTURE.md](./ARCHITECTURE.md).

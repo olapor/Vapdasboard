@@ -1,7 +1,9 @@
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { Tabs } from 'radix-ui';
 import { Clapperboard, GalleryVerticalEnd, SlidersHorizontal } from 'lucide-react';
+import type { LucideIcon } from 'lucide-react';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
 import { InspectorPanel } from './panels/inspector-panel';
@@ -10,12 +12,17 @@ import { MonitorPanel } from './panels/monitor-panel';
 import { TimelinePanel } from './panels/timeline-panel';
 import { LAYOUT_IDS, useWorkspace } from './workspace-store';
 
-export function DesktopLayout() {
-  const resetCount = useWorkspace((state) => state.resetCount);
-  return <DesktopRows key={resetCount} />;
+interface LayoutProps {
+  /** Se están arrastrando archivos sobre la ventana. */
+  dragging: boolean;
 }
 
-function DesktopRows() {
+export function DesktopLayout({ dragging }: LayoutProps) {
+  const resetCount = useWorkspace((state) => state.resetCount);
+  return <DesktopRows key={resetCount} dragging={dragging} />;
+}
+
+function DesktopRows({ dragging }: LayoutProps) {
   const t = useMessages();
   const showTimeline = useWorkspace((state) => state.visible.timeline);
   const layout = useDefaultLayout({
@@ -25,7 +32,7 @@ function DesktopRows() {
   return (
     <Group orientation="vertical" {...layout}>
       <Panel id="superior" minSize={200} defaultSize="62">
-        <DesktopColumns />
+        <DesktopColumns dragging={dragging} />
       </Panel>
       {showTimeline && (
         <>
@@ -39,7 +46,7 @@ function DesktopRows() {
   );
 }
 
-function DesktopColumns() {
+function DesktopColumns({ dragging }: LayoutProps) {
   const t = useMessages();
   const { media, inspector } = useWorkspace((state) => state.visible);
   const layout = useDefaultLayout({
@@ -56,7 +63,7 @@ function DesktopColumns() {
             defaultSize={280}
             groupResizeBehavior="preserve-pixel-size"
           >
-            <MediaPanel />
+            <MediaPanel dragging={dragging} />
           </Panel>
           <ResizeHandle label={t.editor.resize.media} />
         </>
@@ -93,11 +100,11 @@ function ResizeHandle({ label, vertical = false }: { label: string; vertical?: b
   );
 }
 
-export function TabletLayout() {
+export function TabletLayout({ dragging }: LayoutProps) {
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] grid-rows-[minmax(0,3fr)_minmax(9rem,2fr)] gap-1">
       <MonitorPanel />
-      <PanelTabs tabs={[TABS.media, TABS.inspector]} />
+      <PanelTabs dragging={dragging} tabs={['media', 'inspector']} />
       <div className="col-span-2 min-h-0">
         <TimelinePanel />
       </div>
@@ -105,50 +112,41 @@ export function TabletLayout() {
   );
 }
 
-export function PhoneLayout() {
+export function PhoneLayout({ dragging }: LayoutProps) {
   return (
     <div className="grid h-full grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-1 landscape:grid-cols-2 landscape:grid-rows-1">
       <MonitorPanel />
-      <PanelTabs tabs={[TABS.media, TABS.timeline, TABS.inspector]} bottom />
+      <PanelTabs dragging={dragging} tabs={['media', 'timeline', 'inspector']} bottom />
     </div>
   );
 }
 
-interface TabDefinition {
-  id: 'media' | 'timeline' | 'inspector';
-  icon: ReactNode;
-  panel: ReactNode;
-}
+type TabId = 'media' | 'timeline' | 'inspector';
 
-const TABS = {
-  media: {
-    id: 'media',
-    icon: <Clapperboard className="size-5" aria-hidden="true" />,
-    panel: <MediaPanel titleHidden />,
-  },
-  timeline: {
-    id: 'timeline',
-    icon: <GalleryVerticalEnd className="size-5" aria-hidden="true" />,
-    panel: <TimelinePanel titleHidden />,
-  },
-  inspector: {
-    id: 'inspector',
-    icon: <SlidersHorizontal className="size-5" aria-hidden="true" />,
-    panel: <InspectorPanel titleHidden />,
-  },
-} satisfies Record<string, TabDefinition>;
+const TAB_ICONS: Record<TabId, LucideIcon> = {
+  media: Clapperboard,
+  timeline: GalleryVerticalEnd,
+  inspector: SlidersHorizontal,
+};
 
-interface PanelTabsProps {
-  tabs: [TabDefinition, ...TabDefinition[]];
+interface PanelTabsProps extends LayoutProps {
+  tabs: readonly TabId[];
   /** Barra inferior con iconos, al alcance del pulgar. */
   bottom?: boolean;
 }
 
-function PanelTabs({ tabs, bottom = false }: PanelTabsProps) {
+function PanelTabs({ tabs, dragging, bottom = false }: PanelTabsProps) {
   const t = useMessages();
+  const [active, setActive] = useState<string>('media');
+  const panels: Record<TabId, ReactNode> = {
+    media: <MediaPanel titleHidden dragging={dragging} />,
+    timeline: <TimelinePanel titleHidden />,
+    inspector: <InspectorPanel titleHidden />,
+  };
   return (
     <Tabs.Root
-      defaultValue={tabs[0].id}
+      value={active}
+      onValueChange={setActive}
       className={cx('flex min-h-0 flex-col', bottom && 'flex-col-reverse')}
     >
       <Tabs.List
@@ -158,24 +156,27 @@ function PanelTabs({ tabs, bottom = false }: PanelTabsProps) {
           bottom ? 'border-t border-line pb-[env(safe-area-inset-bottom)]' : 'border-b border-line',
         )}
       >
-        {tabs.map((tab) => (
-          <Tabs.Trigger
-            key={tab.id}
-            value={tab.id}
-            className={cx(
-              'flex min-h-11 flex-1 items-center justify-center font-medium text-muted -outline-offset-2 data-[state=active]:text-edge',
-              bottom ? 'min-h-14 flex-col gap-0.5 text-xs' : 'gap-2',
-            )}
-          >
-            {bottom && tab.icon}
-            {t[tab.id].title}
-          </Tabs.Trigger>
-        ))}
+        {tabs.map((tab) => {
+          const Icon = TAB_ICONS[tab];
+          return (
+            <Tabs.Trigger
+              key={tab}
+              value={tab}
+              className={cx(
+                'flex min-h-11 flex-1 items-center justify-center font-medium text-muted -outline-offset-2 data-[state=active]:text-edge',
+                bottom ? 'min-h-14 flex-col gap-0.5 text-xs' : 'gap-2',
+              )}
+            >
+              {bottom && <Icon className="size-5" aria-hidden="true" />}
+              {t[tab].title}
+            </Tabs.Trigger>
+          );
+        })}
       </Tabs.List>
       {tabs.map((tab) => (
         // El panel de dentro ya recibe el foco; dos paradas seguidas de tabulación serían ruido.
-        <Tabs.Content key={tab.id} value={tab.id} tabIndex={-1} className="min-h-0 grow">
-          {tab.panel}
+        <Tabs.Content key={tab} value={tab} tabIndex={-1} className="min-h-0 grow">
+          {panels[tab]}
         </Tabs.Content>
       ))}
     </Tabs.Root>

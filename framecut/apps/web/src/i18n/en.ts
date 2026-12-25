@@ -90,6 +90,8 @@ export const en: Messages = {
     commands: {
       'project.rename': 'rename project',
       'project.updateSettings': 'change project settings',
+      'assets.add': 'import media',
+      'assets.remove': 'remove media',
     },
     panels: 'Panels',
     resetLayout: 'Reset layout',
@@ -119,7 +121,38 @@ export const en: Messages = {
   media: {
     title: 'Media',
     empty: 'This project has no media',
-    unavailable: 'This version can’t import files yet.',
+    emptyHint: 'Import video, audio or images, or drag them here.',
+    import: 'Import',
+    dropHint: 'Drop the files to import them',
+    list: 'Project files',
+    kinds: { video: 'Video', audio: 'Audio', image: 'Image' },
+    missing: 'File not available',
+    importing: (name) => `Importing ${name}`,
+    cancelImport: (name) => `Cancel import of ${name}`,
+    dismiss: (name) => `Dismiss notice for ${name}`,
+    noAudio: (codec) => `Imported without sound: this browser can’t read its audio (${codec}).`,
+    errors: {
+      'unsupported-file': () => 'This isn’t a supported video, audio or image file.',
+      'unsupported-codec': (codec) =>
+        `This browser can’t read ${codec}. Convert it to H.264 or try another browser.`,
+      damaged: () => 'The file is damaged or incomplete.',
+      'too-large': () => 'It’s too large: the maximum is 4 GB, or 16,384 pixels per side.',
+      'too-long': () => 'It’s too long: the maximum is 6 hours.',
+      'storage-full': () => 'There’s no space left in this browser to save it.',
+    },
+    remove: 'Remove from project',
+    details: {
+      type: 'Type',
+      duration: 'Duration',
+      size: 'Size',
+      dimensions: 'Dimensions',
+      frameRate: 'Frames per second',
+      videoCodec: 'Video codec',
+      audio: 'Audio',
+      none: 'No audio',
+      channels: { 1: 'mono', 2: 'stereo' },
+      manyChannels: (count) => `${count} channels`,
+    },
   },
 
   monitor: {

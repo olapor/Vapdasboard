@@ -58,7 +58,7 @@ describe('parseProjectDocument', () => {
     ['texto', 'hola'],
     ['sin ajustes', { ...project(), settings: undefined }],
     ['clave desconocida', { ...project(), extra: 1 }],
-    ['clips sin formato definido', { ...project(), assets: { a: { cualquier: 'cosa' } } }],
+    ['recurso mal formado', { ...project(), assets: { a: { cualquier: 'cosa' } } }],
   ])('rechaza: %s', (_, input) => {
     expect(parseProjectDocument(input)).toMatchObject({ ok: false, reason: 'invalid' });
   });

@@ -5,6 +5,7 @@ const PORT = 3210;
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: true,
+  timeout: 15_000,
   forbidOnly: !!process.env.CI,
   reporter: 'list',
   use: { baseURL: `http://localhost:${PORT}`, locale: 'es-ES' },

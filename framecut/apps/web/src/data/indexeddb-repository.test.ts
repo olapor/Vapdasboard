@@ -7,6 +7,7 @@ import {
   createNewProject,
   renameProject,
 } from '@/features/projects/project-operations';
+import { createConnection } from './database';
 import { createIndexedDbRepository } from './indexeddb-repository';
 import { RevisionConflictError } from './project-repository';
 import type { ProjectRepository } from './project-repository';
@@ -16,7 +17,7 @@ let repository: ProjectRepository;
 
 beforeEach(() => {
   databaseName = `prueba-${crypto.randomUUID()}`;
-  repository = createIndexedDbRepository(databaseName);
+  repository = createIndexedDbRepository(createConnection(databaseName));
 });
 
 const project = (name = 'Corto') =>
@@ -26,7 +27,7 @@ describe('repositorio IndexedDB', () => {
   it('conserva el proyecto entre conexiones', async () => {
     const document = project();
     await repository.create(document);
-    const reopened = createIndexedDbRepository(databaseName);
+    const reopened = createIndexedDbRepository(createConnection(databaseName));
     expect(await reopened.load(document.id)).toEqual({ status: 'ok', document, revision: 1 });
   });
 
@@ -42,7 +43,7 @@ describe('repositorio IndexedDB', () => {
   it('rechaza guardar sobre una revisión que no es la leída', async () => {
     const document = project();
     await repository.create(document);
-    const otherTab = createIndexedDbRepository(databaseName);
+    const otherTab = createIndexedDbRepository(createConnection(databaseName));
     await otherTab.save({ ...document, name: 'Otra pestaña' }, 1);
     await expect(repository.save({ ...document, name: 'Esta' }, 1)).rejects.toThrow(
       RevisionConflictError,
@@ -57,7 +58,7 @@ describe('repositorio IndexedDB', () => {
     await repository.create(document);
     const results = await Promise.allSettled([
       repository.save({ ...document, name: 'A' }, 1),
-      createIndexedDbRepository(databaseName).save({ ...document, name: 'B' }, 1),
+      createIndexedDbRepository(createConnection(databaseName)).save({ ...document, name: 'B' }, 1),
     ]);
     expect(results.map((r) => r.status).sort()).toEqual(['fulfilled', 'rejected']);
   });

@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { isSupportedFrameRate } from '../time';
+import { assetSchema } from './asset';
 
 export const SCHEMA_VERSION = 1;
 
@@ -42,8 +43,7 @@ export const projectDocumentSchema = z.strictObject({
   name: projectNameSchema,
   createdAt: z.iso.datetime(),
   settings: projectSettingsSchema,
-  // El esquema de recurso se define en la Fase 2, junto a la importación.
-  assets: z.record(z.string(), z.never()),
+  assets: z.record(z.string(), assetSchema),
   /** De abajo arriba en el orden de composición. */
   tracks: z.array(trackSchema),
 });
