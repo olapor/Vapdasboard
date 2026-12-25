@@ -123,3 +123,17 @@ test('el proyecto duplicado conserva sus archivos aunque se borre el original', 
   await page.getByRole('link', { name: 'Origen (copia)' }).click();
   await expect(tile(page, 'naranja.png').locator('img')).toBeVisible();
 });
+
+test('al importar, pide al navegador que no borre los proyectos', async ({ page }) => {
+  await page.addInitScript(() => {
+    navigator.storage.persisted = () => Promise.resolve(false);
+    navigator.storage.persist = () => {
+      document.documentElement.dataset.protegido = 'si';
+      return Promise.resolve(true);
+    };
+  });
+  await createProject(page, 'Protegido');
+  await importFiles(page, 'naranja.png');
+  await expect(tile(page, 'naranja.png')).toBeVisible();
+  await expect(page.locator('html')).toHaveAttribute('data-protegido', 'si');
+});

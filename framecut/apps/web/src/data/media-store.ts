@@ -26,9 +26,22 @@ const EDITING_LOCK = 'framecut-edicion';
  */
 export const holdEditingLock = () => holdLock(EDITING_LOCK);
 
+/**
+ * Sin este permiso, el navegador puede borrar los proyectos si al dispositivo le falta espacio. Se pide
+ * al importar, cuando ya hay algo que proteger: algunos navegadores preguntan al usuario.
+ */
+async function keepOnDevice(): Promise<void> {
+  try {
+    if (!(await navigator.storage.persisted())) await navigator.storage.persist();
+  } catch {
+    // No todos los navegadores lo ofrecen. Se guarda igual, sin esa garantía.
+  }
+}
+
 export function createMediaStore(connect: Connect): MediaStore {
   return {
     async put(record) {
+      void keepOnDevice();
       try {
         await (await connect()).put('media', record);
       } catch (error) {
