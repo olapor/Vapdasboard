@@ -1,4 +1,4 @@
-import { useEffect, useEffectEvent } from 'react';
+import { useEffect, useEffectEvent, useRef } from 'react';
 import { isMac } from './platform';
 import { useSession } from './session/session-context';
 import { matchShortcut } from './shortcuts';
@@ -23,7 +23,11 @@ const TEXT_ENTRY =
 /** Controles que ya dan su propio significado a flechas, Inicio, Fin, Supr o Escape. */
 const KEYBOARD_CONTROL = 'input, textarea, select, [contenteditable="true"], [role="separator"]';
 
+/** Controles que el espacio activa. */
+const PRESSABLE = 'button, summary, [role="button"], [role="tab"]';
+
 const EDITING: ReadonlySet<ShortcutId> = new Set<ShortcutId>([
+  'play-pause',
   'split',
   'remove',
   'ripple-remove',
@@ -61,6 +65,9 @@ export function useShortcuts({ desktop, openHelp }: UseShortcutsOptions) {
   const run = (id: ShortcutId, target: Element | null): boolean => {
     if (EDITING.has(id) && target?.matches(KEYBOARD_CONTROL)) return false;
     switch (id) {
+      case 'play-pause':
+        session.playback.toggle();
+        return true;
       case 'undo':
       case 'redo':
         if (target?.matches(TEXT_ENTRY)) return false; // El campo tiene su propio historial de texto.
@@ -122,6 +129,9 @@ export function useShortcuts({ desktop, openHelp }: UseShortcutsOptions) {
     }
   };
 
+  /** Dónde está el foco si se llegó a él con el puntero. */
+  const pointerFocus = useRef<Element | null>(null);
+
   const onKeyDown = useEffectEvent((event: KeyboardEvent) => {
     const target = event.target instanceof Element ? event.target : null;
     const id = matchShortcut(event, isMac());
@@ -131,13 +141,47 @@ export function useShortcuts({ desktop, openHelp }: UseShortcutsOptions) {
       if (!target.matches(TEXT_ENTRY) && (id === 'undo' || id === 'redo')) event.preventDefault();
       return;
     }
+    if (event.key === ' ') {
+      // Quien navega con teclado espera que el espacio pulse el botón. Tras un clic de ratón, en
+      // cambio, el foco se queda en el clip o el botón sin que nadie lo haya pedido.
+      if (target?.matches(PRESSABLE) && target !== pointerFocus.current) return;
+      if (event.repeat) {
+        event.preventDefault();
+        return;
+      }
+    }
     if (run(id, target)) event.preventDefault();
   });
 
+  const onKeyUp = useEffectEvent((event: KeyboardEvent) => {
+    // Firefox pulsa el botón al soltar la tecla, aunque se haya anulado al bajarla.
+    if (event.key === ' ' && event.target === pointerFocus.current) event.preventDefault();
+  });
+
   useEffect(() => {
-    const listener = (event: KeyboardEvent) => onKeyDown(event);
-    window.addEventListener('keydown', listener);
-    return () => window.removeEventListener('keydown', listener);
+    const abort = new AbortController();
+    const options = { signal: abort.signal, capture: true };
+    let pointer = false;
+    window.addEventListener('keydown', onKeyDown, { signal: abort.signal });
+    window.addEventListener('keyup', onKeyUp, { signal: abort.signal });
+    window.addEventListener('pointerdown', () => (pointer = true), options);
+    window.addEventListener('keydown', () => (pointer = false), options);
+    window.addEventListener(
+      'click',
+      (event) => {
+        // `detail` es 0 cuando el clic lo provoca el teclado.
+        if (event.detail > 0) pointerFocus.current = document.activeElement;
+      },
+      options,
+    );
+    window.addEventListener(
+      'focusin',
+      (event) => {
+        pointerFocus.current = pointer && event.target instanceof Element ? event.target : null;
+      },
+      options,
+    );
+    return () => abort.abort();
   }, []);
 }
 

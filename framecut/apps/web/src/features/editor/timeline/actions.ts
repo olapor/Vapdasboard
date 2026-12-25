@@ -122,6 +122,7 @@ export function nudgeSelected(session: EditorSession, frames: number): void {
 }
 
 export function stepPlayhead(session: EditorSession, frames: number): void {
+  session.playback.pause(); // Ir de uno en uno solo tiene sentido parado.
   const { playhead } = session.store.getState();
   const { frameRate } = documentOf(session).settings;
   session.seek(playhead + frames * frameDuration(frameRate));

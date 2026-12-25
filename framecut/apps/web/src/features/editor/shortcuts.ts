@@ -17,6 +17,7 @@ export interface Shortcut {
 
 /** Fuente única: de aquí salen el comportamiento, las ayudas emergentes y el diálogo de atajos. */
 export const SHORTCUTS: readonly Shortcut[] = [
+  { id: 'play-pause', combos: [{ key: ' ' }, { key: 'k' }] },
   { id: 'undo', combos: [{ key: 'z', mod: true }] },
   {
     id: 'redo',

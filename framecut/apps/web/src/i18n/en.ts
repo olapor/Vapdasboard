@@ -115,8 +115,9 @@ export const en: Messages = {
     title: 'Keyboard shortcuts',
     or: ' or ',
     shiftKey: 'Shift',
-    keys: {},
+    keys: { ' ': 'Space' },
     labels: {
+      'play-pause': 'Play or pause',
       undo: 'Undo',
       redo: 'Redo',
       split: 'Split at playhead',
@@ -185,6 +186,29 @@ export const en: Messages = {
     title: 'Monitor',
     emptyFrame: (width, height, color) =>
       `Empty frame, ${width} by ${height} pixels, ${color} background`,
+    frame: (timecode) => `Project image at ${timecode}`,
+    playing: 'Project image, playing',
+    transport: 'Playback',
+    goStart: 'Go to start',
+    frameBack: 'Previous frame',
+    play: 'Play',
+    pause: 'Pause',
+    frameForward: 'Next frame',
+    goEnd: 'Go to end',
+    mute: 'Mute monitor',
+    unmute: 'Unmute monitor',
+    duration: 'Duration',
+    loading: 'Loading…',
+    recovering: 'The graphics card is not responding. Recovering the image…',
+    unsupported:
+      'This browser can’t show the preview because it lacks WebGL 2. Update it or try another one.',
+    failed: 'The preview has stopped working. Your project is safe.',
+    soundBlocked:
+      'Can’t play: the browser won’t let this page use the sound output. Check your speakers and try again.',
+    problems: {
+      missing: (name) => `The file “${name}” is missing from this browser.`,
+      unreadable: (name) => `“${name}” can’t be read at this point.`,
+    },
   },
 
   timeline: {

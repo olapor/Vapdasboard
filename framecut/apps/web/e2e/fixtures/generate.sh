@@ -19,5 +19,12 @@ ff -f lavfi -i "color=red:s=320x180:r=25:d=1" -f lavfi -i "color=lime:s=320x180:
 ff -f lavfi -i "aevalsrc='if(lt(t,0.5),0.8*sin(2*PI*440*t),0)':s=44100:d=1" -b:a 64k tono-silencio.mp3
 ff -f lavfi -i "color=orange:s=400x300" -frames:v 1 naranja.png
 ff -f lavfi -i "testsrc2=s=300x200" -frames:v 1 foto.jpg
+# Claqueta: destello blanco y pitido a la vez, durante 0,2 s al principio de cada segundo.
+beep="aevalsrc='if(lt(mod(t,1),0.2),0.8*sin(2*PI*1000*t),0)':s=48000:d=4"
+ff -f lavfi -i "color=white:s=320x180:r=25:d=4,drawbox=color=black:t=fill:enable='gte(mod(t,1),0.2)'" -f lavfi -i "$beep" \
+  -c:v libx264 -pix_fmt yuv420p -crf 20 -g 100 -c:a aac -b:a 64k claqueta.mp4
+# 1080p a 30 fps, con movimiento en toda la imagen, para medir la fluidez.
+ff -f lavfi -i "testsrc2=size=1920x1080:rate=30:duration=6" -f lavfi -i "sine=frequency=330:sample_rate=48000:duration=6" \
+  -c:v libx264 -preset slow -pix_fmt yuv420p -crf 40 -g 60 -c:a aac -b:a 48k hd30.mp4
 head -c 4000 h264-aac.mp4 > cortado.mp4
 echo "esto no es un vídeo" > falso.mp4

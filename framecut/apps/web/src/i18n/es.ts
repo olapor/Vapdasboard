@@ -116,11 +116,15 @@ export const es = {
     title: 'Atajos de teclado',
     or: ' o ',
     shiftKey: 'Mayús',
-    keys: { Delete: 'Supr', Backspace: 'Retroceso', Home: 'Inicio', End: 'Fin' } as Record<
-      string,
-      string
-    >,
+    keys: {
+      Delete: 'Supr',
+      Backspace: 'Retroceso',
+      Home: 'Inicio',
+      End: 'Fin',
+      ' ': 'Espacio',
+    } as Record<string, string>,
     labels: {
+      'play-pause': 'Reproducir o pausar',
       undo: 'Deshacer',
       redo: 'Rehacer',
       split: 'Dividir en el cabezal',
@@ -190,6 +194,29 @@ export const es = {
     title: 'Monitor',
     emptyFrame: (width: number, height: number, color: string) =>
       `Fotograma vacío de ${width} por ${height} píxeles, con fondo ${color}`,
+    frame: (timecode: string) => `Imagen del proyecto en ${timecode}`,
+    playing: 'Imagen del proyecto, en reproducción',
+    transport: 'Reproducción',
+    goStart: 'Ir al principio',
+    frameBack: 'Fotograma anterior',
+    play: 'Reproducir',
+    pause: 'Pausar',
+    frameForward: 'Fotograma siguiente',
+    goEnd: 'Ir al final',
+    mute: 'Silenciar el monitor',
+    unmute: 'Activar el sonido del monitor',
+    duration: 'Duración',
+    loading: 'Cargando…',
+    recovering: 'La tarjeta gráfica no responde. Recuperando la imagen…',
+    unsupported:
+      'Este navegador no puede mostrar la vista previa porque le falta WebGL 2. Actualízalo o prueba con otro.',
+    failed: 'La vista previa ha dejado de funcionar. Tu proyecto está a salvo.',
+    soundBlocked:
+      'No se puede reproducir: el navegador no permite usar la salida de sonido. Comprueba tus altavoces y vuelve a intentarlo.',
+    problems: {
+      missing: (name: string) => `Falta el archivo «${name}» en este navegador.`,
+      unreadable: (name: string) => `No se puede leer «${name}» en este punto.`,
+    },
   },
 
   timeline: {

@@ -9,6 +9,8 @@ import { createImporter } from '../media/importer';
 import type { Importer } from '../media/importer';
 import { createMediaCache } from '../media/media-cache';
 import type { MediaCache } from '../media/media-cache';
+import { createPlayback } from '../preview/playback';
+import type { Playback } from '../preview/playback';
 import { DEFAULT_ZOOM, maxZoom, MIN_ZOOM } from '../timeline/scale';
 import { createAutosaver } from './autosaver';
 import type { SaveStatus } from './autosaver';
@@ -23,6 +25,7 @@ export interface EditorState {
   selection: Selection | null;
   /** Instante mostrado, en flicks. Siempre al principio de un fotograma. */
   playhead: number;
+  playing: boolean;
   /** Píxeles por segundo de la timeline. */
   zoom: number;
   snapping: boolean;
@@ -36,6 +39,7 @@ export interface EditorSession {
   store: StoreApi<EditorState>;
   importer: Importer;
   media: MediaCache;
+  playback: Playback;
   select: (selection: Selection | null) => void;
   seek: (time: number) => void;
   setZoom: (zoom: number) => void;
@@ -63,6 +67,7 @@ export function createEditorSession(
     preview: null,
     selection: null,
     playhead: 0,
+    playing: false,
     zoom: DEFAULT_ZOOM,
     snapping: true,
     draggedAssetId: null,
@@ -93,6 +98,7 @@ export function createEditorSession(
     onImported: (asset) => run({ type: 'assets.add', payload: { assets: [asset] } }),
   });
   const media = createMediaCache(mediaStore);
+  const playback = createPlayback(store);
   const frameRate = () => store.getState().edit.document.settings.frameRate;
 
   const onVisibilityChange = () => {
@@ -109,8 +115,12 @@ export function createEditorSession(
     store,
     importer,
     media,
+    playback,
     select: (selection) => store.setState({ selection }),
-    seek: (time) => store.setState({ playhead: Math.max(0, snapToFrame(time, frameRate())) }),
+    seek(time) {
+      store.setState({ playhead: Math.max(0, snapToFrame(time, frameRate())) });
+      playback.relocate();
+    },
     setZoom: (zoom) =>
       store.setState({ zoom: Math.min(maxZoom(frameRate()), Math.max(MIN_ZOOM, zoom)) }),
     toggleSnapping: () => store.setState(({ snapping }) => ({ snapping: !snapping })),
@@ -129,6 +139,7 @@ export function createEditorSession(
       window.removeEventListener('beforeunload', onBeforeUnload);
       importer.dispose();
       media.dispose();
+      playback.dispose();
       // Los archivos siguen protegidos hasta que el documento que los menciona está guardado.
       void autosaver.flush().finally(releaseEditingLock);
     },
