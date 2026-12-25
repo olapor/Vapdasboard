@@ -2,20 +2,25 @@ import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
 import '@fontsource-variable/archivo/wdth.css';
 import './globals.css';
+import { getLocale, getMessages } from '@/i18n/server';
 import { Providers } from './providers';
 
-export const metadata: Metadata = {
-  title: { default: 'FRAMECUT', template: '%s · FRAMECUT' },
-  description: 'Editor de vídeo en el navegador.',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getMessages();
+  return {
+    title: { default: 'FRAMECUT', template: '%s · FRAMECUT' },
+    description: t.metaDescription,
+  };
+}
 
 export const viewport: Viewport = { themeColor: '#141414', colorScheme: 'dark' };
 
-export default function RootLayout({ children }: { children: ReactNode }) {
+export default async function RootLayout({ children }: { children: ReactNode }) {
+  const locale = await getLocale();
   return (
-    <html lang="es">
+    <html lang={locale}>
       <body>
-        <Providers>{children}</Providers>
+        <Providers locale={locale}>{children}</Providers>
       </body>
     </html>
   );

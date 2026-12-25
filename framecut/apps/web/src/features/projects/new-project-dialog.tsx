@@ -11,9 +11,10 @@ import {
   projectNameSchema,
 } from '@framecut/core';
 import { projectRepository } from '@/data';
+import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Dialog } from '@/ui/dialog';
-import { FORMATS, FRAME_RATE_OPTIONS } from './formats';
+import { FORMATS, frameRateOptions } from './formats';
 import { FrameShape } from './frame-shape';
 import { createNewProject } from './project-operations';
 
@@ -23,8 +24,9 @@ interface NewProjectDialogProps {
 }
 
 export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) {
+  const t = useMessages();
   return (
-    <Dialog open={open} onOpenChange={onOpenChange} title="Nuevo proyecto">
+    <Dialog open={open} onOpenChange={onOpenChange} title={t.projects.create}>
       <NewProjectForm />
     </Dialog>
   );
@@ -32,6 +34,8 @@ export function NewProjectDialog({ open, onOpenChange }: NewProjectDialogProps) 
 
 function NewProjectForm() {
   const router = useRouter();
+  const locale = useLocale();
+  const t = useMessages();
   const [creating, setCreating] = useState(false);
   const [error, setError] = useState<string>();
 
@@ -42,7 +46,7 @@ function NewProjectForm() {
     const format = FORMATS.find((f) => f.id === data.get('format'));
     const frameRate = parseFrameRateKey(String(data.get('frameRate')));
     if (!name.success || !format || !frameRate) {
-      setError('Escribe un nombre para el proyecto.');
+      setError(t.form.nameMissing);
       return;
     }
     setCreating(true);
@@ -57,17 +61,17 @@ function NewProjectForm() {
     } catch (cause) {
       console.error(cause);
       setCreating(false);
-      setError('No se pudo guardar el proyecto en este navegador. Comprueba el espacio libre.');
+      setError(t.form.createFailed);
     }
   };
 
   return (
     <form onSubmit={(event) => void submit(event)} className="flex flex-col gap-5">
       <label className="flex flex-col gap-1.5 font-medium">
-        Nombre
+        {t.form.name}
         <input
           name="name"
-          defaultValue="Proyecto sin título"
+          defaultValue={t.form.untitled}
           maxLength={MAX_NAME_LENGTH}
           autoComplete="off"
           onFocus={(event) => event.currentTarget.select()}
@@ -76,7 +80,7 @@ function NewProjectForm() {
       </label>
 
       <fieldset>
-        <legend className="mb-1.5 font-medium">Formato</legend>
+        <legend className="mb-1.5 font-medium">{t.form.format}</legend>
         <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {FORMATS.map((format, index) => (
             <label
@@ -93,7 +97,8 @@ function NewProjectForm() {
               <FrameShape width={format.width} height={format.height} className="h-10" />
               <span>
                 <span className="block font-medium">
-                  {format.name} <span className="font-normal text-muted">{format.ratio}</span>
+                  {t.formats[format.id]}{' '}
+                  <span className="font-normal text-muted">{format.ratio}</span>
                 </span>
                 <span className="block text-xs text-muted">
                   {format.width} × {format.height}
@@ -105,13 +110,13 @@ function NewProjectForm() {
       </fieldset>
 
       <label className="flex flex-col gap-1.5 font-medium">
-        Fotogramas por segundo
+        {t.form.frameRate}
         <select
           name="frameRate"
           defaultValue={frameRateKey(DEFAULT_SETTINGS.frameRate)}
           className="field font-normal"
         >
-          {FRAME_RATE_OPTIONS.map((option) => (
+          {frameRateOptions(locale).map((option) => (
             <option key={option.value} value={option.value}>
               {option.label}
             </option>
@@ -125,7 +130,7 @@ function NewProjectForm() {
         </p>
       )}
       <Button type="submit" disabled={creating} className="self-end">
-        {creating ? 'Creando…' : 'Crear proyecto'}
+        {creating ? t.form.creating : t.form.submit}
       </Button>
     </form>
   );

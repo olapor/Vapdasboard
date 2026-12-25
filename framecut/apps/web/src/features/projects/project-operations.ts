@@ -31,9 +31,8 @@ export async function renameProject(repository: ProjectRepository, id: string, n
   if (renamed.document !== document) await repository.save(renamed.document, revision);
 }
 
-export async function copyProject(repository: ProjectRepository, id: string) {
+export async function copyProject(repository: ProjectRepository, id: string, suffix: string) {
   const { document } = await loadOrThrow(repository, id);
-  const suffix = ' (copia)';
   const name = document.name.slice(0, MAX_NAME_LENGTH - suffix.length) + suffix;
   await repository.create(duplicateProject(document, name, context()));
 }

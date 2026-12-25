@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { projectRepository } from '@/data';
+import { useMessages } from '@/i18n';
 import { Button, ButtonLink } from '@/ui/button';
 import { Notice } from '@/ui/notice';
 import { Editor } from './editor';
@@ -18,6 +19,7 @@ type ScreenState =
   | { status: 'ready'; session: EditorSession };
 
 export function EditorScreen({ projectId }: { projectId: string }) {
+  const t = useMessages();
   const [state, setState] = useState<ScreenState>({ status: 'loading' });
 
   useEffect(() => {
@@ -44,42 +46,40 @@ export function EditorScreen({ projectId }: { projectId: string }) {
     };
   }, [projectId]);
 
-  const toProjects = <ButtonLink href="/">Ir a Proyectos</ButtonLink>;
-  const reload = <Button onClick={() => window.location.reload()}>Recargar</Button>;
+  const toProjects = <ButtonLink href="/">{t.goToProjects}</ButtonLink>;
+  const reload = <Button onClick={() => window.location.reload()}>{t.reload}</Button>;
 
   switch (state.status) {
     case 'loading':
       return (
         <main className="grid min-h-dvh place-items-center">
           <p role="status" className="text-muted">
-            Abriendo proyecto…
+            {t.editor.opening}
           </p>
         </main>
       );
     case 'not-found':
       return (
-        <Notice title="Este proyecto no está en este navegador" action={toProjects}>
-          Puede que se haya eliminado, o que se creara en otro dispositivo. Los proyectos se guardan
-          solo donde se crean.
+        <Notice title={t.editor.missingTitle} action={toProjects}>
+          {t.editor.missingBody}
         </Notice>
       );
     case 'invalid':
       return (
-        <Notice title="No se puede abrir este proyecto" action={toProjects}>
-          Sus datos están dañados. No se ha modificado nada.
+        <Notice title={t.editor.invalidTitle} action={toProjects}>
+          {t.editor.invalidBody}
         </Notice>
       );
     case 'newer-version':
       return (
-        <Notice title="Este proyecto se guardó con una versión más nueva" action={reload}>
-          Recarga la página para actualizar FRAMECUT y poder abrirlo.
+        <Notice title={t.editor.newerTitle} action={reload}>
+          {t.editor.newerBody}
         </Notice>
       );
     case 'error':
       return (
-        <Notice title="No se puede acceder al almacenamiento" action={reload}>
-          Este navegador no permite leer los proyectos guardados. Suele ocurrir en ventanas
-          privadas.
+        <Notice title={t.editor.storageTitle} action={reload}>
+          {t.editor.storageBody}
         </Notice>
       );
     case 'ready':

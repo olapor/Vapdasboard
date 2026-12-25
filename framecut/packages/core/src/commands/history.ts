@@ -10,7 +10,7 @@ enablePatches();
 export const HISTORY_LIMIT = 200;
 
 export interface HistoryEntry {
-  readonly label: string;
+  readonly type: CommandType;
   readonly patches: readonly Patch[];
   readonly inverse: readonly Patch[];
   /** Mientras está presente, el gesto sigue abierto y admite fusionar más comandos. */
@@ -50,7 +50,6 @@ export function execute(
   // La unión de tipos garantiza que `payload` corresponde a `type`; TypeScript no puede seguir esa
   // correlación a través del índice, y el esquema la comprueba igualmente en ejecución.
   const definition = commandRegistry[command.type] as unknown as {
-    label: string;
     payload: z.ZodType;
     apply: (draft: ProjectDocument, payload: unknown) => void;
   };
@@ -65,7 +64,7 @@ export function execute(
   const previous = state.past.at(-1);
   const merges = mergeKey !== undefined && previous?.mergeKey === mergeKey;
   const entry: HistoryEntry = {
-    label: definition.label,
+    type: command.type,
     patches: merges ? [...previous.patches, ...patches] : patches,
     inverse: merges ? [...inverse, ...previous.inverse] : inverse,
     ...(mergeKey !== undefined && { mergeKey }),
@@ -78,8 +77,8 @@ export function execute(
 export function closeGesture(state: EditState): EditState {
   const last = state.past.at(-1);
   if (last?.mergeKey === undefined) return state;
-  const { label, patches, inverse } = last;
-  return { ...state, past: [...state.past.slice(0, -1), { label, patches, inverse }] };
+  const { type, patches, inverse } = last;
+  return { ...state, past: [...state.past.slice(0, -1), { type, patches, inverse }] };
 }
 
 export function undo(state: EditState): EditState {

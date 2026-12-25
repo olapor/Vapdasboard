@@ -19,7 +19,7 @@ test('los ajustes se aplican, se deshacen, se rehacen y se guardan', async ({ pa
   await saved(page);
   await page.reload();
   await openInspector(page);
-  await expect(page.getByLabel('Formato')).toHaveValue('cuadrado');
+  await expect(page.getByLabel('Formato')).toHaveValue('square');
   await expect(page.getByLabel('Fotogramas por segundo')).toHaveValue('30000/1001');
 });
 
@@ -160,7 +160,7 @@ test.describe('escritorio', () => {
     await page.getByLabel('Formato').selectOption({ label: 'Cuadrado (1:1)' });
     await page.getByLabel('Nombre del proyecto').pressSequentially('abc');
     await page.keyboard.press('Control+z');
-    await expect(page.getByLabel('Formato')).toHaveValue('cuadrado');
+    await expect(page.getByLabel('Formato')).toHaveValue('square');
   });
 });
 

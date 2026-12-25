@@ -3,6 +3,7 @@
 import type { ReactNode } from 'react';
 import { AlertDialog, Dialog as Primitive } from 'radix-ui';
 import { X } from 'lucide-react';
+import { useMessages } from '@/i18n';
 import { Button } from './button';
 import { cx } from './cx';
 import { iconButtonClass } from './icon-button';
@@ -27,6 +28,7 @@ interface DialogProps {
 }
 
 export function Dialog({ open, onOpenChange, title, children }: DialogProps) {
+  const t = useMessages();
   return (
     <Primitive.Root open={open} onOpenChange={onOpenChange}>
       <Primitive.Portal>
@@ -39,7 +41,7 @@ export function Dialog({ open, onOpenChange, title, children }: DialogProps) {
           <div className="mb-4 flex items-center justify-between gap-4">
             <Primitive.Title className={heading}>{title}</Primitive.Title>
             {/* Sin ayuda emergente: capturaría el primer Escape. */}
-            <Primitive.Close aria-label="Cerrar" className={cx(iconButtonClass, '-mr-1.5')}>
+            <Primitive.Close aria-label={t.close} className={cx(iconButtonClass, '-mr-1.5')}>
               <X className="size-4" aria-hidden="true" />
             </Primitive.Close>
           </div>
@@ -61,6 +63,7 @@ interface ConfirmDialogProps {
 
 /** Confirmación de una acción irreversible. El foco inicial queda en «Cancelar». */
 export function ConfirmDialog(props: ConfirmDialogProps) {
+  const t = useMessages();
   return (
     <AlertDialog.Root open={props.open} onOpenChange={props.onOpenChange}>
       <AlertDialog.Portal>
@@ -72,7 +75,7 @@ export function ConfirmDialog(props: ConfirmDialogProps) {
           </AlertDialog.Description>
           <div className="mt-6 flex flex-wrap justify-end gap-2">
             <AlertDialog.Cancel asChild>
-              <Button variant="secondary">Cancelar</Button>
+              <Button variant="secondary">{t.cancel}</Button>
             </AlertDialog.Cancel>
             <AlertDialog.Action asChild>
               <Button variant="danger" onClick={props.onConfirm}>

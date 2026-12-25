@@ -74,6 +74,7 @@ framecut/
 │     ├─ src/app/           Rutas (solo composición, sin lógica)
 │     ├─ src/features/      projects/ · editor/
 │     ├─ src/data/          Repositorio de proyectos (IndexedDB hoy, nube en Fase 7)
+│     ├─ src/i18n/          Textos en español e inglés
 │     ├─ src/ui/            Componentes base de la identidad visual
 │     └─ e2e/               Pruebas Playwright
 │
@@ -282,6 +283,12 @@ que el montador usaba para localizar cada corte.
 Accesibilidad: WCAG 2.2 AA; todo utilizable con teclado; `F6` recorre los paneles; objetivos táctiles de 44 px;
 se respeta `prefers-reduced-motion`.
 
+### Idiomas
+
+Español e inglés, en `apps/web/src/i18n`. Los textos son objetos tipados: `es.ts` define la forma y a `en.ts` no le
+puede faltar ninguno, o no compila. El idioma sale de la elección guardada en una cookie o, si no la hay, del
+navegador. El núcleo no contiene textos de interfaz: devuelve identificadores que la interfaz traduce.
+
 ## 13. Plan de pruebas
 
 | Nivel | Herramienta | Qué cubre |
@@ -318,7 +325,6 @@ Decisiones que necesitan respuesta del propietario:
 | # | Decisión | Recomendación | Antes de |
 |---|---|---|---|
 | D1 | Dónde vive el código: el repositorio actual es **público** y compartido con otra app | Repositorio privado propio | Fase 2 |
-| D2 | Idiomas de la interfaz: añadirlos tarde obliga a tocar todas las pantallas | Español e inglés desde la Fase 2 si se venderá fuera | Fase 2 |
 | D3 | Composición en servidor: mismos shaders, o filtros de FFmpeg | Mismos shaders: algo más de CPU, resultado fiel | Fase 6 |
 | D4 | Alojamiento del render: contenedores bajo demanda o servidor fijo | Bajo demanda: coste cero sin trabajos | Fase 6 |
 | D5 | Precios y límites de los cuatro planes | Con costes medidos en la Fase 6 | Fase 8 |

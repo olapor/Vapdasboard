@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import { MAX_NAME_LENGTH, projectNameSchema } from '@framecut/core';
+import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Dialog } from '@/ui/dialog';
 
@@ -12,9 +13,10 @@ interface RenameDialogProps {
 }
 
 export function RenameDialog({ currentName, onClose, onRename }: RenameDialogProps) {
+  const t = useMessages();
   const [invalid, setInvalid] = useState(false);
   return (
-    <Dialog open onOpenChange={onClose} title="Cambiar nombre">
+    <Dialog open onOpenChange={onClose} title={t.projects.rename}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {
@@ -25,7 +27,7 @@ export function RenameDialog({ currentName, onClose, onRename }: RenameDialogPro
         }}
       >
         <label className="flex flex-col gap-1.5 font-medium">
-          Nombre
+          {t.form.name}
           <input
             name="name"
             defaultValue={currentName}
@@ -39,11 +41,11 @@ export function RenameDialog({ currentName, onClose, onRename }: RenameDialogPro
         </label>
         {invalid && (
           <p id="rename-error" role="alert" className="text-danger">
-            El nombre no puede quedar vacío.
+            {t.nameRequired}
           </p>
         )}
         <Button type="submit" className="self-end">
-          Guardar nombre
+          {t.form.saveName}
         </Button>
       </form>
     </Dialog>

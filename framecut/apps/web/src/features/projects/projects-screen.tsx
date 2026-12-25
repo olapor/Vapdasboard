@@ -4,6 +4,8 @@ import { useCallback, useEffect, useState } from 'react';
 import { HardDrive, Plus } from 'lucide-react';
 import { projectRepository } from '@/data';
 import type { ProjectSummary } from '@/data';
+import { useMessages } from '@/i18n';
+import { LanguageSelect } from '@/i18n/language-select';
 import { Button } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/dialog';
 import { Logo } from '@/ui/logo';
@@ -16,6 +18,7 @@ type ListState =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; projects: ProjectSummary[] };
 
 export function ProjectsScreen() {
+  const t = useMessages();
   const [list, setList] = useState<ListState>({ status: 'loading' });
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<ProjectSummary>();
@@ -57,15 +60,16 @@ export function ProjectsScreen() {
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 sm:px-8">
-      <header className="flex h-16 items-center">
+      <header className="flex h-16 items-center justify-between">
         <Logo />
+        <LanguageSelect />
       </header>
       <main className="flex grow flex-col pb-10">
         <div className="mt-6 mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-3xl font-semibold font-wide">Proyectos</h1>
+          <h1 className="text-3xl font-semibold font-wide">{t.projects.title}</h1>
           {projects.length > 0 && (
             <Button onClick={() => setCreating(true)}>
-              <Plus className="size-4" aria-hidden="true" /> Nuevo proyecto
+              <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
             </Button>
           )}
         </div>
@@ -78,31 +82,25 @@ export function ProjectsScreen() {
 
         {list.status === 'loading' && (
           <p role="status" className="text-muted">
-            Cargando proyectos…
+            {t.projects.loading}
           </p>
         )}
 
         {list.status === 'error' && (
           <div className="flex max-w-lg flex-col items-start gap-4 text-base">
-            <p role="alert">
-              Este navegador no permite acceder a su almacenamiento, así que no se pueden mostrar ni
-              guardar proyectos. Suele ocurrir en ventanas privadas.
-            </p>
+            <p role="alert">{t.projects.storageBlocked}</p>
             <Button variant="secondary" onClick={() => void refresh()}>
-              Volver a intentarlo
+              {t.retry}
             </Button>
           </div>
         )}
 
         {list.status === 'ready' && projects.length === 0 && (
           <div className="flex flex-col items-start gap-4 rounded-box bg-panel p-6 sm:p-10">
-            <h2 className="text-xl font-semibold font-wide">Crea tu primer proyecto</h2>
-            <p className="max-w-prose text-base text-muted">
-              Elige el formato y los fotogramas por segundo. Podrás cambiarlos después desde el
-              editor.
-            </p>
+            <h2 className="text-xl font-semibold font-wide">{t.projects.emptyTitle}</h2>
+            <p className="max-w-prose text-base text-muted">{t.projects.emptyBody}</p>
             <Button onClick={() => setCreating(true)}>
-              <Plus className="size-4" aria-hidden="true" /> Nuevo proyecto
+              <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
             </Button>
           </div>
         )}
@@ -116,8 +114,8 @@ export function ProjectsScreen() {
                 onRename={() => setRenaming(project)}
                 onDuplicate={() =>
                   void run(
-                    copyProject(projectRepository, project.id),
-                    `No se pudo duplicar «${project.name}».`,
+                    copyProject(projectRepository, project.id, t.projects.copySuffix),
+                    t.projects.duplicateFailed(project.name),
                   )
                 }
                 onDelete={() => setDeleting(project)}
@@ -128,7 +126,7 @@ export function ProjectsScreen() {
 
         <p className="mt-auto flex items-start gap-2 pt-10 text-muted">
           <HardDrive className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          Los proyectos se guardan solo en este navegador. Si borras sus datos, se pierden.
+          {t.projects.localOnly}
         </p>
       </main>
 
@@ -141,7 +139,7 @@ export function ProjectsScreen() {
             setRenaming(undefined);
             void run(
               renameProject(projectRepository, renaming.id, name),
-              `No se pudo cambiar el nombre de «${renaming.name}».`,
+              t.projects.renameFailed(renaming.name),
             );
           }}
         />
@@ -149,15 +147,12 @@ export function ProjectsScreen() {
       <ConfirmDialog
         open={deleting !== undefined}
         onOpenChange={() => setDeleting(undefined)}
-        title={`¿Eliminar «${deleting?.name ?? ''}»?`}
-        description="Se borrará de este navegador y no se podrá recuperar."
-        confirmLabel="Eliminar proyecto"
+        title={t.projects.confirmTitle(deleting?.name ?? '')}
+        description={t.projects.confirmBody}
+        confirmLabel={t.projects.confirmAction}
         onConfirm={() => {
           if (!deleting) return;
-          void run(
-            projectRepository.remove(deleting.id),
-            `No se pudo eliminar «${deleting.name}».`,
-          );
+          void run(projectRepository.remove(deleting.id), t.projects.removeFailed(deleting.name));
         }}
       />
     </div>

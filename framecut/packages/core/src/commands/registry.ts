@@ -4,8 +4,6 @@ import { projectNameSchema, projectSettingsSchema } from '../project/schema';
 import type { ProjectDocument } from '../project/schema';
 
 interface CommandDefinition<Schema extends z.ZodType> {
-  /** Texto para «Deshacer …» y «Rehacer …». */
-  label: string;
   payload: Schema;
   apply: (draft: Draft<ProjectDocument>, payload: z.output<Schema>) => void;
 }
@@ -16,14 +14,12 @@ function define<Schema extends z.ZodType>(definition: CommandDefinition<Schema>)
 
 export const commandRegistry = {
   'project.rename': define({
-    label: 'cambiar nombre',
     payload: z.strictObject({ name: projectNameSchema }),
     apply: (draft, { name }) => {
       draft.name = name;
     },
   }),
   'project.updateSettings': define({
-    label: 'cambiar ajustes del proyecto',
     payload: projectSettingsSchema.partial(),
     apply: (draft, changes) => {
       const { frameRate, ...rest } = changes;

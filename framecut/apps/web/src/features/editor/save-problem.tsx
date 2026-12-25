@@ -1,8 +1,10 @@
+import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { useEditor, useSession } from './session/session-context';
 
 /** Aviso persistente cuando los cambios no se están guardando. */
 export function SaveProblem() {
+  const t = useMessages();
   const session = useSession();
   const status = useEditor((state) => state.saveStatus);
   if (status !== 'error' && status !== 'conflict') return null;
@@ -13,20 +15,16 @@ export function SaveProblem() {
     >
       {status === 'conflict' ? (
         <>
-          <p className="grow basis-64">
-            Este proyecto cambió o se eliminó en otra pestaña. Lo que edites aquí no se guardará.
-          </p>
+          <p className="grow basis-64">{t.editor.conflict}</p>
           <Button variant="secondary" onClick={() => window.location.reload()}>
-            Cargar la versión guardada
+            {t.editor.loadSaved}
           </Button>
         </>
       ) : (
         <>
-          <p className="grow basis-64">
-            Tus últimos cambios no se han podido guardar. Libera espacio y vuelve a intentarlo.
-          </p>
+          <p className="grow basis-64">{t.editor.saveFailed}</p>
           <Button variant="secondary" onClick={() => void session.saveNow()}>
-            Reintentar
+            {t.retry}
           </Button>
         </>
       )}

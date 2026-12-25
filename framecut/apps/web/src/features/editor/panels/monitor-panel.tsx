@@ -1,15 +1,18 @@
 import { FrameShape } from '@/features/projects/frame-shape';
 import { formatFrameRate } from '@/features/projects/formats';
+import { useLocale, useMessages } from '@/i18n';
 import { useDocument } from '../session/session-context';
 import { PanelFrame } from './panel-frame';
 
 export function MonitorPanel() {
+  const locale = useLocale();
+  const t = useMessages();
   const { width, height, frameRate, background } = useDocument((document) => document.settings);
   return (
-    <PanelFrame id="monitor" title="Monitor" titleHidden>
+    <PanelFrame id="monitor" title={t.monitor.title} titleHidden>
       <div
         role="img"
-        aria-label={`Fotograma vacío de ${width} por ${height} píxeles, con fondo ${background}`}
+        aria-label={t.monitor.emptyFrame(width, height, background)}
         className="min-h-0 grow p-3 sm:p-5"
       >
         <FrameShape
@@ -23,7 +26,7 @@ export function MonitorPanel() {
         <span>
           {width} × {height}
         </span>
-        <span>{formatFrameRate(frameRate)}</span>
+        <span>{formatFrameRate(frameRate, locale)}</span>
       </p>
     </PanelFrame>
   );

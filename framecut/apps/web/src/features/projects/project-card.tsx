@@ -3,12 +3,11 @@
 import Link from 'next/link';
 import { Copy, EllipsisVertical, PencilLine, Trash2 } from 'lucide-react';
 import type { ProjectSummary } from '@/data';
+import { useLocale, useMessages } from '@/i18n';
 import { IconButton } from '@/ui/icon-button';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
 import { formatFrameRate } from './formats';
 import { FrameShape } from './frame-shape';
-
-const dateFormat = new Intl.DateTimeFormat('es', { dateStyle: 'medium', timeStyle: 'short' });
 
 interface ProjectCardProps {
   project: ProjectSummary;
@@ -18,6 +17,9 @@ interface ProjectCardProps {
 }
 
 export function ProjectCard({ project, onRename, onDuplicate, onDelete }: ProjectCardProps) {
+  const locale = useLocale();
+  const t = useMessages();
+  const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <li className="relative flex flex-col overflow-hidden rounded-box bg-panel transition-colors hover:bg-raised has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-edge">
       <FrameShape
@@ -30,7 +32,7 @@ export function ProjectCard({ project, onRename, onDuplicate, onDelete }: Projec
         <span>
           {project.width} × {project.height}
         </span>
-        <span>{formatFrameRate(project.frameRate)}</span>
+        <span>{formatFrameRate(project.frameRate, locale)}</span>
       </p>
       <div className="flex items-start gap-2 py-3 pr-2 pl-4">
         <div className="min-w-0 grow">
@@ -44,7 +46,7 @@ export function ProjectCard({ project, onRename, onDuplicate, onDelete }: Projec
             </Link>
           </h2>
           <p className="text-muted">
-            Modificado el{' '}
+            {t.projects.modified}{' '}
             <time dateTime={project.updatedAt}>
               {dateFormat.format(new Date(project.updatedAt))}
             </time>
@@ -52,20 +54,20 @@ export function ProjectCard({ project, onRename, onDuplicate, onDelete }: Projec
         </div>
         <Menu>
           <MenuTrigger asChild>
-            <IconButton label={`Opciones de ${project.name}`} className="relative">
+            <IconButton label={t.projects.options(project.name)} className="relative">
               <EllipsisVertical className="size-4" aria-hidden="true" />
             </IconButton>
           </MenuTrigger>
           <MenuContent>
             <MenuItem onSelect={onRename}>
-              <PencilLine className="size-4" aria-hidden="true" /> Cambiar nombre
+              <PencilLine className="size-4" aria-hidden="true" /> {t.projects.rename}
             </MenuItem>
             <MenuItem onSelect={onDuplicate}>
-              <Copy className="size-4" aria-hidden="true" /> Duplicar
+              <Copy className="size-4" aria-hidden="true" /> {t.projects.duplicate}
             </MenuItem>
             <MenuSeparator />
             <MenuItem danger onSelect={onDelete}>
-              <Trash2 className="size-4" aria-hidden="true" /> Eliminar
+              <Trash2 className="size-4" aria-hidden="true" /> {t.projects.remove}
             </MenuItem>
           </MenuContent>
         </Menu>

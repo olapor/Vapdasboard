@@ -7,17 +7,19 @@ import {
   MIN_DIMENSION,
   parseFrameRateKey,
 } from '@framecut/core';
-import { FORMATS, FRAME_RATE_OPTIONS } from '@/features/projects/formats';
+import { FORMATS, frameRateOptions } from '@/features/projects/formats';
+import { useLocale, useMessages } from '@/i18n';
 import { CommitInput } from '@/ui/commit-input';
 import { useDocument, useSession } from '../session/session-context';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
 export function InspectorPanel(props: PanelProps) {
+  const t = useMessages();
   return (
-    <PanelFrame id="inspector" title="Inspector" {...props}>
+    <PanelFrame id="inspector" title={t.inspector.title} {...props}>
       <div className="min-h-0 grow overflow-y-auto p-3">
-        <h3 className="mb-3 text-base font-semibold">Ajustes del proyecto</h3>
+        <h3 className="mb-3 text-base font-semibold">{t.inspector.projectSettings}</h3>
         <ProjectSettingsForm />
       </div>
     </PanelFrame>
@@ -25,6 +27,8 @@ export function InspectorPanel(props: PanelProps) {
 }
 
 function ProjectSettingsForm() {
+  const locale = useLocale();
+  const t = useMessages();
   const session = useSession();
   const settings = useDocument((document) => document.settings);
   const format = FORMATS.find((f) => f.width === settings.width && f.height === settings.height);
@@ -32,7 +36,7 @@ function ProjectSettingsForm() {
   const commitDimension = (key: 'width' | 'height') => (text: string) => {
     const value = dimensionSchema.safeParse(Number(text));
     if (!value.success) {
-      return `Usa un número par entre ${MIN_DIMENSION} y ${MAX_DIMENSION}.`;
+      return t.inspector.dimensionError(MIN_DIMENSION, MAX_DIMENSION);
     }
     session.execute({ type: 'project.updateSettings', payload: { [key]: value.data } });
     return undefined;
@@ -40,7 +44,7 @@ function ProjectSettingsForm() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Field label="Formato">
+      <Field label={t.form.format}>
         {(id) => (
           <select
             id={id}
@@ -53,17 +57,17 @@ function ProjectSettingsForm() {
               session.execute({ type: 'project.updateSettings', payload: { width, height } });
             }}
           >
-            {!format && <option value="custom">Personalizado</option>}
+            {!format && <option value="custom">{t.formats.custom}</option>}
             {FORMATS.map((f) => (
               <option key={f.id} value={f.id}>
-                {f.name} ({f.ratio})
+                {t.formats[f.id]} ({f.ratio})
               </option>
             ))}
           </select>
         )}
       </Field>
       <div className="grid grid-cols-2 items-start gap-3">
-        <Field label="Ancho (px)">
+        <Field label={t.inspector.width}>
           {(id) => (
             <CommitInput
               id={id}
@@ -74,7 +78,7 @@ function ProjectSettingsForm() {
             />
           )}
         </Field>
-        <Field label="Alto (px)">
+        <Field label={t.inspector.height}>
           {(id) => (
             <CommitInput
               id={id}
@@ -86,7 +90,7 @@ function ProjectSettingsForm() {
           )}
         </Field>
       </div>
-      <Field label="Fotogramas por segundo">
+      <Field label={t.form.frameRate}>
         {(id) => (
           <select
             id={id}
@@ -99,7 +103,7 @@ function ProjectSettingsForm() {
               }
             }}
           >
-            {FRAME_RATE_OPTIONS.map((option) => (
+            {frameRateOptions(locale).map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
               </option>
@@ -107,7 +111,7 @@ function ProjectSettingsForm() {
           </select>
         )}
       </Field>
-      <Field label="Color de fondo">
+      <Field label={t.inspector.background}>
         {(id) => <BackgroundInput id={id} value={settings.background} />}
       </Field>
     </div>

@@ -99,7 +99,7 @@ describe('operaciones de proyecto', () => {
 
   it('duplica con identidad propia y respeta la longitud máxima del nombre', async () => {
     const source = await createNewProject(repository, { name: 'x'.repeat(120) });
-    await copyProject(repository, source.id);
+    await copyProject(repository, source.id, ' (copia)');
     const copy = (await repository.list()).find((p) => p.id !== source.id);
     expect(copy?.name).toHaveLength(120);
     expect(copy?.name.endsWith(' (copia)')).toBe(true);

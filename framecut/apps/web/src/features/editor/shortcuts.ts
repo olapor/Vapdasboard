@@ -18,16 +18,14 @@ interface KeyCombo {
 
 export interface Shortcut {
   id: ShortcutId;
-  label: string;
   combos: readonly KeyCombo[];
 }
 
-/** Fuente única: de aquí salen el comportamiento, los textos de ayuda y el diálogo de atajos. */
+/** Fuente única: de aquí salen el comportamiento, las ayudas emergentes y el diálogo de atajos. */
 export const SHORTCUTS: readonly Shortcut[] = [
-  { id: 'undo', label: 'Deshacer', combos: [{ key: 'z', mod: true }] },
+  { id: 'undo', combos: [{ key: 'z', mod: true }] },
   {
     id: 'redo',
-    label: 'Rehacer',
     combos: [
       { key: 'z', mod: true, shift: true },
       { key: 'y', mod: true },
@@ -35,22 +33,19 @@ export const SHORTCUTS: readonly Shortcut[] = [
   },
   {
     id: 'toggle-media',
-    label: 'Mostrar u ocultar Medios',
     combos: [{ key: 'Digit1', alt: true }],
   },
   {
     id: 'toggle-inspector',
-    label: 'Mostrar u ocultar Inspector',
     combos: [{ key: 'Digit2', alt: true }],
   },
   {
     id: 'toggle-timeline',
-    label: 'Mostrar u ocultar Timeline',
     combos: [{ key: 'Digit3', alt: true }],
   },
-  { id: 'next-panel', label: 'Ir al panel siguiente', combos: [{ key: 'F6' }] },
-  { id: 'previous-panel', label: 'Ir al panel anterior', combos: [{ key: 'F6', shift: true }] },
-  { id: 'help', label: 'Ver atajos de teclado', combos: [{ key: 'F1' }] },
+  { id: 'next-panel', combos: [{ key: 'F6' }] },
+  { id: 'previous-panel', combos: [{ key: 'F6', shift: true }] },
+  { id: 'help', combos: [{ key: 'F1' }] },
 ];
 
 type KeyInput = Pick<KeyboardEvent, 'key' | 'code' | 'ctrlKey' | 'metaKey' | 'shiftKey' | 'altKey'>;
@@ -70,17 +65,17 @@ export function matchShortcut(event: KeyInput, mac: boolean): ShortcutId | undef
   )?.id;
 }
 
-export function formatCombo(combo: KeyCombo, mac: boolean): string {
+export function formatCombo(combo: KeyCombo, mac: boolean, shiftKey: string): string {
   const parts = [
     combo.mod && (mac ? '⌘' : 'Ctrl'),
     combo.alt && (mac ? '⌥' : 'Alt'),
-    combo.shift && (mac ? '⇧' : 'Mayús'),
+    combo.shift && (mac ? '⇧' : shiftKey),
     combo.key.replace('Digit', '').toUpperCase(),
   ].filter(Boolean);
   return parts.join(mac ? ' ' : ' + ');
 }
 
-export function shortcutHint(id: ShortcutId, mac: boolean): string {
+export function shortcutHint(id: ShortcutId, mac: boolean, shiftKey: string): string {
   const combo = SHORTCUTS.find((shortcut) => shortcut.id === id)?.combos[0];
-  return combo ? formatCombo(combo, mac) : '';
+  return combo ? formatCombo(combo, mac, shiftKey) : '';
 }
