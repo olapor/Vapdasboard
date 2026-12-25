@@ -1,3 +1,5 @@
+import { cloudEs } from './cloud-es';
+
 export const es = {
   languageName: 'Español',
   language: 'Idioma',
@@ -9,6 +11,8 @@ export const es = {
   goToProjects: 'Ir a Proyectos',
   nameRequired: 'El nombre no puede quedar vacío.',
   fps: (value: string) => `${value} fps`,
+
+  ...cloudEs,
 
   notFound: {
     title: 'Esta página no existe',

@@ -7,6 +7,10 @@
     ".": {
       "browser": null,
       "default": "./src/index.ts"
+    },
+    "./ffprobe": {
+      "browser": null,
+      "default": "./src/media/ffprobe.ts"
     }
   },
   "scripts": {

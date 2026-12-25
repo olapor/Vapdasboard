@@ -78,7 +78,8 @@ export function createFfprobe({
           timeout: timeoutMs,
           killSignal: 'SIGKILL',
           maxBuffer,
-          env: { PATH: process.env['PATH'], LC_ALL: 'C' },
+          // Next obliga a declarar NODE_ENV en todo entorno; aquí falta a propósito.
+          env: { PATH: process.env['PATH'], LC_ALL: 'C' } as unknown as NodeJS.ProcessEnv,
         },
         (error, stdout) => {
           if (!error) done(stdout);

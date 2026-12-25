@@ -5,9 +5,10 @@ import { request as httpRequest } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
-import { createFfprobe, createObjectStorage, createUploadService } from '../src';
+import { createObjectStorage, createUploadService } from '../src';
 import { runMaintenance, StorageError, validateNextUpload } from '../src';
 import type { ObjectStorage, UploadService } from '../src';
+import { createFfprobe } from '../src/media/ffprobe';
 import { socket, TestDatabase } from './postgres/database';
 import { startS3Double } from './s3-double';
 

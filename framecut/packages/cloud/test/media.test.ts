@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FLICKS_PER_SECOND } from '@framecut/core';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
-import { createFfprobe, validateMedia } from '../src';
+import { validateMedia } from '../src';
+import { createFfprobe } from '../src/media/ffprobe';
 
 const VIDEO = '-f lavfi -i testsrc=s=320x180:r=30:d=1 -f lavfi -i sine=d=1';
 const H264 = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac';
