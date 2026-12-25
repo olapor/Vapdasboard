@@ -1,0 +1,33 @@
+import { defineConfig, devices } from '@playwright/test';
+
+const PORT = 3210;
+
+export default defineConfig({
+  testDir: './e2e',
+  fullyParallel: true,
+  forbidOnly: !!process.env.CI,
+  reporter: 'list',
+  use: { baseURL: `http://localhost:${PORT}`, locale: 'es-ES' },
+  projects: [
+    {
+      name: 'escritorio',
+      use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
+    },
+    {
+      name: 'tablet',
+      use: {
+        ...devices['Desktop Chrome'],
+        viewport: { width: 834, height: 1112 },
+        hasTouch: true,
+        isMobile: true,
+      },
+    },
+    { name: 'movil', use: { ...devices['Pixel 7'] } },
+  ],
+  // Se prueba la compilación de producción, que es lo que recibe el usuario.
+  webServer: {
+    command: `pnpm start --port ${PORT}`,
+    port: PORT,
+    reuseExistingServer: false,
+  },
+});

@@ -3,7 +3,7 @@
 Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
 fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
 
-**Estado actual: Fase 1 (diseño, estructura y navegación).**
+**Estado actual: Fase 1 (diseño, estructura y navegación) terminada. Siguiente: Fase 2.**
 
 ---
 
@@ -267,7 +267,7 @@ El punto de partida es el borde de la película de cine: los códigos ámbar imp
 que el montador usaba para localizar cada corte.
 
 - **Grises neutros, sin tinte.** No es estética: un entorno coloreado altera la percepción del color del vídeo.
-- **Ámbar de borde** para foco, selección y acción principal. Nada más lo usa.
+- **Ámbar de borde** para foco, selección, acción principal y los datos técnicos impresos bajo el fotograma.
 - **Un color por tipo de pista** (vídeo, audio, texto), siempre acompañado de etiqueta.
 - **Archivo**, con su eje de anchura: expandida para marca y títulos, normal para la interfaz. Alojada
   con la aplicación, sin peticiones a terceros.

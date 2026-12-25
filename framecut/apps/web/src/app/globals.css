@@ -1,0 +1,81 @@
+@import 'tailwindcss';
+
+/*
+ * Identidad FRAMECUT. Los grises son neutros puros: un entorno con tinte altera la percepción del
+ * color del vídeo. El ámbar procede de los códigos de borde de la película de cine y se reserva para
+ * foco, selección y acción principal.
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-well: #0d0d0d;
+  --color-stage: #141414;
+  --color-panel: #1c1c1c;
+  --color-raised: #272727;
+  --color-hover: #333333;
+  --color-line: #303030;
+  /* Contorno de controles: ≥ 3:1 sobre panel (WCAG 1.4.11). */
+  --color-control: #757575;
+
+  --color-ink: #ededed;
+  --color-muted: #a8a8a8;
+
+  --color-edge: #ffb020;
+  --color-edge-strong: #ffc454;
+  --color-on-edge: #1c1200;
+  --color-danger: #ff8375;
+  --color-danger-fill: #b3301f;
+
+  --color-track-video: #84aede;
+  --color-track-audio: #74c3a0;
+  --color-track-text: #cda3dc;
+
+  --font-sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  --radius-ctl: 4px;
+  --radius-box: 8px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-stage);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-stage text-sm text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-edge);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-edge);
+    color: var(--color-on-edge);
+  }
+  button:not(:disabled),
+  select,
+  [role='menuitem'] {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility font-wide {
+  font-stretch: 118%;
+}
+
+/* Campo de formulario. 16 px en táctil: por debajo, iOS amplía la página al enfocarlo. */
+@utility field {
+  @apply h-9 w-full rounded-ctl border border-control bg-well px-2.5 text-sm text-ink;
+  @apply pointer-coarse:h-11 pointer-coarse:text-base;
+  @apply aria-invalid:border-danger;
+}

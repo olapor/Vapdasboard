@@ -1,0 +1,25 @@
+{
+  "name": "framecut",
+  "private": true,
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "pnpm --filter @framecut/web dev",
+    "build": "pnpm --filter @framecut/web build",
+    "start": "pnpm --filter @framecut/web start",
+    "typecheck": "pnpm -r typecheck",
+    "lint": "pnpm -r lint",
+    "test": "pnpm -r test",
+    "e2e": "pnpm --filter @framecut/web e2e",
+    "format": "prettier --write .",
+    "verify": "prettier --check . && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm e2e"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "prettier": "^3.10.3",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "~6.0.3"
+  }
+}
