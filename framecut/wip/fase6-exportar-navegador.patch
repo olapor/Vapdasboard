@@ -1,0 +1,4512 @@
+diff --git a/framecut/ARCHITECTURE.md b/framecut/ARCHITECTURE.md
+index 4171c58..fb1081b 100644
+--- a/framecut/ARCHITECTURE.md
++++ b/framecut/ARCHITECTURE.md
+@@ -3,7 +3,7 @@
+ Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
+ fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
+ 
+-**Estado actual: fases 1 a 5 terminadas. Siguiente: fase 6.**
++**Estado actual: fases 1 a 5 terminadas, y de la 6, la exportación local.**
+ 
+ ---
+ 
+@@ -69,7 +69,7 @@ framecut/
+ │  │     ├─ time.ts         Unidad de tiempo y frecuencias de imagen
+ │  │     ├─ project/        Esquema validado, creación, migraciones de versión
+ │  │     └─ commands/       Comandos e historial (deshacer/rehacer)
+-│  └─ engine/               Lectura y análisis de medios sobre WebCodecs. Sin React
++│  └─ engine/               Leer, componer, mezclar y exportar sobre WebCodecs y WebGL2. Sin React
+ ├─ apps/
+ │  └─ web/                  Aplicación Next.js
+ │     ├─ src/app/           Rutas (solo composición, sin lógica)
+@@ -111,11 +111,13 @@ Regla de dependencias: `web → engine → core` y `render-worker → engine →
+ | Vitest, Playwright, axe | Pruebas                      | 1    | Requisito; axe automatiza accesibilidad                                                                 |
+ | Mediabunny (MPL-2.0)    | Leer y escribir MP4/MOV/WebM | 2    | TypeScript puro sobre WebCodecs; lee por fragmentos sin cargar el archivo entero                        |
+ | Vite (solo desarrollo)  | Banco de pruebas             | 4    | Compila el motor en una página vacía para comprobar píxeles; no llega a producción. Ya venía con Vitest |
++| @mediabunny/aac-encoder | AAC al exportar              | 6    | Chrome de Linux y Firefox no codifican AAC. MPL-2.0; lleva dentro el codificador de FFmpeg (LGPL-2.1)   |
+ | Supabase, SDK S3        | Cuentas, R2                  | 7    | Requisito                                                                                               |
+ | Stripe                  | Pagos                        | 8    | Requisito                                                                                               |
+ 
+ **FFmpeg.wasm no está en la lista.** Es lento, está limitado por la memoria de la pestaña y distribuir x264
+-al navegador implica obligaciones GPL. Solo se reconsiderará para formatos que nada más pueda leer.
++al navegador implica obligaciones GPL. Solo se reconsiderará para formatos que nada más pueda leer. Del paquete de AAC
++solo llega el codificador de sonido, en un archivo de 1,5 MB que se descarga al exportar y únicamente si hace falta.
+ 
+ ## 6. Modelo de datos
+ 
+@@ -272,7 +274,7 @@ Los efectos se aplican a la capa antes de colocarla, y los textos se maquetan si
+ salto de línea no cambia con el tamaño del monitor. Todas las cachés tienen límite y cada fotograma se cierra.
+ 
+ **Sonido.** `createAudioMixer` mezcla `audioSegments(doc)` con aritmética propia, en vez de con nodos de Web Audio: la
+-exportación usará la misma mezcla y sonará igual. Cambiar la velocidad de un clip **cambia también su tono**. No hay
++exportación usa la misma mezcla y suena igual. Cambiar la velocidad de un clip **cambia también su tono**. No hay
+ limitador: si la suma pasa del máximo, se recorta.
+ 
+ **Reproducción.**
+@@ -301,6 +303,36 @@ menos de 30 ms. Se repite con `E2E_PERF=1 pnpm exec playwright test fluidez`. Fa
+ | Coste para FRAMECUT | Ninguno                                   | CPU por minuto          |
+ | Límite              | Memoria, batería, pestaña abierta         | Cuota del plan          |
+ 
++### Local
++
++El motor expone `exportMp4({ document, settings, load, writable, onProgress })`; la interfaz está en
++`apps/web/src/features/editor/export`. Todo ocurre en un Worker que recibe una copia del documento: se puede seguir
++editando, y cancelar es terminarlo. La reproducción queda en pausa, para no competir por el decodificador.
++
++- **Imagen.** El mismo compositor que el monitor, fotograma a fotograma con `renderNext`. La conversión a NV12, BT.709 y
++  rango limitado, la hace un shader propio: si se deja al navegador, Chromium etiqueta el archivo como rango completo y
++  los colores cambian según el reproductor. Perfil High si el dispositivo lo admite, y fotograma clave cada 2 s.
++- **Tiempo.** Cada marca sale del número de fotograma, nunca de sumar duraciones. A 29,97 la pista usa 1/30000 s.
++- **Sonido.** La mezcla de §8, recortada a ±1, en AAC estéreo de 48 kHz. Todo codificador AAC añade un silencio al
++  principio y no todos lo declaran: se mide con una señal conocida antes de empezar y se descuenta. Si el navegador no
++  codifica AAC, o su retardo no se puede medir, se usa `@mediabunny/aac-encoder`.
++- **Archivo.** MP4 con el índice delante, cuyo hueco se reserva al empezar. Se escribe por trozos de 4 MB: en el archivo
++  que elija el usuario si el navegador lo permite; si no, en uno temporal del almacén privado (OPFS) que después se
++  descarga; y si tampoco, en memoria, con un máximo de 256 MB. Los temporales de una pestaña que se cerró a mitad se
++  borran al volver a abrir el editor.
++- **Fallos.** Antes de empezar se comprueba el códec con esos ajustes, el espacio y que no falte ningún archivo. Una capa
++  ilegible detiene la exportación: nunca se deja fuera en silencio. Si se pierde la tarjeta gráfica se espera hasta 10 s
++  y se repite ese fotograma. Cada causa tiene su código y su texto.
++- **Compilación.** Turbopack repite mediabunny en varios trozos al fundir módulos, y entonces deja de funcionar. Por eso
++  `next.config.ts` desactiva `turbopackScopeHoisting`.
++
++**Medido** en un equipo de 4 núcleos compartidos, **sin GPU** y con el codificador por software: @@PERF@@
++Frente al monitor, la diferencia media es de 1 a 2,5 niveles de 255, casi toda del codificador. Imagen y sonido
++difieren menos de 0,1 ms cuando los fps coinciden con los del original. Falta probarlo en Safari, en Firefox, con
++codificadores de hardware y en teléfonos reales.
++
++### Servidor
++
+ **Coherencia visual.** Reescribir cada efecto como filtro de FFmpeg haría que lo exportado no coincidiera con lo
+ previsualizado. Propuesta: FFmpeg decodifica, codifica y mezcla audio; la imagen se compone con el mismo
+ FrameGraph y los mismos shaders que el navegador. Requiere tu confirmación antes de la Fase 6 (§14).
+@@ -383,7 +415,7 @@ navegador. El núcleo no contiene textos de interfaz: devuelve identificadores q
+ | Accesibilidad            | axe en Playwright         | Cada pantalla y diálogo, más recorridos solo con teclado                                               |
+ | Motor (F2–F6)            | Vitest + Playwright       | Archivos generados con FFmpeg: códec, FPS variable, rotación, sin audio, corruptos                     |
+ | Previsualización (F4–F5) | Playwright                | Píxeles de cada ajuste, efecto y transición; volumen, cortes y sincronía medidos en la salida de audio |
+-| Exportación (F6)         | `ffprobe` + SSIM          | Duración, FPS y códec exactos; fotogramas comparados con la previsualización                           |
++| Exportación (F6)         | Playwright + `ffprobe`    | Duración, FPS y códec exactos; fotogramas comparados con la previsualización                           |
+ | Servidor (F7–F8)         | pgTAP, Stripe CLI         | Usuario A no accede a nada de B; webhooks repetidos, desordenados o falsos                             |
+ 
+ `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.
+diff --git a/framecut/README.md b/framecut/README.md
+index 9b1ed43..160a5f6 100644
+--- a/framecut/README.md
++++ b/framecut/README.md
+@@ -1,11 +1,12 @@
+ # FRAMECUT
+ 
+-Editor de vídeo en el navegador, en español e inglés. **Terminadas las fases 1 a 5 de 10.**
++Editor de vídeo en el navegador, en español e inglés. **Terminadas las fases 1 a 5 de 10, y la
++exportación desde el navegador.**
+ 
+ Hoy se pueden importar vídeo, audio e imágenes; montarlos en varias pistas; añadir títulos, transiciones, color,
+-efectos, fundidos y animaciones, y reproducir el resultado con sonido. Todo se deshace y se guarda solo. Todavía
+-**no** se puede exportar. Los proyectos se guardan únicamente en el navegador donde se crean. Solo se ha probado en
+-Chromium.
++efectos, fundidos y animaciones; reproducir el resultado con sonido, y exportarlo a MP4 (H.264 y AAC). Todo se deshace y
++se guarda solo. El vídeo se crea en el propio dispositivo, con la pestaña abierta, y su velocidad depende de él. Los
++proyectos se guardan únicamente en el navegador donde se crean. Solo se ha probado en Chromium.
+ 
+ La arquitectura, las fases y las decisiones pendientes están en [ARCHITECTURE.md](./ARCHITECTURE.md).
+ 
+@@ -20,4 +21,5 @@ pnpm verify     # formato, tipos, lint, unitarias, compilación y extremo a extr
+ ```
+ 
+ Las pruebas de extremo a extremo necesitan Chromium: `pnpm --filter @framecut/web exec playwright install chromium`.
+-Se ejecutan contra la compilación de producción, así que `pnpm e2e` por separado requiere un `pnpm build` previo.
++Se ejecutan contra la compilación de producción, así que `pnpm e2e` por separado requiere un `pnpm build` previo. Las de
++exportación comprueban los archivos con FFmpeg: hacen falta `ffmpeg` y `ffprobe` en el sistema.
+diff --git a/framecut/apps/web/e2e/export-helpers.ts b/framecut/apps/web/e2e/export-helpers.ts
+new file mode 100644
+index 0000000..ebc958f
+--- /dev/null
++++ b/framecut/apps/web/e2e/export-helpers.ts
+@@ -0,0 +1,79 @@
++import { expect } from '@playwright/test';
++import type { Page, TestInfo } from '@playwright/test';
++
++export const dialog = (page: Page) => page.getByRole('dialog');
++export const exportButton = (page: Page) =>
++  page.getByRole('banner').getByRole('button', { name: /Export|Vídeo listo/ });
++
++/** El cuadro del sistema no se puede manejar desde una prueba: sin él se usa el archivo temporal. */
++export const withoutPicker = (page: Page) =>
++  page.addInitScript(() => Reflect.deleteProperty(window, 'showSaveFilePicker'));
++
++/**
++ * Responde al cuadro de guardar con un archivo de verdad del almacén privado del navegador. Se
++ * escribe por la misma vía que en el disco. `cancel` hace como que se cierra sin elegir.
++ */
++export const withPicker = (page: Page, answer: 'save' | 'cancel' = 'save') =>
++  page.addInitScript((mode) => {
++    const picker = async ({ suggestedName }: { suggestedName: string }) => {
++      if (mode === 'cancel') throw new DOMException('', 'AbortError');
++      const root = await navigator.storage.getDirectory();
++      const folder = await root.getDirectoryHandle('disco', { create: true });
++      return folder.getFileHandle(suggestedName, { create: true });
++    };
++    Object.assign(window, { showSaveFilePicker: picker });
++  }, answer);
++
++/** Archivos de una carpeta del almacén privado, con su tamaño. */
++export const storedFiles = (page: Page, folder: 'exportaciones' | 'disco') =>
++  page.evaluate(async (name) => {
++    const root = await navigator.storage.getDirectory();
++    const directory = await root.getDirectoryHandle(name).catch(() => undefined);
++    const files: Record<string, number> = {};
++    if (!directory) return files;
++    for await (const handle of directory.values()) {
++      if (handle instanceof FileSystemFileHandle) {
++        files[handle.name] = (await handle.getFile()).size;
++      }
++    }
++    return files;
++  }, folder);
++
++export interface ExportOptions {
++  resolution?: RegExp | string;
++  frameRate?: string;
++  quality?: string;
++  bitrate?: string;
++}
++
++/** Abre el diálogo, elige y empieza. */
++export async function startExport(page: Page, options: ExportOptions = {}) {
++  await exportButton(page).click();
++  await chooseOptions(page, options);
++  await dialog(page).getByRole('button', { name: 'Exportar', exact: true }).click();
++}
++
++export async function chooseOptions(page: Page, options: ExportOptions) {
++  const form = dialog(page);
++  const pick = async (label: string, wanted: RegExp | string | undefined) => {
++    if (wanted === undefined) return;
++    const option = form.getByLabel(label).locator('option', { hasText: wanted });
++    await form.getByLabel(label).selectOption((await option.getAttribute('value')) ?? '');
++  };
++  await pick('Resolución', options.resolution);
++  await pick('Fotogramas por segundo', options.frameRate);
++  await pick('Calidad', options.quality);
++  if (options.bitrate) await form.getByLabel('Bitrate de vídeo (Mb/s)').fill(options.bitrate);
++}
++
++/** Espera a que termine y guarda el vídeo como lo haría el usuario. */
++export async function downloadExport(page: Page, info: TestInfo, timeout = 40_000) {
++  const save = dialog(page).getByRole('button', { name: 'Guardar vídeo' });
++  await expect(save).toBeVisible({ timeout });
++  const downloading = page.waitForEvent('download');
++  await save.click();
++  const download = await downloading;
++  const file = info.outputPath('descargado.mp4');
++  await download.saveAs(file);
++  return { file, name: download.suggestedFilename() };
++}
+diff --git a/framecut/apps/web/e2e/exportar-motor.spec.ts b/framecut/apps/web/e2e/exportar-motor.spec.ts
+new file mode 100644
+index 0000000..085780f
+--- /dev/null
++++ b/framecut/apps/web/e2e/exportar-motor.spec.ts
+@@ -0,0 +1,398 @@
++import { writeFile } from 'node:fs/promises';
++import { expect, test } from '@playwright/test';
++import type { Page, TestInfo } from '@playwright/test';
++import {
++  audioSegments,
++  createMediaClip,
++  createProject,
++  createTextClip,
++  FLICKS_PER_SECOND as S,
++  FRAME_RATES,
++  frameRateKey,
++  framesToFlicks,
++} from '@framecut/core';
++import type { Asset, Clip, ExportSettings, ProjectDocument, Track } from '@framecut/core';
++import { openHarness } from './harness/open';
++import type { ExportFaults } from './harness/page';
++import { decode } from './harness/picture';
++import { installNativeAac } from './native-aac';
++import {
++  boxes,
++  clapper,
++  compare,
++  describe,
++  frameTimes,
++  readFrame,
++  readSmall,
++  readSound,
++} from './video-file';
++
++/** La exportación del motor, sin interfaz: el archivo se comprueba con FFmpeg. */
++
++test.beforeEach(async ({ page }, info) => {
++  test.skip(info.project.name !== 'escritorio', 'No depende del tamaño de pantalla');
++  await openHarness(page);
++});
++
++const asset = (name: string, audio = true): Asset => ({
++  kind: 'video',
++  id: name,
++  name,
++  bytes: 1,
++  duration: 3 * S,
++  width: 320,
++  height: 180,
++  averageFrameRate: 25,
++  videoCodec: 'H.264',
++  audio: audio ? { codec: 'AAC', channels: 1, sampleRate: 48000 } : null,
++});
++
++const clip = (assetId: string, seconds: number, start = 0) =>
++  createMediaClip({
++    id: `${assetId}-${start}`,
++    assetId,
++    start: start * S,
++    duration: Math.round(seconds * S),
++    sourceIn: 0,
++    sourceOut: Math.round(seconds * S),
++    speed: 1,
++  });
++
++const track = (kind: Track['kind'], ...clips: Clip[]): Track => ({
++  id: `${kind}-${clips[0]?.id}`,
++  kind,
++  name: 'x',
++  muted: false,
++  hidden: false,
++  locked: false,
++  transitions: [],
++  clips,
++});
++
++function project(assets: Asset[], ...tracks: Track[]): ProjectDocument {
++  const base = createProject({ name: 'x' }, { createId: () => 'id', now: new Date(0) });
++  return {
++    ...base,
++    settings: { ...base.settings, width: 320, height: 180 },
++    assets: Object.fromEntries(assets.map((item) => [item.id, item])),
++    tracks,
++  };
++}
++
++const settings = (changes: Partial<ExportSettings> = {}): ExportSettings => ({
++  width: 320,
++  height: 180,
++  frameRate: { num: 25, den: 1 },
++  videoBitrate: 2_000_000,
++  audioBitrate: 192_000,
++  ...changes,
++});
++
++const run = (
++  page: Page,
++  document: ProjectDocument,
++  options: ExportSettings,
++  faults: ExportFaults = {},
++) =>
++  page.evaluate((args) => window.harness.exportVideo(...args), [
++    document,
++    options,
++    faults,
++  ] as const);
++
++async function exportTo(
++  page: Page,
++  info: TestInfo,
++  document: ProjectDocument,
++  options: ExportSettings,
++  faults?: ExportFaults,
++): Promise<string> {
++  const result = await run(page, document, options, faults);
++  expect(result.code).toBeUndefined();
++  expect(result.state).toBe('cerrado');
++  const file = info.outputPath('exportado.mp4');
++  await writeFile(file, Buffer.from(result.base64 ?? '', 'base64'));
++  return file;
++}
++
++test('el archivo es un MP4 normal, con el índice delante y el color etiquetado', async ({
++  page,
++}, info) => {
++  const document = project([asset('h264-aac.mp4')], track('video', clip('h264-aac.mp4', 2)));
++  const file = await exportTo(page, info, document, settings());
++  const { video, audio, format } = describe(file);
++  expect(video).toMatchObject({
++    codec_name: 'h264',
++    profile: 'High',
++    width: 320,
++    height: 180,
++    pix_fmt: 'yuv420p',
++    color_range: 'tv',
++    color_space: 'bt709',
++    color_transfer: 'bt709',
++    color_primaries: 'bt709',
++    r_frame_rate: '25/1',
++    avg_frame_rate: '25/1',
++    nb_read_frames: '50',
++    start_time: '0.000000',
++    duration: '2.000000',
++  });
++  expect(audio).toMatchObject({
++    codec_name: 'aac',
++    profile: 'LC',
++    sample_rate: '48000',
++    channels: 2,
++    start_time: '0.000000',
++    duration: '2.000000',
++  });
++  expect(format.duration).toBe('2.000000');
++  const order = boxes(file);
++  expect(order.indexOf('moov')).toBeGreaterThan(-1);
++  expect(order.indexOf('moov')).toBeLessThan(order.indexOf('mdat'));
++});
++
++test('los fps son exactos y no se acumula error', async ({ page }, info) => {
++  test.setTimeout(60_000);
++  const document = project([asset('rgb.mp4', false)], track('video', clip('rgb.mp4', 3)));
++  for (const frameRate of FRAME_RATES) {
++    const file = await exportTo(page, info, document, settings({ frameRate }));
++    const { video, audio } = describe(file);
++    const { num, den } = frameRate;
++    const count = Math.ceil((3 * num) / den);
++    expect(video.avg_frame_rate, frameRateKey(frameRate)).toBe(frameRateKey(frameRate));
++    expect(video.r_frame_rate).toBe(frameRateKey(frameRate));
++    expect(Number(video.nb_read_frames)).toBe(count);
++    const { pts, timeBase } = frameTimes(file);
++    expect(timeBase).toBe(`1/${num}`);
++    expect(pts).toEqual(Array.from({ length: count }, (_, i) => i * den));
++    // El sonido dura lo mismo que la imagen, con un error de menos de una muestra.
++    expect(Math.abs(Number(audio.duration) - (count * den) / num)).toBeLessThan(1 / 48_000);
++  }
++});
++
++test('cada fotograma coincide con la vista previa', async ({ page }, info) => {
++  test.setTimeout(60_000);
++  const first: Clip = {
++    ...clip('h264-aac.mp4', 2),
++    color: { exposure: 0.2, contrast: 0.2, saturation: 0.4, temperature: 0.3, tint: -0.1 },
++  };
++  const second: Clip = {
++    ...clip('rgb.mp4', 2, 2),
++    effects: [
++      { type: 'vignette', amount: 0.7 },
++      { type: 'blur', amount: 0.2 },
++    ],
++    transform: { x: 0.1, y: -0.1, scale: 0.8, rotation: 12, opacity: 0.9 },
++  };
++  const title = createTextClip({
++    id: 'titulo',
++    start: 0,
++    duration: 4 * S,
++    preset: 'title',
++    content: 'Exportación',
++  });
++  const video: Track = {
++    ...track('video', first, second),
++    transitions: [{ from: first.id, to: second.id, type: 'dissolve', duration: S }],
++  };
++  const base = project(
++    [asset('h264-aac.mp4'), asset('rgb.mp4', false)],
++    video,
++    track('text', title),
++  );
++  const document = {
++    ...base,
++    settings: { ...base.settings, width: 1280, height: 720, background: '#203040' },
++  };
++  const size = { width: 1280, height: 720 };
++  const file = await exportTo(
++    page,
++    info,
++    document,
++    settings({ ...size, videoBitrate: 12_000_000 }),
++  );
++  // Principio, tramo corregido, tres puntos de la transición, efectos y final.
++  const frames = [0, 24, 38, 45, 50, 57, 62, 75, 99];
++  const { pictures, problems } = await page.evaluate(
++    (args) => window.harness.renderTimes(...args),
++    [
++      document,
++      frames.map((frame) => framesToFlicks(frame, { num: 25, den: 1 })),
++      { ...size, mode: 'render' },
++    ] as const,
++  );
++  expect(problems).toEqual([]);
++  const compared = pictures.map((picture, i) =>
++    compare(readFrame(file, frames[i] ?? 0), decode(picture)),
++  );
++  console.log('PSNR (dB):', compared.map(({ psnr }) => psnr.toFixed(1)).join(' '));
++  console.log(
++    'Desvío por zonas (de 255):',
++    compared.map((item) => item.shift.toFixed(2)).join(' '),
++  );
++  for (const { psnr, shift } of compared) {
++    expect(psnr).toBeGreaterThan(36);
++    expect(shift).toBeLessThan(4);
++  }
++  // El fotograma vecino se parece menos: ninguno va adelantado ni retrasado.
++  const [reference] = pictures;
++  if (!reference) throw new Error('Sin imagen');
++  const neighbour = compare(readFrame(file, 1), decode(reference));
++  expect(neighbour.psnr).toBeLessThan((compared[0]?.psnr ?? 0) - 3);
++});
++
++test('los colores planos salen exactos, también con anchos que no son múltiplos de cuatro', async ({
++  page,
++}, info) => {
++  const colors = ['#ffffff', '#000000', '#808080', '#ff0000', '#00ff00', '#0000ff', '#ffb020'];
++  for (const background of colors) {
++    const title = createTextClip({
++      id: 't',
++      start: 0,
++      duration: S / 5,
++      preset: 'title',
++      content: ' ',
++    });
++    const base = project([], track('text', title));
++    const document = { ...base, settings: { ...base.settings, background } };
++    const file = await exportTo(page, info, document, settings({ width: 318 }));
++    const { data, width, height } = readFrame(file, 3);
++    expect([width, height]).toEqual([318, 180]);
++    const expected = [1, 3, 5].map((at) => Number.parseInt(background.slice(at, at + 2), 16));
++    // Lejos del borde: ahí, por su cuenta, el codificador se aparta unos niveles.
++    for (const [x, y] of [
++      [20, 20],
++      [301, 20],
++      [160, 90],
++      [300, 161],
++    ] as const) {
++      const at = y * width + x;
++      for (const [i, value] of expected.entries()) {
++        const actual = data[at * 4 + i] ?? 0;
++        expect(Math.abs(actual - value), `${background} en ${x}, ${y}`).toBeLessThanOrEqual(3);
++      }
++    }
++  }
++});
++
++function offsets(file: string): number[] {
++  const { flashes, beeps } = clapper(file);
++  expect(flashes.length).toBeGreaterThanOrEqual(3);
++  expect(beeps).toHaveLength(flashes.length);
++  return flashes.map((flash, i) => (flash - (beeps[i] ?? 0)) * 1000);
++}
++
++test('imagen y sonido van a la vez, al principio y al final', async ({ page }, info) => {
++  const document = project(
++    [{ ...asset('claqueta.mp4'), duration: 4 * S } as Asset],
++    track('video', clip('claqueta.mp4', 4)),
++  );
++  const file = await exportTo(page, info, document, settings());
++  const measured = offsets(file);
++  console.log('Imagen respecto al sonido (ms):', measured.map((ms) => ms.toFixed(2)).join(', '));
++  for (const ms of measured) expect(Math.abs(ms)).toBeLessThan(3);
++});
++
++test('mide y descuenta el retardo que no declara un codificador AAC del sistema', async ({
++  page,
++}, info) => {
++  const calls = await installNativeAac(page);
++  const document = project(
++    [{ ...asset('claqueta.mp4'), duration: 4 * S } as Asset],
++    track('video', clip('claqueta.mp4', 4)),
++  );
++  const file = await exportTo(page, info, document, settings());
++  expect(calls()).toBe(2); // Una para medir y otra para el archivo.
++  const measured = offsets(file);
++  console.log('Con retardo oculto (ms):', measured.map((ms) => ms.toFixed(2)).join(', '));
++  for (const ms of measured) expect(Math.abs(ms)).toBeLessThan(3);
++  expect(describe(file).audio).toMatchObject({ start_time: '0.000000', duration: '4.000000' });
++});
++
++test('el sonido exportado es la mezcla, muestra a muestra y sin envolver los picos', async ({
++  page,
++}, info) => {
++  const loud = (start: number): Clip => {
++    const base = clip('claqueta.mp4', 2, 0);
++    return { ...base, id: `fuerte-${start}`, audio: { ...base.audio, volume: 2 } };
++  };
++  const document = project([asset('claqueta.mp4')], track('video', loud(1)), {
++    ...track('video', loud(2)),
++    id: 'otra',
++  });
++  const file = await exportTo(page, info, document, settings());
++  const { left } = await page.evaluate((args) => window.harness.mix(...args), [
++    audioSegments(document),
++    { sampleRate: 48_000, count: 96_000 },
++  ] as const);
++  expect(Math.max(...left.slice(0, 9000))).toBeGreaterThan(2);
++  const clipped = left.map((value) => Math.min(1, Math.max(-1, value)));
++  const sound = readSound(file);
++  /** Error medio si el archivo fuera `lag` muestras por detrás. */
++  const error = (lag: number) => {
++    let sum = 0;
++    for (let i = 2000; i < 9000; i++) sum += ((sound[i + lag] ?? 0) - (clipped[i] ?? 0)) ** 2;
++    return Math.sqrt(sum / 7000);
++  };
++  const lags = Array.from({ length: 41 }, (_, i) => i - 20);
++  const best = lags.reduce((a, b) => (error(b) < error(a) ? b : a));
++  console.log(`Desfase del sonido: ${best} muestras; error ${error(best).toFixed(4)}`);
++  expect(best).toBe(0);
++  // Una muestra que diera la vuelta de +1 a -1 dispararía el error.
++  expect(error(0)).toBeLessThan(0.08);
++});
++
++test('si se pierde la tarjeta gráfica y vuelve, no falta ni sobra nada', async ({ page }, info) => {
++  const document = project([asset('h264-aac.mp4')], track('video', clip('h264-aac.mp4', 1)));
++  const whole = await exportTo(page, info, document, settings());
++  const expected = readSmall(whole, 32, 18);
++  const file = await exportTo(page, info, document, settings(), {
++    loseContextAt: 10,
++    restoreAfter: 200,
++  });
++  const actual = readSmall(file, 32, 18);
++  expect(actual.length).toBe(25);
++  actual.forEach((frame, i) => {
++    const difference = frame.reduce((sum, v, j) => sum + Math.abs(v - (expected[i]?.[j] ?? 0)), 0);
++    expect(difference / frame.length, `Fotograma ${i}`).toBeLessThan(2);
++  });
++});
++
++test('si no vuelve, se dice y no queda nada a medias', async ({ page }) => {
++  test.setTimeout(30_000);
++  const document = project([asset('h264-aac.mp4')], track('video', clip('h264-aac.mp4', 1)));
++  const result = await run(page, document, settings(), { loseContextAt: 5 });
++  expect(result).toMatchObject({ code: 'graphics-lost', state: 'abortado', reported: 5 });
++});
++
++test('cada problema tiene su código y el destino se descarta', async ({ page }) => {
++  test.setTimeout(40_000);
++  const good = project([asset('h264-aac.mp4')], track('video', clip('h264-aac.mp4', 3)));
++  const failure = async (
++    document: ProjectDocument,
++    options = settings(),
++    faults: ExportFaults = {},
++  ) => {
++    const { code, detail, state } = await run(page, document, options, faults);
++    expect(state).toBe(code === 'storage-full' ? 'abierto' : 'abortado');
++    return `${code} ${detail}`.trim();
++  };
++  expect(await failure(project([]))).toBe('empty');
++  const missing = project([asset('nada.mp4')], track('video', clip('nada.mp4', 1)));
++  expect(await failure(missing)).toBe('source-missing nada.mp4');
++  // Se avisa antes de empezar aunque el que falta salga al final.
++  const late = project(
++    [asset('h264-aac.mp4'), asset('nada.mp4')],
++    track('video', clip('h264-aac.mp4', 3), clip('nada.mp4', 1, 3)),
++  );
++  const { reported, code } = await run(page, late, settings());
++  expect([reported, code]).toEqual([0, 'source-missing']);
++  const damaged = project([asset('cortado.mp4')], track('video', clip('cortado.mp4', 1)));
++  expect(await failure(damaged)).toBe('source-unreadable cortado.mp4');
++  expect(
++    await failure(good, settings({ width: 7680, height: 4320, frameRate: { num: 60, den: 1 } })),
++  ).toBe('unsupported-video');
++  expect(await failure(good, settings({ videoBitrate: 20_000_000 }), { diskBytes: 100_000 })).toBe(
++    'storage-full',
++  );
++});
+diff --git a/framecut/apps/web/e2e/exportar.spec.ts b/framecut/apps/web/e2e/exportar.spec.ts
+new file mode 100644
+index 0000000..dec36ad
+--- /dev/null
++++ b/framecut/apps/web/e2e/exportar.spec.ts
+@@ -0,0 +1,444 @@
++import { writeFile } from 'node:fs/promises';
++import { expect, test } from '@playwright/test';
++import type { Page } from '@playwright/test';
++import {
++  createProject,
++  deleteStoredMedia,
++  expectAccessible,
++  openInspector,
++  openTab,
++  saved,
++} from './helpers';
++import { control, monitor, seek, withClips } from './monitor-helpers';
++import {
++  chooseOptions,
++  dialog,
++  downloadExport,
++  exportButton,
++  startExport,
++  storedFiles,
++  withoutPicker,
++  withPicker,
++} from './export-helpers';
++import { boxes, clapper, describe, frameTimes, readSmall } from './video-file';
++
++/** Exporta de verdad desde la interfaz, y comprueba el archivo con FFmpeg. */
++
++const onlyDesktop = () =>
++  test.skip(test.info().project.name !== 'escritorio', 'No depende del tamaño de pantalla');
++
++/** Avisos y errores de la página. Mediabunny avisa por aquí si se carga por duplicado. */
++function collectErrors(page: Page): string[] {
++  const errors: string[] = [];
++  page.on('console', (message) => {
++    if (['error', 'warning'].includes(message.type())) errors.push(message.text());
++  });
++  page.on('pageerror', (error) => errors.push(error.message));
++  return errors;
++}
++
++const cancelButton = (page: Page) =>
++  dialog(page).getByRole('button', { name: 'Cancelar exportación' });
++const percent = async (page: Page) =>
++  Number(await dialog(page).getByRole('progressbar').getAttribute('aria-valuenow'));
++
++const SMALL = { width: 32, height: 18 };
++
++/** El monitor, reducido promediando cada zona, como `readSmall` con el archivo. */
++const monitorSmall = (page: Page) =>
++  monitor(page)
++    .locator('canvas')
++    .evaluate((canvas: HTMLCanvasElement, { width, height }) => {
++      const context = new OffscreenCanvas(canvas.width, canvas.height).getContext('2d')!;
++      context.drawImage(canvas, 0, 0);
++      const { data } = context.getImageData(0, 0, canvas.width, canvas.height);
++      const sums = new Float64Array(width * height * 3);
++      const counts = new Float64Array(width * height);
++      for (let i = 0; i < canvas.width * canvas.height; i++) {
++        const x = Math.floor(((i % canvas.width) * width) / canvas.width);
++        const y = Math.floor((Math.floor(i / canvas.width) * height) / canvas.height);
++        const zone = y * width + x;
++        counts[zone]! += 1;
++        for (let c = 0; c < 3; c++) sums[zone * 3 + c]! += data[i * 4 + c]!;
++      }
++      return [...sums].map((sum, i) => sum / counts[Math.floor(i / 3)]!);
++    }, SMALL);
++
++const meanDifference = (a: ArrayLike<number>, b: ArrayLike<number>) => {
++  let sum = 0;
++  for (let i = 0; i < a.length; i++) sum += Math.abs((a[i] ?? 0) - (b[i] ?? 0));
++  return sum / a.length;
++};
++
++test('el vídeo es lo que se ve: título, color y transición', async ({ page }, info) => {
++  test.skip(info.project.name === 'tablet', 'Como en el móvil');
++  test.setTimeout(60_000);
++  const errors = collectErrors(page);
++  await withoutPicker(page);
++  await withClips(page, 'h264-aac.mp4', 'rgb.mp4');
++  await page.getByRole('button', { name: /^Añadir transición/ }).click();
++  await page.getByRole('menuitem', { name: 'Fundido encadenado' }).click();
++  await page
++    .locator('[data-clip-id]')
++    .getByRole('button', { name: 'h264-aac.mp4' })
++    .first()
++    .click({ position: { x: 30, y: 8 } });
++  await openInspector(page);
++  const saturation = page.getByRole('textbox', { name: 'Saturación', exact: true });
++  await saturation.fill('-60');
++  await saturation.press('Enter');
++  await openTab(page, 'Timeline');
++  await page.getByRole('button', { name: 'Añadir pista o texto' }).click();
++  await page.getByRole('menuitem', { name: 'Título', exact: true }).click();
++
++  await startExport(page, { resolution: '1280 × 720' });
++  const { file, name } = await downloadExport(page, info);
++  expect(name).toBe('Monitor.mp4');
++  const { video, audio } = describe(file);
++  expect(video).toMatchObject({
++    codec_name: 'h264',
++    width: 1280,
++    height: 720,
++    r_frame_rate: '25/1',
++    nb_read_frames: '150',
++    duration: '6.000000',
++  });
++  expect(audio).toMatchObject({ codec_name: 'aac', sample_rate: '48000', duration: '6.000000' });
++  expect(boxes(file).indexOf('moov')).toBeLessThan(boxes(file).indexOf('mdat'));
++
++  await page.keyboard.press('Escape');
++  await expect(dialog(page)).toBeHidden();
++  const frames = readSmall(file, SMALL.width, SMALL.height);
++  const differences: string[] = [];
++  // Principio, título, tres puntos de la transición, después, y ya sin título.
++  for (const frame of [0, 30, 66, 75, 82, 110, 140]) {
++    await seek(page, `${Math.floor(frame / 25)}:${String(frame % 25).padStart(2, '0')}`);
++    let difference = Infinity;
++    await expect
++      .poll(
++        async () => (difference = meanDifference(await monitorSmall(page), frames[frame] ?? [])),
++        { message: `Fotograma ${frame}` },
++      )
++      .toBeLessThan(3);
++    differences.push(difference.toFixed(2));
++  }
++  console.log('Diferencia media con el monitor (de 255):', differences.join(' '));
++  expect(errors).toEqual([]);
++});
++
++test('guarda donde se elija, a 29,97 fps exactos y con el sonido en su sitio', async ({
++  page,
++}, info) => {
++  onlyDesktop();
++  test.setTimeout(60_000);
++  await withPicker(page);
++  await withClips(page, 'claqueta.mp4');
++  await startExport(page, { frameRate: '29,97', resolution: '640 × 360', quality: 'Alta' });
++  await expect(dialog(page).getByText('Guardado donde elegiste')).toBeVisible({ timeout: 40_000 });
++  await expect(dialog(page).getByRole('button', { name: 'Guardar vídeo' })).toBeHidden();
++  const encoded = await page.evaluate(async () => {
++    const root = await navigator.storage.getDirectory();
++    const folder = await root.getDirectoryHandle('disco');
++    const bytes = await (await (await folder.getFileHandle('Monitor.mp4')).getFile()).arrayBuffer();
++    let text = '';
++    for (const byte of new Uint8Array(bytes)) text += String.fromCharCode(byte);
++    return btoa(text);
++  });
++  const file = info.outputPath('elegido.mp4');
++  await writeFile(file, Buffer.from(encoded, 'base64'));
++
++  const { video, audio } = describe(file);
++  // 4 s a 29,97 son 119,88 fotogramas: el último se completa.
++  expect(video).toMatchObject({ width: 640, avg_frame_rate: '30000/1001', nb_read_frames: '120' });
++  expect(audio.start_time).toBe('0.000000');
++  const { pts, timeBase } = frameTimes(file);
++  expect(timeBase).toBe('1/30000');
++  expect(pts).toEqual(Array.from({ length: 120 }, (_, i) => i * 1001));
++
++  const { flashes, beeps } = clapper(file);
++  console.log('Pitidos (s):', beeps.map((time) => time.toFixed(4)).join(' '));
++  expect(beeps).toHaveLength(4);
++  beeps.forEach((time, second) => {
++    expect(Math.abs(time - second)).toBeLessThan(0.002);
++    // La imagen solo puede cambiar con el fotograma siguiente.
++    expect((flashes[second] ?? NaN) - time).toBeGreaterThan(-0.002);
++    expect((flashes[second] ?? NaN) - time).toBeLessThan(1001 / 30_000 + 0.002);
++  });
++});
++
++test('cerrar el cuadro de guardar no exporta nada', async ({ page }) => {
++  onlyDesktop();
++  await withPicker(page, 'cancel');
++  await withClips(page, 'naranja.png');
++  await startExport(page, { quality: 'Ligera' });
++  await expect(dialog(page).getByLabel('Calidad')).toHaveValue('light');
++  await expect(dialog(page).getByRole('progressbar')).toBeHidden();
++});
++
++test('se cancela al momento, no deja restos y se puede volver a exportar', async ({
++  page,
++}, info) => {
++  onlyDesktop();
++  test.setTimeout(60_000);
++  await withoutPicker(page);
++  await withClips(page, 'h264-aac.mp4');
++  await startExport(page);
++  await expect.poll(() => percent(page)).toBeGreaterThan(5);
++  expect(Object.keys(await storedFiles(page, 'exportaciones'))).toHaveLength(1);
++  const workers = page.workers().length;
++  await cancelButton(page).click();
++  await expect(dialog(page).getByLabel('Resolución')).toBeVisible({ timeout: 500 });
++  await expect.poll(() => page.workers().length).toBeLessThan(workers);
++  await expect.poll(() => storedFiles(page, 'exportaciones')).toEqual({});
++
++  await chooseOptions(page, { resolution: '640 × 360' });
++  await dialog(page).getByRole('button', { name: 'Exportar', exact: true }).click();
++  const { file } = await downloadExport(page, info);
++  expect(describe(file).video.nb_read_frames).toBe('75');
++});
++
++test('cancelar no borra un vídeo que ya existía', async ({ page }) => {
++  onlyDesktop();
++  await withPicker(page);
++  await withClips(page, 'h264-aac.mp4');
++  await page.evaluate(async () => {
++    const root = await navigator.storage.getDirectory();
++    const folder = await root.getDirectoryHandle('disco', { create: true });
++    const handle = await folder.getFileHandle('Monitor.mp4', { create: true });
++    const writable = await handle.createWritable();
++    await writable.write('el de antes');
++    await writable.close();
++  });
++  await startExport(page);
++  await expect.poll(() => percent(page)).toBeGreaterThan(5);
++  await cancelButton(page).click();
++  await expect(dialog(page).getByLabel('Resolución')).toBeVisible();
++  expect(await storedFiles(page, 'disco')).toEqual({ 'Monitor.mp4': 11 });
++});
++
++test('mientras exporta se puede editar, y no se sale sin preguntar', async ({ page }, info) => {
++  test.setTimeout(60_000);
++  await withoutPicker(page);
++  await withClips(page, 'h264-aac.mp4', 'rgb.mp4');
++  // Primero, para que esté reproduciendo al empezar.
++  await control(page, 'Reproducir').click();
++  await startExport(page);
++  await expect(dialog(page).getByText(/^Quedan unos/)).toBeVisible();
++  await expect(dialog(page).getByText(/^\d+ de 150 fotogramas$/)).toBeVisible();
++  await expectAccessible(page);
++  await dialog(page).getByRole('button', { name: 'Seguir editando' }).click();
++  await expect(control(page, 'Reproducir')).toHaveAttribute('aria-disabled', 'true');
++  await expect(exportButton(page)).toHaveAccessibleName(/^Exportando \d+\s%$/);
++
++  // Se borra un clip: el vídeo es el de cuando se empezó.
++  await openTab(page, 'Timeline');
++  await page.locator('[data-clip-id]').nth(1).getByRole('button').first().press('Enter');
++  await page.keyboard.press('Delete');
++  await expect(page.locator('[data-clip-id]')).toHaveCount(1);
++  await saved(page);
++
++  await page.getByRole('link', { name: 'Volver a Proyectos' }).click();
++  await expect(page.getByRole('alertdialog', { name: '¿Salir sin el vídeo?' })).toBeVisible();
++  await page.getByRole('button', { name: 'Cancelar', exact: true }).click();
++  const asked = page.waitForEvent('dialog');
++  await page.close({ runBeforeUnload: true });
++  const question = await asked;
++  expect(question.type()).toBe('beforeunload');
++  await question.dismiss();
++
++  await expect(exportButton(page)).toHaveAccessibleName('Vídeo listo', { timeout: 40_000 });
++  await exportButton(page).click();
++  await expect(dialog(page).getByText('Aún sin guardar')).toBeVisible();
++  await expectAccessible(page);
++  const { file } = await downloadExport(page, info);
++  expect(describe(file).video.nb_read_frames).toBe('150');
++  await expect(dialog(page).getByText('Enviado a tus descargas')).toBeVisible();
++
++  // Ya guardado, cerrar lo da por terminado y salir no pregunta.
++  await page.keyboard.press('Escape');
++  await expect(exportButton(page)).toHaveAccessibleName('Exportar');
++  await expect(control(page, 'Reproducir')).toHaveAttribute('aria-disabled', 'false');
++  await page.getByRole('link', { name: 'Volver a Proyectos' }).click();
++  await expect(page).toHaveURL(/\/$/);
++});
++
++test('salir del editor detiene la exportación y borra lo que llevara', async ({ page }) => {
++  onlyDesktop();
++  await withoutPicker(page);
++  await withClips(page, 'h264-aac.mp4');
++  await startExport(page);
++  await expect.poll(() => percent(page)).toBeGreaterThan(5);
++  await page.keyboard.press('Escape');
++  await page.getByRole('link', { name: 'Volver a Proyectos' }).click();
++  await page.getByRole('button', { name: 'Salir y descartar' }).click();
++  await expect(page).toHaveURL(/\/$/);
++  await expect.poll(() => page.workers().length).toBe(0);
++  await expect.poll(() => storedFiles(page, 'exportaciones')).toEqual({});
++});
++
++test('lo que deja una pestaña cerrada a mitad se limpia; lo de otra abierta, no', async ({
++  page,
++  context,
++}) => {
++  onlyDesktop();
++  test.setTimeout(30_000);
++  await withoutPicker(page);
++  await withClips(page, 'h264-aac.mp4');
++  await saved(page);
++  const other = await context.newPage();
++  await withoutPicker(other);
++  await other.goto(page.url());
++  await startExport(other);
++  await expect.poll(() => percent(other)).toBeGreaterThan(2);
++
++  await page.reload();
++  await expect(exportButton(page)).toBeVisible();
++  await page.waitForTimeout(500);
++  expect(Object.keys(await storedFiles(page, 'exportaciones'))).toHaveLength(1);
++
++  await other.close();
++  await expect
++    .poll(async () => {
++      await page.reload();
++      await expect(exportButton(page)).toBeVisible();
++      await page.waitForTimeout(300);
++      return storedFiles(page, 'exportaciones');
++    })
++    .toEqual({});
++});
++
++test('si falta un archivo se nombra y no se exporta un vídeo incompleto', async ({ page }) => {
++  await withoutPicker(page);
++  await withClips(page, 'rgb.mp4', 'naranja.png');
++  await saved(page);
++  await deleteStoredMedia(page, 'naranja.png');
++  await page.reload();
++  await startExport(page);
++  await expect(dialog(page).getByRole('alert')).toHaveText(
++    'Falta el archivo «naranja.png» en este navegador. Vuelve a importarlo o quita sus clips.',
++  );
++  await expectAccessible(page);
++  await expect.poll(() => storedFiles(page, 'exportaciones')).toEqual({});
++  await dialog(page).getByRole('button', { name: 'Volver a los ajustes' }).click();
++  await expect(dialog(page).getByLabel('Resolución')).toBeVisible();
++});
++
++test('un proyecto vacío explica por qué no se puede', async ({ page }) => {
++  await createProject(page, 'Vacío');
++  await exportButton(page).click();
++  await expect(dialog(page)).toContainText('Este proyecto está vacío');
++  await expect(dialog(page).getByRole('button', { name: 'Exportar' })).toBeHidden();
++  await expectAccessible(page);
++});
++
++test('sin H.264 no se ofrece nada que no funcione', async ({ page }) => {
++  await page.addInitScript(() => {
++    VideoEncoder.isConfigSupported = (config) => Promise.resolve({ supported: false, config });
++  });
++  await withClips(page, 'naranja.png');
++  await exportButton(page).click();
++  await expect(dialog(page)).toContainText('Este navegador no puede crear vídeo H.264');
++  await expect(dialog(page).getByRole('button', { name: 'Exportar' })).toBeHidden();
++  await expect(dialog(page).getByRole('combobox')).toHaveCount(0);
++  await expectAccessible(page);
++});
++
++test('solo deja elegir lo que el dispositivo admite', async ({ page }) => {
++  onlyDesktop();
++  await page.addInitScript(() => {
++    const original = VideoEncoder.isConfigSupported.bind(VideoEncoder);
++    VideoEncoder.isConfigSupported = (config) =>
++      config.width > 1920 || (config.bitrate ?? 0) > 20_000_000
++        ? Promise.resolve({ supported: false, config })
++        : original(config);
++  });
++  await withClips(page, 'naranja.png');
++  await exportButton(page).click();
++  const sizes = dialog(page).getByLabel('Resolución').locator('option');
++  await expect(sizes.first()).toHaveText('3840 × 2160 (no disponible)');
++  await expect(sizes.first()).toHaveAttribute('disabled');
++  await expect(sizes.filter({ hasText: '(proyecto)' })).toHaveText('1920 × 1080 (proyecto)');
++  const submit = dialog(page).getByRole('button', { name: 'Exportar', exact: true });
++  await expect(submit).toBeEnabled();
++
++  await chooseOptions(page, { quality: 'Personalizada', bitrate: '30' });
++  await expect(dialog(page).getByRole('alert')).toContainText('no puede codificar 1920 × 1080');
++  await expect(submit).toBeDisabled();
++  await chooseOptions(page, { bitrate: '0' });
++  await expect(dialog(page).getByRole('alert')).toHaveText(
++    'Escribe un bitrate entre 0,25 y 100 Mb/s.',
++  );
++  await expect(submit).toBeDisabled();
++  await chooseOptions(page, { bitrate: '8' });
++  // La foto dura 5 s: (8 + 0,192) Mb/s × 5 s / 8.
++  await expect(dialog(page).getByText(/^≈/)).toHaveText(/^≈ 5,1\sMB$/);
++  await expect(submit).toBeEnabled();
++});
++
++test('sin sitio en el disco se dice antes de empezar', async ({ page }) => {
++  onlyDesktop();
++  await withoutPicker(page);
++  await withClips(page, 'naranja.png');
++  await page.evaluate(() => {
++    navigator.storage.estimate = () => Promise.resolve({ quota: 10_000_000, usage: 9_999_000 });
++  });
++  await startExport(page);
++  await expect(dialog(page).getByRole('alert')).toContainText('No queda espacio');
++  await expect.poll(() => storedFiles(page, 'exportaciones')).toEqual({});
++});
++
++test('sin acceso al disco, el vídeo se guarda en memoria', async ({ page }, info) => {
++  onlyDesktop();
++  await withoutPicker(page);
++  await page.addInitScript(() => {
++    navigator.storage.getDirectory = () => Promise.reject(new DOMException('', 'SecurityError'));
++  });
++  await withClips(page, 'rgb.mp4');
++  await startExport(page, { resolution: '640 × 360' });
++  const { file } = await downloadExport(page, info, 12_000);
++  expect(describe(file).video).toMatchObject({ nb_read_frames: '75', width: 640 });
++});
++
++test('con el dedo: se comparte, cabe a 390 px y todo mide al menos 44 px', async ({
++  page,
++}, info) => {
++  test.skip(info.project.name !== 'movil', 'Interacción táctil');
++  test.setTimeout(40_000);
++  await page.setViewportSize({ width: 390, height: 844 });
++  await withoutPicker(page);
++  // Chromium de Linux no comparte archivos: se anota lo que recibiría el sistema.
++  await page.addInitScript(() => {
++    const shared: string[] = [];
++    Object.assign(navigator, {
++      shared,
++      canShare: ({ files = [] }: ShareData) => files.every((file) => file.type === 'video/mp4'),
++      share: ({ files = [] }: ShareData) => {
++        shared.push(...files.map((file) => `${file.name} ${file.size > 1000}`));
++        return Promise.resolve();
++      },
++    });
++  });
++  await withClips(page, 'rgb.mp4');
++  const small = (selector: string) =>
++    page.locator(`${selector} :is(button, input, select, a)`).evaluateAll((elements) =>
++      elements
++        .filter((element) => element.checkVisibility())
++        .map((element) => [element.getBoundingClientRect(), element.outerHTML] as const)
++        .filter(([box]) => Math.round(Math.min(box.width, box.height)) < 44)
++        .map(([, html]) => html),
++    );
++  expect(await small('header')).toEqual([]);
++  await expectAccessible(page);
++  await exportButton(page).tap();
++  await chooseOptions(page, { quality: 'Personalizada', resolution: '640 × 360' });
++  expect(await small('[role="dialog"]')).toEqual([]);
++  await expectAccessible(page);
++  await dialog(page).getByRole('button', { name: 'Exportar', exact: true }).tap();
++  await dialog(page).getByRole('button', { name: 'Compartir' }).tap({ timeout: 20_000 });
++  await expect(dialog(page).getByText('Compartido')).toBeVisible();
++  expect(await small('[role="dialog"]')).toEqual([]);
++  await expectAccessible(page);
++  expect(await page.evaluate(() => (navigator as unknown as { shared: string[] }).shared)).toEqual([
++    'Monitor.mp4 true',
++  ]);
++});
+diff --git a/framecut/apps/web/e2e/harness/page.ts b/framecut/apps/web/e2e/harness/page.ts
+index 26ffd81..7cd5586 100644
+--- a/framecut/apps/web/e2e/harness/page.ts
++++ b/framecut/apps/web/e2e/harness/page.ts
+@@ -1,6 +1,18 @@
+-import { createAudioMixer, createCompositor, createSceneRenderer } from '@framecut/engine';
+-import type { LayerImage } from '@framecut/engine';
+-import type { AudioSegment, ClipLayer, FrameGraph, ProjectDocument } from '@framecut/core';
++import {
++  createAudioMixer,
++  createCompositor,
++  createSceneRenderer,
++  ExportError,
++  exportMp4,
++} from '@framecut/engine';
++import type { LayerImage, StreamTargetChunk } from '@framecut/engine';
++import type {
++  AudioSegment,
++  ClipLayer,
++  ExportSettings,
++  FrameGraph,
++  ProjectDocument,
++} from '@framecut/core';
+ 
+ /**
+  * Banco de pruebas del motor. Se compila aparte y se inyecta en una página vacía: no forma parte de
+@@ -35,11 +47,15 @@ function readBack(canvas: OffscreenCanvas): Picture {
+   if (!copy) throw new Error('Sin 2D');
+   copy.drawImage(canvas, 0, 0);
+   const { data } = copy.getImageData(0, 0, width, height);
++  return { width, height, base64: toBase64(data) };
++}
++
++function toBase64(data: Uint8Array | Uint8ClampedArray): string {
+   let binary = '';
+   for (let i = 0; i < data.length; i += 8192) {
+     binary += String.fromCharCode(...data.subarray(i, i + 8192));
+   }
+-  return { width, height, base64: btoa(binary) };
++  return btoa(binary);
+ }
+ 
+ async function bitmap({ width, height, pixels }: TestImage): Promise<ImageBitmap> {
+@@ -157,7 +173,71 @@ async function mix(
+   return { left: left.flat(), right: right.flat(), problems };
+ }
+ 
+-const harness = { compose, composeAcrossLoss, renderTimes, mix };
++export interface ExportFaults {
++  /** Pierde el contexto gráfico al llegar a este fotograma. */
++  loseContextAt?: number;
++  /** Y lo devuelve al cabo de estos milisegundos. */
++  restoreAfter?: number;
++  /** El destino se queda sin espacio al pasar de estos bytes. */
++  diskBytes?: number;
++}
++
++/** Exporta en memoria. Devuelve el archivo, o el código del error y cómo ha quedado el destino. */
++async function exportVideo(
++  document: ProjectDocument,
++  settings: ExportSettings,
++  { loseContextAt, restoreAfter, diskBytes = Infinity }: ExportFaults = {},
++) {
++  let file = new Uint8Array(0);
++  let state = 'abierto';
++  const writable = new WritableStream<StreamTargetChunk>({
++    write({ data, position }) {
++      const end = position + data.byteLength;
++      if (end > diskBytes) throw new DOMException('', 'QuotaExceededError');
++      if (end > file.length) {
++        const grown = new Uint8Array(end);
++        grown.set(file);
++        file = grown;
++      }
++      file.set(data, position);
++    },
++    close: () => void (state = 'cerrado'),
++    abort: () => void (state = 'abortado'),
++  });
++  let context: WebGL2RenderingContext | undefined;
++  const { getContext } = OffscreenCanvas.prototype;
++  OffscreenCanvas.prototype.getContext = function (this: OffscreenCanvas, ...args: unknown[]) {
++    const result: unknown = Reflect.apply(getContext, this, args);
++    if (result instanceof WebGL2RenderingContext) context = result;
++    return result;
++  } as typeof getContext;
++  let reported = 0;
++  try {
++    await exportMp4({
++      document,
++      settings,
++      load,
++      writable,
++      onProgress(frames) {
++        reported++;
++        if (frames !== loseContextAt) return;
++        const extension = context?.getExtension('WEBGL_lose_context');
++        extension?.loseContext();
++        if (restoreAfter !== undefined) {
++          setTimeout(() => extension?.restoreContext(), restoreAfter);
++        }
++      },
++    });
++    return { state, reported, base64: toBase64(file) };
++  } catch (error) {
++    if (!(error instanceof ExportError)) throw error;
++    return { state, reported, code: error.code, detail: error.detail };
++  } finally {
++    OffscreenCanvas.prototype.getContext = getContext;
++  }
++}
++
++const harness = { compose, composeAcrossLoss, renderTimes, mix, exportVideo };
+ export type Harness = typeof harness;
+ 
+ declare global {
+diff --git a/framecut/apps/web/e2e/helpers.ts b/framecut/apps/web/e2e/helpers.ts
+index 3789736..80f2a77 100644
+--- a/framecut/apps/web/e2e/helpers.ts
++++ b/framecut/apps/web/e2e/helpers.ts
+@@ -36,3 +36,30 @@ export async function expectAccessible(page: Page) {
+     .analyze();
+   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' | ')}`)).toEqual([]);
+ }
++
++/** Quita un archivo del almacén del navegador sin tocar el proyecto, como haría una limpieza. */
++export const deleteStoredMedia = (page: Page, name: string) =>
++  page.evaluate(
++    (wanted) =>
++      new Promise<void>((resolve, reject) => {
++        const open = indexedDB.open('framecut');
++        open.onerror = () => reject(open.error ?? new Error());
++        open.onsuccess = () => {
++          const tx = open.result.transaction(['media', 'documents'], 'readwrite');
++          const documents = tx.objectStore('documents').getAll();
++          documents.onsuccess = () => {
++            const [record] = documents.result as [
++              { document: { assets: Record<string, { name: string }> } },
++            ];
++            for (const [id, asset] of Object.entries(record.document.assets)) {
++              if (asset.name === wanted) tx.objectStore('media').delete(id);
++            }
++          };
++          tx.oncomplete = () => {
++            open.result.close();
++            resolve();
++          };
++        };
++      }),
++    name,
++  );
+diff --git a/framecut/apps/web/e2e/monitor.spec.ts b/framecut/apps/web/e2e/monitor.spec.ts
+index affaf3c..eb80068 100644
+--- a/framecut/apps/web/e2e/monitor.spec.ts
++++ b/framecut/apps/web/e2e/monitor.spec.ts
+@@ -1,6 +1,13 @@
+ import { expect, test } from '@playwright/test';
+ import type { Page } from '@playwright/test';
+-import { createProject, expectAccessible, importFiles, openTab, saved } from './helpers';
++import {
++  createProject,
++  deleteStoredMedia,
++  expectAccessible,
++  importFiles,
++  openTab,
++  saved,
++} from './helpers';
+ import { control, monitor, pixel, position, seek, timecode, withClips } from './monitor-helpers';
+ import type { Rgb } from './monitor-helpers';
+ 
+@@ -268,29 +275,7 @@ test.describe('cuando algo falla', () => {
+   test('un archivo que ya no está se nombra, y lo demás se ve', async ({ page }) => {
+     await withClips(page, 'rgb.mp4', 'naranja.png');
+     await saved(page);
+-    await page.evaluate(
+-      () =>
+-        new Promise<void>((resolve, reject) => {
+-          const open = indexedDB.open('framecut');
+-          open.onerror = () => reject(open.error ?? new Error());
+-          open.onsuccess = () => {
+-            const tx = open.result.transaction(['media', 'documents'], 'readwrite');
+-            const documents = tx.objectStore('documents').getAll();
+-            documents.onsuccess = () => {
+-              const [record] = documents.result as [
+-                { document: { assets: Record<string, { name: string }> } },
+-              ];
+-              for (const [id, asset] of Object.entries(record.document.assets)) {
+-                if (asset.name === 'rgb.mp4') tx.objectStore('media').delete(id);
+-              }
+-            };
+-            tx.oncomplete = () => {
+-              open.result.close();
+-              resolve();
+-            };
+-          };
+-        }),
+-    );
++    await deleteStoredMedia(page, 'rgb.mp4');
+     await page.reload();
+     await expect(page.getByText('Falta el archivo «rgb.mp4» en este navegador.')).toBeVisible();
+     await expectAccessible(page);
+diff --git a/framecut/apps/web/e2e/native-aac.ts b/framecut/apps/web/e2e/native-aac.ts
+new file mode 100644
+index 0000000..5728d0d
+--- /dev/null
++++ b/framecut/apps/web/e2e/native-aac.ts
+@@ -0,0 +1,99 @@
++import { spawnSync } from 'node:child_process';
++import type { Page } from '@playwright/test';
++
++/** Muestras de silencio que anteponen los codificadores AAC de Apple, y que no declaran. */
++export const HIDDEN_DELAY = 2112;
++/** Lo que FFmpeg ya antepone por su cuenta. */
++const FFMPEG_DELAY = 1024;
++
++function encode(base64: string, sampleRate: number): string {
++  const silence = Buffer.alloc((HIDDEN_DELAY - FFMPEG_DELAY) * 2 * 4);
++  const { stdout } = spawnSync(
++    'ffmpeg',
++    [
++      ...['-v', 'error', '-f', 'f32le', '-ar', String(sampleRate), '-ac', '2', '-i', '-'],
++      ...['-c:a', 'aac', '-b:a', '192k', '-f', 'adts', '-'],
++    ],
++    { input: Buffer.concat([silence, Buffer.from(base64, 'base64')]), maxBuffer: 2 ** 28 },
++  );
++  return stdout.toString('base64');
++}
++
++/**
++ * Chromium para Linux no trae codificador AAC. Aquí se le da uno que se comporta como los de macOS y
++ * Windows: el sonido sale retrasado y las marcas de tiempo no lo dicen. Codifica FFmpeg, de verdad.
++ * Devuelve cuántas veces se ha usado.
++ */
++export async function installNativeAac(page: Page): Promise<() => number> {
++  let calls = 0;
++  await page.exposeFunction('encodeAac', (base64: string, sampleRate: number) => {
++    calls++;
++    return encode(base64, sampleRate);
++  });
++  await page.evaluate(() => {
++    const host = window as unknown as {
++      encodeAac: (base64: string, sampleRate: number) => Promise<string>;
++    };
++    class NativeEncoder extends EventTarget {
++      static isConfigSupported = (config: AudioEncoderConfig) =>
++        Promise.resolve({ supported: config.codec === 'mp4a.40.2', config });
++      state = 'unconfigured';
++      encodeQueueSize = 0;
++      private blocks: Float32Array[] = [];
++      private sampleRate = 0;
++      constructor(private readonly init: AudioEncoderInit) {
++        super();
++      }
++      configure({ sampleRate }: AudioEncoderConfig) {
++        this.sampleRate = sampleRate;
++        this.state = 'configured';
++      }
++      encode(audio: AudioData) {
++        const interleaved = new Float32Array(audio.numberOfFrames * 2);
++        for (const planeIndex of [0, 1]) {
++          const plane = new Float32Array(audio.numberOfFrames);
++          audio.copyTo(plane, { planeIndex, format: 'f32-planar' });
++          plane.forEach((value, i) => (interleaved[i * 2 + planeIndex] = value));
++        }
++        this.blocks.push(interleaved);
++      }
++      async flush() {
++        const bytes = new Uint8Array(await new Blob(this.blocks as BlobPart[]).arrayBuffer());
++        this.blocks = [];
++        let binary = '';
++        for (let i = 0; i < bytes.length; i += 8192) {
++          binary += String.fromCharCode(...bytes.subarray(i, i + 8192));
++        }
++        const adts = Uint8Array.from(
++          atob(await host.encodeAac(btoa(binary), this.sampleRate)),
++          (character) => character.charCodeAt(0),
++        );
++        const duration = (1024 / this.sampleRate) * 1e6;
++        for (let at = 0, index = 0; at < adts.length; index++) {
++          const [a = 0, b = 0, c = 0] = adts.subarray(at + 3, at + 6);
++          const length = ((a & 3) << 11) | (b << 3) | (c >> 5);
++          const chunk = new EncodedAudioChunk({
++            type: 'key',
++            timestamp: Math.round(index * duration),
++            duration: Math.round(duration),
++            data: adts.slice(at + 7, at + length),
++          });
++          const decoderConfig = {
++            codec: 'mp4a.40.2',
++            sampleRate: this.sampleRate,
++            numberOfChannels: 2,
++            // AAC-LC, 48 kHz, estéreo.
++            description: new Uint8Array([0x11, 0x90]),
++          };
++          this.init.output(chunk, index === 0 ? { decoderConfig } : undefined);
++          at += length;
++        }
++      }
++      close() {
++        this.state = 'closed';
++      }
++    }
++    Object.assign(window, { AudioEncoder: NativeEncoder });
++  });
++  return () => calls;
++}
+diff --git a/framecut/apps/web/e2e/tmp-perf.spec.ts b/framecut/apps/web/e2e/tmp-perf.spec.ts
+new file mode 100644
+index 0000000..ac723e2
+--- /dev/null
++++ b/framecut/apps/web/e2e/tmp-perf.spec.ts
+@@ -0,0 +1,69 @@
++import { readdirSync, readFileSync } from 'node:fs';
++import { test, expect } from '@playwright/test';
++import { createProject, importFiles, openTab } from './helpers';
++import { dialog, downloadExport, startExport, withoutPicker } from './export-helpers';
++import { describe } from './video-file';
++
++function memory(): Record<string, number> {
++  const procs = readdirSync('/proc').filter((n) => /^\d+$/.test(n)).flatMap((pid) => {
++    try {
++      const stat = readFileSync(`/proc/${pid}/stat`, 'latin1');
++      const ppid = Number(stat.slice(stat.lastIndexOf(')') + 2).split(' ')[1]);
++      const cmd = readFileSync(`/proc/${pid}/cmdline`, 'latin1');
++      const pss = Number(/^Pss:\s+(\d+)/m.exec(readFileSync(`/proc/${pid}/smaps_rollup`, 'latin1'))?.[1] ?? 0) / 1024;
++      return [{ pid: Number(pid), ppid, cmd, pss }];
++    } catch { return []; }
++  });
++  const mine = new Set([process.pid]);
++  for (let i = 0; i < 6; i++) for (const p of procs) if (mine.has(p.ppid)) mine.add(p.pid);
++  const out: Record<string, number> = { total: 0 };
++  for (const p of procs) {
++    if (!mine.has(p.pid) || p.pid === process.pid || !/chrom|headless/i.test(p.cmd)) continue;
++    const type = /--type=([\w-]+)/.exec(p.cmd)?.[1] ?? 'browser';
++    out[type] = (out[type] ?? 0) + p.pss;
++    out.total! += p.pss;
++  }
++  return out;
++}
++
++for (const [clips, trim] of [[10, '']] as const) {
++  test(`medida ${clips}`, async ({ page }, info) => {
++    test.setTimeout(400_000);
++    await withoutPicker(page);
++    await createProject(page, 'Medida');
++    await importFiles(page, 'hd30.mp4');
++    const add = page.getByRole('button', { name: 'Añadir hd30.mp4 a la timeline' });
++    for (let i = 0; i < clips; i++) {
++      await add.click();
++      await expect(page.locator('[data-clip-id]')).toHaveCount(i + 1);
++    }
++    if (trim) {
++      await page.getByLabel('Duración', { exact: true }).fill(trim);
++      await page.getByLabel('Duración', { exact: true }).press('Enter');
++    }
++    await openTab(page, 'Timeline');
++    await page.waitForTimeout(1500);
++    const before = memory();
++    const start = Date.now();
++    let peak: Record<string, number> = { total: 0 };
++    let running = true;
++    let last = 0;
++    const watch = (async () => {
++      while (running) {
++        const now = memory();
++        if (Date.now() - last > 8000) { last = Date.now(); console.log(Math.round((last - start) / 1000), Object.entries(now).map(([k, v]) => `${k} ${Math.round(v)}`).join(' ')); }
++        for (const [k, v] of Object.entries(now)) peak[k] = Math.max(peak[k] ?? 0, v);
++        await new Promise((r) => setTimeout(r, 400));
++      }
++    })();
++    await startExport(page, { frameRate: /^30 fps/ as unknown as string });
++    await expect(dialog(page).getByRole('button', { name: 'Guardar vídeo' })).toBeVisible({ timeout: 380_000 });
++    const seconds = (Date.now() - start) / 1000;
++    running = false;
++    await watch;
++    const { file } = await downloadExport(page, info);
++    const { video, format } = describe(file);
++    const r = (o: Record<string, number>) => JSON.stringify(Object.fromEntries(Object.entries(o).map(([k, v]) => [k, Math.round(v)])));
++    console.log(`${clips} clips: ${seconds.toFixed(1)} s; ${video.nb_read_frames} fot. ${video.r_frame_rate} ${video.width}x${video.height}; ${format.duration} s; ${(readFileSync(file).length / 1e6).toFixed(1)} MB; antes ${r(before)}; pico ${r(peak)}`);
++  });
++}
+diff --git a/framecut/apps/web/e2e/tmp-shot.spec.ts b/framecut/apps/web/e2e/tmp-shot.spec.ts
+new file mode 100644
+index 0000000..2cdd5c5
+--- /dev/null
++++ b/framecut/apps/web/e2e/tmp-shot.spec.ts
+@@ -0,0 +1,36 @@
++import { test, expect } from '@playwright/test';
++import { withClips } from './monitor-helpers';
++import { dialog, downloadExport, exportButton, startExport, withoutPicker } from './export-helpers';
++import { createProject } from './helpers';
++const S = '/tmp/claude-0/s/001753190353/scratchpad/exportacion';
++test('capturas', async ({ page }, info) => {
++  test.setTimeout(80000);
++  page.on('console', (m) => m.type() === 'error' && console.log('>', m.text()));
++  const shot = (n: string) => page.screenshot({ path: `${S}/${info.project.name}-${n}.png` });
++  await withoutPicker(page);
++  await createProject(page, 'Vacío');
++  await exportButton(page).click();
++  await shot('vacio');
++  await withClips(page, 'h264-aac.mp4', 'rgb.mp4');
++  await shot('cabecera');
++  await exportButton(page).click();
++  await expect(dialog(page).getByRole('button', { name: 'Exportar', exact: true })).toBeEnabled();
++  await shot('ajustes');
++  await dialog(page).getByLabel('Calidad').selectOption('custom');
++  await dialog(page).getByLabel('Bitrate de vídeo (Mb/s)').fill('500');
++  await shot('personalizada');
++  await dialog(page).getByLabel('Calidad').selectOption('balanced');
++  await dialog(page).getByRole('button', { name: 'Exportar', exact: true }).click();
++  await expect(dialog(page).getByText(/Quedan unos/)).toBeVisible({ timeout: 20000 });
++  await shot('progreso');
++  await dialog(page).getByRole('button', { name: 'Seguir editando' }).click();
++  await shot('progreso-cabecera');
++  await exportButton(page).click();
++  await expect(dialog(page).getByRole('button', { name: 'Guardar vídeo' })).toBeVisible({
++    timeout: 40000,
++  });
++  await shot('listo');
++  const r = await downloadExport(page, info);
++  console.log(r);
++  await shot('descargado');
++});
+diff --git a/framecut/apps/web/e2e/video-file.ts b/framecut/apps/web/e2e/video-file.ts
+new file mode 100644
+index 0000000..c229659
+--- /dev/null
++++ b/framecut/apps/web/e2e/video-file.ts
+@@ -0,0 +1,205 @@
++import { execFileSync } from 'node:child_process';
++import { readFileSync } from 'node:fs';
++
++const OPTIONS = { maxBuffer: 2 ** 31 - 1 };
++
++const probe = (file: string, ...args: string[]) =>
++  JSON.parse(
++    execFileSync('ffprobe', ['-v', 'error', '-of', 'json', ...args, file], OPTIONS).toString(),
++  ) as Record<string, unknown>;
++
++export interface StreamInfo {
++  codec_name: string;
++  codec_type: 'video' | 'audio';
++  profile: string;
++  width: number;
++  height: number;
++  pix_fmt: string;
++  color_range: string;
++  color_space: string;
++  color_transfer: string;
++  color_primaries: string;
++  r_frame_rate: string;
++  avg_frame_rate: string;
++  nb_read_frames: string;
++  sample_rate: string;
++  channels: number;
++  start_time: string;
++  duration: string;
++}
++
++/** Lo que dice `ffprobe`, contando los fotogramas de verdad: los decodifica uno a uno. */
++export function describe(file: string) {
++  const result = probe(file, '-show_streams', '-show_format', '-count_frames');
++  const streams = result['streams'] as StreamInfo[];
++  const video = streams.find((stream) => stream.codec_type === 'video');
++  const audio = streams.find((stream) => stream.codec_type === 'audio');
++  if (!video || !audio) throw new Error('Falta la pista de vídeo o la de audio');
++  return { video, audio, format: result['format'] as { duration: string; bit_rate: string } };
++}
++
++/** Marcas de tiempo de los fotogramas, en la unidad de la pista. */
++export function frameTimes(file: string): { pts: number[]; timeBase: string } {
++  const result = probe(file, '-select_streams', 'v', '-show_packets', '-show_streams');
++  const packets = result['packets'] as { pts: number }[];
++  const [stream] = result['streams'] as { time_base: string }[];
++  return {
++    pts: packets.map((packet) => packet.pts).sort((a, b) => a - b),
++    timeBase: stream?.time_base ?? '',
++  };
++}
++
++/** Cajas de primer nivel del MP4, en orden. */
++export function boxes(file: string): string[] {
++  const data = readFileSync(file);
++  const names: string[] = [];
++  for (let at = 0; at < data.length;) {
++    names.push(data.toString('latin1', at + 4, at + 8));
++    const size = data.readUInt32BE(at);
++    at += size === 1 ? Number(data.readBigUInt64BE(at + 8)) : size;
++  }
++  return names;
++}
++
++const ffmpeg = (...args: string[]) =>
++  execFileSync('ffmpeg', ['-v', 'error', '-nostdin', ...args], OPTIONS);
++
++const TO_RGB =
++  'scale=in_color_matrix=bt709:in_range=tv:out_range=pc:sws_flags=accurate_rnd+bicubic';
++
++/** Un fotograma en RGBA, según FFmpeg. Interpreta el color como BT.709 limitado, no como diga el archivo. */
++export function readFrame(file: string, frame: number) {
++  const { width, height } = describeSize(file);
++  const data = ffmpeg(
++    ...['-i', file, '-vf', `select=eq(n\\,${frame}),${TO_RGB}`, '-frames:v', '1'],
++    ...['-pix_fmt', 'rgba', '-f', 'rawvideo', '-'],
++  );
++  return { width, height, data: new Uint8Array(data) };
++}
++
++/** Todos los fotogramas, reducidos a `width`×`height`, en RGB seguido. */
++export function readSmall(file: string, width: number, height: number): Uint8Array[] {
++  const data = ffmpeg(
++    // Primero a RGB: promediar directamente desde YUV, FFmpeg lo hace por aproximación.
++    ...['-i', file, '-vf', `${TO_RGB},format=rgb24,scale=${width}:${height}:flags=area`],
++    ...['-fps_mode', 'passthrough', '-pix_fmt', 'rgb24', '-f', 'rawvideo', '-'],
++  );
++  const size = width * height * 3;
++  return Array.from({ length: data.length / size }, (_, i) =>
++    data.subarray(i * size, (i + 1) * size),
++  );
++}
++
++function describeSize(file: string) {
++  const [stream] = probe(file, '-select_streams', 'v', '-show_streams')['streams'] as StreamInfo[];
++  if (!stream) throw new Error('Sin vídeo');
++  return stream;
++}
++
++/** Sonido decodificado, un canal, colocado en su sitio según las marcas de tiempo del archivo. */
++export function readSound(file: string, channel = 0): Float32Array {
++  const data = ffmpeg(
++    ...['-i', file, '-vn', '-af', `aresample=async=1:first_pts=0,pan=mono|c0=c${channel}`],
++    ...['-c:a', 'pcm_f32le', '-f', 'f32le', '-'],
++  );
++  return new Float32Array(new Uint8Array(data).buffer);
++}
++
++interface Picture {
++  width: number;
++  height: number;
++  data: Uint8Array;
++}
++
++/** Los planos Y, U y V de una imagen RGBA, reducido el color a la mitad como en cualquier H.264. */
++function toPlanes({ width, height, data }: Picture): Uint8Array[] {
++  const planar = execFileSync(
++    'ffmpeg',
++    [
++      ...[
++        '-v',
++        'error',
++        '-f',
++        'rawvideo',
++        '-pix_fmt',
++        'rgba',
++        '-s',
++        `${width}x${height}`,
++        '-i',
++        '-',
++      ],
++      ...['-vf', 'scale=out_color_matrix=bt709:out_range=tv:sws_flags=accurate_rnd+bicubic'],
++      ...['-pix_fmt', 'yuv420p', '-f', 'rawvideo', '-'],
++    ],
++    { ...OPTIONS, input: data },
++  );
++  const luma = width * height;
++  return [
++    planar.subarray(0, luma),
++    planar.subarray(luma, luma * 1.25),
++    planar.subarray(luma * 1.25, luma * 1.5),
++  ];
++}
++
++export interface Difference {
++  /** Relación señal-ruido en decibelios: la peor de luz y color. */
++  psnr: number;
++  /**
++   * Mayor diferencia, en niveles de 0 a 255, entre las medias de cada zona de una cuadrícula de 8×8.
++   * Un cambio de matriz o de rango la dispara; el ruido de la compresión, no.
++   */
++  shift: number;
++}
++
++/**
++ * Compara dos imágenes RGBA. Luz y color se miden por separado, y el color a mitad de resolución:
++ * perderla es propio del formato y no un fallo.
++ */
++export function compare(a: Picture, b: Picture): Difference {
++  const second = toPlanes(b);
++  const planes = toPlanes(a).map((plane, index) => {
++    const width = index === 0 ? a.width : a.width / 2;
++    const height = plane.length / width;
++    const other = second[index] ?? plane;
++    const zones = new Float64Array(64);
++    let squares = 0;
++    for (let i = 0; i < plane.length; i++) {
++      const difference = (plane[i] ?? 0) - (other[i] ?? 0);
++      squares += difference ** 2;
++      const row = Math.floor((Math.floor(i / width) * 8) / height);
++      const zone = row * 8 + Math.floor(((i % width) * 8) / width);
++      zones[zone] = (zones[zone] ?? 0) + difference;
++    }
++    return {
++      psnr: 10 * Math.log10(255 ** 2 / (squares / plane.length)),
++      shift: Math.max(...zones.map((sum) => Math.abs(sum) / (plane.length / 64))),
++    };
++  });
++  return {
++    psnr: Math.min(...planes.map((plane) => plane.psnr)),
++    shift: Math.max(...planes.map((plane) => plane.shift)),
++  };
++}
++
++/** Instantes en los que empieza cada tramo en que se cumple una condición. */
++const starts = (count: number, rate: number, active: (index: number) => boolean) => {
++  const times: number[] = [];
++  let last = -Infinity;
++  for (let i = 0; i < count; i++) {
++    if (!active(i)) continue;
++    if (i - last > rate * 0.3) times.push(i / rate);
++    last = i;
++  }
++  return times;
++};
++
++/** Destellos y pitidos de la claqueta en un vídeo exportado, en segundos. */
++export function clapper(file: string): { flashes: number[]; beeps: number[] } {
++  const [num = 25, den = 1] = describeSize(file).r_frame_rate.split('/').map(Number);
++  const small = readSmall(file, 2, 2);
++  const sound = readSound(file);
++  return {
++    flashes: starts(small.length, num / den, (i) => (small[i]?.[0] ?? 0) > 128),
++    beeps: starts(sound.length, 48_000, (i) => Math.abs(sound[i] ?? 0) > 0.2),
++  };
++}
+diff --git a/framecut/apps/web/next.config.ts b/framecut/apps/web/next.config.ts
+index ee8d671..77a1dc0 100644
+--- a/framecut/apps/web/next.config.ts
++++ b/framecut/apps/web/next.config.ts
+@@ -14,6 +14,11 @@ const securityHeaders = [
+ const nextConfig: NextConfig = {
+   poweredByHeader: false,
+   transpilePackages: ['@framecut/core'],
++  experimental: {
++    // Al fundir módulos, Turbopack repite los de mediabunny en varios trozos. Sus clases quedan
++    // duplicadas, sus `instanceof` fallan y ningún vídeo se puede leer.
++    turbopackScopeHoisting: false,
++  },
+   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),
+ };
+ 
+diff --git a/framecut/apps/web/src/data/locks.ts b/framecut/apps/web/src/data/locks.ts
+new file mode 100644
+index 0000000..e564eef
+--- /dev/null
++++ b/framecut/apps/web/src/data/locks.ts
+@@ -0,0 +1,9 @@
++/** Señala algo en uso a las demás pestañas. Se libera al llamar a lo que devuelve, o al cerrar esta. */
++export function holdLock(name: string): () => void {
++  let release = () => undefined as void;
++  const held = new Promise<void>((resolve) => {
++    release = resolve;
++  });
++  void navigator.locks.request(name, { mode: 'shared' }, () => held);
++  return () => release();
++}
+diff --git a/framecut/apps/web/src/data/media-store.ts b/framecut/apps/web/src/data/media-store.ts
+index e2ee0cb..ba14b6e 100644
+--- a/framecut/apps/web/src/data/media-store.ts
++++ b/framecut/apps/web/src/data/media-store.ts
+@@ -1,5 +1,6 @@
+ import { MediaError } from '@framecut/engine';
+ import type { Connect } from './database';
++import { holdLock } from './locks';
+ 
+ export interface MediaRecord {
+   /** La misma clave que el recurso en el documento del proyecto. */
+@@ -23,14 +24,7 @@ const EDITING_LOCK = 'framecut-edicion';
+  * Señala que hay un editor abierto. Mientras tanto no se borra ningún archivo, porque «deshacer»
+  * puede devolver al proyecto un recurso que el documento guardado ya no menciona.
+  */
+-export function holdEditingLock(): () => void {
+-  let release = () => undefined as void;
+-  const held = new Promise<void>((resolve) => {
+-    release = resolve;
+-  });
+-  void navigator.locks.request(EDITING_LOCK, { mode: 'shared' }, () => held);
+-  return () => release();
+-}
++export const holdEditingLock = () => holdLock(EDITING_LOCK);
+ 
+ export function createMediaStore(connect: Connect): MediaStore {
+   return {
+diff --git a/framecut/apps/web/src/features/editor/editor-header.tsx b/framecut/apps/web/src/features/editor/editor-header.tsx
+index 3925bbf..2c672f1 100644
+--- a/framecut/apps/web/src/features/editor/editor-header.tsx
++++ b/framecut/apps/web/src/features/editor/editor-header.tsx
+@@ -1,11 +1,16 @@
++import { useState } from 'react';
+ import Link from 'next/link';
++import { useRouter } from 'next/navigation';
+ import { Keyboard, LayoutPanelLeft, Redo2, Undo2 } from 'lucide-react';
+ import { MAX_NAME_LENGTH, projectNameSchema } from '@framecut/core';
+ import { useMessages } from '@/i18n';
++import { ConfirmDialog } from '@/ui/dialog';
+ import { CommitInput } from '@/ui/commit-input';
+ import { IconButton } from '@/ui/icon-button';
+ import { LogoMark } from '@/ui/logo';
+ import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
++import { ExportButton } from './export/export-button';
++import { isAtRisk } from './export/exporter';
+ import { isMac } from './platform';
+ import type { SaveStatus } from './session/autosaver';
+ import { useDocument, useEditor, useSession } from './session/session-context';
+@@ -26,20 +31,15 @@ const PANELS: readonly ToggleablePanel[] = ['media', 'inspector', 'timeline'];
+ interface EditorHeaderProps {
+   desktop: boolean;
+   onOpenHelp: () => void;
++  onOpenExport: () => void;
+ }
+ 
+-export function EditorHeader({ desktop, onOpenHelp }: EditorHeaderProps) {
++export function EditorHeader({ desktop, onOpenHelp, onOpenExport }: EditorHeaderProps) {
+   const t = useMessages();
+   const saveStatus = useEditor((state) => state.saveStatus);
+   return (
+     <header className="flex h-12 shrink-0 items-center gap-1 bg-stage px-2 pointer-coarse:h-14">
+-      <Link
+-        href="/"
+-        aria-label={t.editor.backToProjects}
+-        className="grid size-9 shrink-0 place-items-center rounded-ctl hover:bg-hover pointer-coarse:size-11"
+-      >
+-        <LogoMark />
+-      </Link>
++      <BackLink />
+       <ProjectName />
+       <span role="status" className="shrink-0 px-2 text-xs text-muted">
+         {t.editor.save[SAVE_LABELS[saveStatus]]}
+@@ -56,11 +56,44 @@ export function EditorHeader({ desktop, onOpenHelp }: EditorHeaderProps) {
+         >
+           <Keyboard className="size-4" aria-hidden="true" />
+         </IconButton>
++        <ExportButton onClick={onOpenExport} />
+       </div>
+     </header>
+   );
+ }
+ 
++/** Salir del editor detiene la exportación: antes se pregunta. */
++function BackLink() {
++  const t = useMessages();
++  const router = useRouter();
++  const { exporter } = useSession();
++  const [confirming, setConfirming] = useState(false);
++  return (
++    <>
++      <Link
++        href="/"
++        aria-label={t.editor.backToProjects}
++        onNavigate={(event) => {
++          if (!isAtRisk(exporter.store.getState())) return;
++          event.preventDefault();
++          setConfirming(true);
++        }}
++        className="grid size-9 shrink-0 place-items-center rounded-ctl hover:bg-hover pointer-coarse:size-11"
++      >
++        <LogoMark />
++      </Link>
++      <ConfirmDialog
++        open={confirming}
++        onOpenChange={setConfirming}
++        title={t.export.leaveTitle}
++        description={t.export.leaveBody}
++        confirmLabel={t.export.leaveAction}
++        onConfirm={() => router.push('/')}
++      />
++    </>
++  );
++}
++
+ function ProjectName() {
+   const t = useMessages();
+   const session = useSession();
+diff --git a/framecut/apps/web/src/features/editor/editor.tsx b/framecut/apps/web/src/features/editor/editor.tsx
+index 54d5d09..3f1471b 100644
+--- a/framecut/apps/web/src/features/editor/editor.tsx
++++ b/framecut/apps/web/src/features/editor/editor.tsx
+@@ -3,6 +3,7 @@
+ import { useEffect, useState } from 'react';
+ import { useMediaQuery } from '@/ui/use-media-query';
+ import { EditorHeader } from './editor-header';
++import { ExportDialog } from './export/export-dialog';
+ import { useFileDrop } from './media/use-file-drop';
+ import { DesktopLayout, PhoneLayout, TabletLayout } from './layouts';
+ import { SaveProblem } from './save-problem';
+@@ -12,6 +13,7 @@ import { useShortcuts } from './use-shortcuts';
+ 
+ export function Editor() {
+   const [helpOpen, setHelpOpen] = useState(false);
++  const [exportOpen, setExportOpen] = useState(false);
+   const desktop = useMediaQuery('(min-width: 1024px)');
+   // Un teléfono en horizontal supera los 640 px de ancho, pero no tiene alto para tres paneles.
+   const tablet = useMediaQuery('(min-width: 640px) and (min-height: 500px)');
+@@ -27,7 +29,11 @@ export function Editor() {
+ 
+   return (
+     <div className="flex h-dvh flex-col overflow-hidden bg-well">
+-      <EditorHeader desktop={desktop} onOpenHelp={() => setHelpOpen(true)} />
++      <EditorHeader
++        desktop={desktop}
++        onOpenHelp={() => setHelpOpen(true)}
++        onOpenExport={() => setExportOpen(true)}
++      />
+       <SaveProblem />
+       <main className="min-h-0 grow">
+         {desktop ? (
+@@ -39,6 +45,7 @@ export function Editor() {
+         )}
+       </main>
+       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
++      <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
+     </div>
+   );
+ }
+diff --git a/framecut/apps/web/src/features/editor/export/destination.ts b/framecut/apps/web/src/features/editor/export/destination.ts
+new file mode 100644
+index 0000000..22efc21
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/destination.ts
+@@ -0,0 +1,163 @@
++import type { StreamTargetChunk } from '@framecut/engine';
++import { holdLock } from '@/data/locks';
++
++/** Dónde escribe el Worker de exportación. */
++export type ExportTarget =
++  /** Archivo elegido por el usuario. */
++  | { kind: 'file'; handle: FileSystemFileHandle }
++  /** Archivo temporal del propio navegador, que después se descarga. */
++  | { kind: 'temporary'; handle: FileSystemFileHandle }
++  /** Último recurso, con límite. */
++  | { kind: 'memory' };
++
++export interface Destination {
++  target: ExportTarget;
++  /** Nombre definitivo si el usuario ya ha elegido dónde guardarlo. */
++  savedAs: string | null;
++  /** El resultado, sin cargarlo en memoria. */
++  file: (blob: Blob | undefined) => Promise<File>;
++  /** Borra lo escrito. */
++  discard: () => Promise<void>;
++}
++
++/** Máximo que se guarda en memoria. Más allá, muchos móviles cierran la pestaña. */
++export const MEMORY_LIMIT = 256 * 1024 ** 2;
++
++const MP4 = 'video/mp4';
++const DIRECTORY = 'exportaciones';
++const lockName = (name: string) => `framecut-exportacion-${name}`;
++
++interface SaveFilePicker {
++  showSaveFilePicker?: (options: {
++    suggestedName: string;
++    types: { accept: Record<string, string[]> }[];
++  }) => Promise<FileSystemFileHandle>;
++}
++
++/**
++ * Elige el destino. Hay que llamarla en respuesta directa a una pulsación: puede preguntar dónde
++ * guardar. Devuelve `undefined` si el usuario se echa atrás.
++ */
++export async function openDestination(fileName: string): Promise<Destination | undefined> {
++  const { showSaveFilePicker } = window as SaveFilePicker;
++  if (showSaveFilePicker) {
++    try {
++      const types = [{ accept: { [MP4]: ['.mp4'] } }];
++      return await chosenFile(
++        await showSaveFilePicker.call(window, { suggestedName: fileName, types }),
++      );
++    } catch (error) {
++      if (error instanceof DOMException && error.name === 'AbortError') return undefined;
++      console.error(error); // Una política lo impide: queda el archivo temporal.
++    }
++  }
++  try {
++    return await temporaryFile(fileName);
++  } catch (error) {
++    console.error(error); // Ventanas privadas de algunos navegadores.
++    return {
++      target: { kind: 'memory' },
++      savedAs: null,
++      file: (blob) => Promise.resolve(new File(blob ? [blob] : [], fileName, { type: MP4 })),
++      discard: () => Promise.resolve(),
++    };
++  }
++}
++
++async function chosenFile(handle: FileSystemFileHandle): Promise<Destination> {
++  // Si el usuario ha elegido uno que ya tenía contenido, cancelar no debe borrárselo.
++  const isNew = (await handle.getFile()).size === 0;
++  const removable = handle as FileSystemFileHandle & { remove?: () => Promise<void> };
++  return {
++    target: { kind: 'file', handle },
++    savedAs: handle.name,
++    file: () => handle.getFile(),
++    async discard() {
++      if (isNew && removable.remove) await insist(() => removable.remove?.());
++    },
++  };
++}
++
++async function temporaryFile(fileName: string): Promise<Destination> {
++  const directory = await exportsDirectory(true);
++  const name = `${crypto.randomUUID()}.mp4`;
++  const release = holdLock(lockName(name));
++  try {
++    const handle = await directory.getFileHandle(name, { create: true });
++    return {
++      target: { kind: 'temporary', handle },
++      savedAs: null,
++      file: async () => new File([await handle.getFile()], fileName, { type: MP4 }),
++      async discard() {
++        await insist(() => directory.removeEntry(name));
++        release();
++      },
++    };
++  } catch (error) {
++    release();
++    throw error;
++  }
++}
++
++const exportsDirectory = async (create: boolean) =>
++  (await navigator.storage.getDirectory()).getDirectoryHandle(DIRECTORY, { create });
++
++/** Al terminar un Worker, el navegador tarda un poco en soltar el archivo que estaba escribiendo. */
++async function insist(remove: () => Promise<void> | undefined): Promise<void> {
++  for (let attempt = 0; attempt < 20; attempt++) {
++    try {
++      await remove();
++      return;
++    } catch (error) {
++      if (error instanceof DOMException && error.name === 'NotFoundError') return;
++      await new Promise((resolve) => setTimeout(resolve, 100));
++    }
++  }
++  console.error('No se ha podido borrar la exportación a medias');
++}
++
++/** Borra las que dejó una pestaña que se cerró a mitad. Las de otras pestañas abiertas se respetan. */
++export async function removeStaleExports(): Promise<void> {
++  try {
++    const directory = await exportsDirectory(false);
++    const { held = [] } = await navigator.locks.query();
++    const inUse = new Set(held.map((lock) => lock.name));
++    for await (const name of directory.keys()) {
++      if (!inUse.has(lockName(name))) await directory.removeEntry(name).catch(() => undefined);
++    }
++  } catch {
++    // No hay ninguna, o el navegador no ofrece este almacén.
++  }
++}
++
++/** Solo existe dentro de un Worker, y por eso TypeScript no lo incluye entre los tipos de la página. */
++interface SyncAccessHandle {
++  write: (data: Uint8Array<ArrayBuffer>, options: { at: number }) => number;
++  flush: () => void;
++  close: () => void;
++}
++
++/** Abre el archivo para escribir. Solo dentro del Worker. */
++export async function openTarget(
++  target: Exclude<ExportTarget, { kind: 'memory' }>,
++): Promise<WritableStream<StreamTargetChunk>> {
++  // Escribe en una copia aparte y la da por buena al cerrar.
++  if (target.kind === 'file') return target.handle.createWritable();
++  const access = await (
++    target.handle as FileSystemFileHandle & {
++      createSyncAccessHandle: () => Promise<SyncAccessHandle>;
++    }
++  ).createSyncAccessHandle();
++  return new WritableStream({
++    write({ data, position }) {
++      if (access.write(data, { at: position }) < data.byteLength) {
++        throw new DOMException('Escritura incompleta', 'QuotaExceededError');
++      }
++    },
++    close() {
++      access.flush();
++      access.close();
++    },
++    abort: () => access.close(),
++  });
++}
+diff --git a/framecut/apps/web/src/features/editor/export/export-button.tsx b/framecut/apps/web/src/features/editor/export/export-button.tsx
+new file mode 100644
+index 0000000..6b720b7
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/export-button.tsx
+@@ -0,0 +1,37 @@
++import { Check, Share, TriangleAlert } from 'lucide-react';
++import { useStore } from 'zustand';
++import { useLocale, useMessages } from '@/i18n';
++import { Button } from '@/ui/button';
++import { useSession } from '../session/session-context';
++import { formatPercent } from './export-status';
++
++/** Acción principal del editor. Mientras se exporta, dice por dónde va. */
++export function ExportButton({ onClick }: { onClick: () => void }) {
++  const t = useMessages();
++  const locale = useLocale();
++  const state = useStore(useSession().exporter.store);
++  const percent =
++    state.status === 'running' ? formatPercent(state.frames / state.total, locale) : '';
++  const Icon = { idle: Share, running: undefined, done: Check, failed: TriangleAlert }[
++    state.status
++  ];
++  const text = t.export.button[state.status];
++  const label = percent ? `${text} ${percent}` : text;
++  return (
++    <>
++      <Button
++        aria-label={label}
++        onClick={onClick}
++        className="ml-1 gap-1.5 tabular-nums max-sm:min-w-11 max-sm:px-2.5"
++      >
++        {Icon && <Icon className="size-4" aria-hidden="true" />}
++        <span className="max-sm:hidden">{text}</span>
++        {percent}
++      </Button>
++      {/* Al terminar con el diálogo cerrado, alguien que no ve la pantalla también se entera. */}
++      <span aria-live="polite" className="sr-only">
++        {(state.status === 'done' || state.status === 'failed') && label}
++      </span>
++    </>
++  );
++}
+diff --git a/framecut/apps/web/src/features/editor/export/export-dialog.tsx b/framecut/apps/web/src/features/editor/export/export-dialog.tsx
+new file mode 100644
+index 0000000..1aa6b26
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/export-dialog.tsx
+@@ -0,0 +1,60 @@
++import { useState } from 'react';
++import { useStore } from 'zustand';
++import { projectDuration } from '@framecut/core';
++import { useMessages } from '@/i18n';
++import { Dialog } from '@/ui/dialog';
++import { useDocument, useSession } from '../session/session-context';
++import { ExportForm } from './export-form';
++import type { ExportChoice } from './export-form';
++import { ExportDone, ExportFailed, ExportRunning } from './export-status';
++
++interface ExportDialogProps {
++  open: boolean;
++  onOpenChange: (open: boolean) => void;
++}
++
++/** Cerrarlo no detiene la exportación: sigue en la cabecera del editor. */
++export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
++  const t = useMessages();
++  const session = useSession();
++  const { exporter } = session;
++  const state = useStore(exporter.store);
++  const empty = useDocument(projectDuration) === 0;
++  const [choice, setChoice] = useState<ExportChoice>({});
++
++  const changeOpen = (next: boolean) => {
++    onOpenChange(next);
++    // Un vídeo sin guardar no se pierde por cerrar la ventana.
++    const seen = state.status === 'failed' || (state.status === 'done' && state.delivery !== null);
++    if (!next && seen) exporter.dismiss();
++  };
++
++  const content = () => {
++    switch (state.status) {
++      case 'running':
++        return <ExportRunning state={state} onHide={() => changeOpen(false)} />;
++      case 'done':
++        return <ExportDone state={state} />;
++      case 'failed':
++        return <ExportFailed state={state} />;
++      case 'idle':
++        return empty ? (
++          <p>{t.export.empty}</p>
++        ) : (
++          <ExportForm
++            choice={choice}
++            onChange={(change) => setChoice((current) => ({ ...current, ...change }))}
++            onSubmit={(settings) =>
++              void exporter.start(session.store.getState().edit.document, settings)
++            }
++          />
++        );
++    }
++  };
++
++  return (
++    <Dialog open={open} onOpenChange={changeOpen} title={t.export.titles[state.status]}>
++      {content()}
++    </Dialog>
++  );
++}
+diff --git a/framecut/apps/web/src/features/editor/export/export-form.tsx b/framecut/apps/web/src/features/editor/export/export-form.tsx
+new file mode 100644
+index 0000000..affbfb3
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/export-form.tsx
+@@ -0,0 +1,211 @@
++import { useId } from 'react';
++import type { ReactNode } from 'react';
++import {
++  exportFrameCount,
++  exportSettingsSchema,
++  frameRateKey,
++  MAX_VIDEO_BITRATE,
++  MIN_VIDEO_BITRATE,
++  parseFrameRateKey,
++  secondsToFlicks,
++} from '@framecut/core';
++import type { ExportSettings } from '@framecut/core';
++import { formatFrameRateValue, frameRateOptions } from '@/features/projects/formats';
++import { useLocale, useMessages } from '@/i18n';
++import { Button } from '@/ui/button';
++import { formatBytes, formatDuration } from '../media/format';
++import { useDocument } from '../session/session-context';
++import {
++  AUDIO_BITRATE,
++  estimateBytes,
++  presetBitrate,
++  QUALITIES,
++  sizeKey,
++  sizeOptions,
++} from './export-options';
++import type { Quality } from './export-options';
++import { useEncodable } from './use-encodable';
++
++const MEGABIT = 1_000_000;
++
++/** Lo que ha elegido el usuario. Lo que falta sigue los ajustes del proyecto. */
++export interface ExportChoice {
++  size?: string;
++  frameRate?: string;
++  quality?: Quality | 'custom';
++  /** En Mb/s, tal como se ha escrito. */
++  bitrate?: string;
++}
++
++interface ExportFormProps {
++  choice: ExportChoice;
++  onChange: (change: ExportChoice) => void;
++  onSubmit: (settings: ExportSettings) => void;
++}
++
++export function ExportForm({ choice, onChange, onSubmit }: ExportFormProps) {
++  const t = useMessages();
++  const locale = useLocale();
++  const errorId = useId();
++  const project = useDocument((document) => document.settings);
++  const tracks = useDocument((document) => document.tracks);
++
++  const sizes = sizeOptions(project);
++  const size = sizes.find((item) => sizeKey(item) === choice.size) ?? {
++    width: project.width,
++    height: project.height,
++  };
++  const frameRate = parseFrameRateKey(choice.frameRate ?? '') ?? project.frameRate;
++  const quality = choice.quality ?? 'balanced';
++  const balanced = presetBitrate(size, frameRate, 'balanced');
++  const typed = choice.bitrate ?? String(balanced / MEGABIT);
++  const videoBitrate =
++    quality === 'custom'
++      ? Math.round(Number(typed) * MEGABIT)
++      : presetBitrate(size, frameRate, quality);
++  const parsed = exportSettingsSchema.safeParse({
++    ...size,
++    frameRate,
++    videoBitrate,
++    audioBitrate: AUDIO_BITRATE[quality],
++  });
++  const settings = parsed.success ? parsed.data : undefined;
++
++  const bySize = useEncodable(
++    sizes.map((item) => ({
++      ...item,
++      frameRate,
++      videoBitrate: presetBitrate(item, frameRate, 'light'),
++    })),
++  );
++  const [encodable] = useEncodable(settings ? [settings] : []) ?? [];
++  // Ni siquiera la menor: no es cuestión de tamaño, sino de que falta el codificador.
++  if (bySize?.every((item) => !item)) return <p>{t.export.noEncoder}</p>;
++
++  const frames = exportFrameCount({ tracks }, { frameRate });
++  const seconds = (frames * frameRate.den) / frameRate.num;
++  const megabits = (value: number) =>
++    t.export.megabits(new Intl.NumberFormat(locale).format(value / MEGABIT));
++
++  return (
++    <form
++      className="flex flex-col gap-4"
++      onSubmit={(event) => {
++        event.preventDefault();
++        if (settings && encodable) onSubmit(settings);
++      }}
++    >
++      <div className="grid gap-4 sm:grid-cols-2">
++        <Choice
++          label={t.export.resolution}
++          value={sizeKey(size)}
++          onChange={(value) => onChange({ size: value })}
++        >
++          {sizes.map((item, index) => {
++            const own = item.width === project.width && item.height === project.height;
++            const name = `${item.width} × ${item.height}`;
++            const available = bySize?.[index] !== false;
++            return (
++              <option key={sizeKey(item)} value={sizeKey(item)} disabled={!available}>
++                {available ? (own ? t.export.projectSize(name) : name) : t.export.unavailable(name)}
++              </option>
++            );
++          })}
++        </Choice>
++        <Choice
++          label={t.form.frameRate}
++          value={frameRateKey(frameRate)}
++          onChange={(value) => onChange({ frameRate: value })}
++        >
++          {frameRateOptions(locale).map((option) => (
++            <option key={option.value} value={option.value}>
++              {option.label}
++            </option>
++          ))}
++        </Choice>
++        <Choice
++          label={t.export.quality}
++          value={quality}
++          onChange={(value) => onChange({ quality: value as Quality | 'custom' })}
++        >
++          {QUALITIES.map((item) => (
++            <option key={item} value={item}>
++              {t.export.qualities[item]} · {megabits(presetBitrate(size, frameRate, item))}
++            </option>
++          ))}
++          <option value="custom">{t.export.qualities.custom}</option>
++        </Choice>
++        {quality === 'custom' && (
++          <label className="flex flex-col gap-1.5 font-medium">
++            {t.export.bitrate}
++            <input
++              type="number"
++              inputMode="decimal"
++              step="any"
++              value={typed}
++              aria-invalid={settings ? undefined : true}
++              aria-describedby={settings ? undefined : errorId}
++              onChange={(event) => onChange({ bitrate: event.target.value })}
++              className="field font-normal"
++            />
++          </label>
++        )}
++      </div>
++
++      {!settings && (
++        <p id={errorId} role="alert" className="text-danger">
++          {t.export.bitrateError(
++            new Intl.NumberFormat(locale).format(MIN_VIDEO_BITRATE / MEGABIT),
++            new Intl.NumberFormat(locale).format(MAX_VIDEO_BITRATE / MEGABIT),
++          )}
++        </p>
++      )}
++      {settings && encodable === false && (
++        <p role="alert" className="text-danger">
++          {t.export.unsupported(
++            `${size.width} × ${size.height}`,
++            formatFrameRateValue(frameRate.num / frameRate.den, locale),
++          )}
++        </p>
++      )}
++
++      <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 rounded-ctl bg-raised px-3 py-2.5 tabular-nums">
++        <dt className="text-muted">{t.export.duration}</dt>
++        <dd className="text-right">{formatDuration(secondsToFlicks(seconds))}</dd>
++        <dt className="text-muted">{t.export.estimatedSize}</dt>
++        <dd className="text-right">
++          {settings ? `≈ ${formatBytes(estimateBytes(settings, seconds), locale)}` : '—'}
++        </dd>
++        <dt className="text-muted">{t.export.format}</dt>
++        <dd className="text-right">MP4 · H.264 · AAC</dd>
++      </dl>
++      <p className="text-muted">{t.export.localNote}</p>
++
++      <Button type="submit" disabled={!settings || encodable !== true} className="self-end">
++        {t.export.action}
++      </Button>
++    </form>
++  );
++}
++
++interface ChoiceProps {
++  label: string;
++  value: string;
++  onChange: (value: string) => void;
++  children: ReactNode;
++}
++
++function Choice({ label, value, onChange, children }: ChoiceProps) {
++  return (
++    <label className="flex flex-col gap-1.5 font-medium">
++      {label}
++      <select
++        value={value}
++        onChange={(event) => onChange(event.target.value)}
++        className="field font-normal"
++      >
++        {children}
++      </select>
++    </label>
++  );
++}
+diff --git a/framecut/apps/web/src/features/editor/export/export-options.test.ts b/framecut/apps/web/src/features/editor/export/export-options.test.ts
+new file mode 100644
+index 0000000..77ad8d6
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/export-options.test.ts
+@@ -0,0 +1,101 @@
++import { describe, expect, it } from 'vitest';
++import { exportSettingsSchema, FRAME_RATES } from '@framecut/core';
++import {
++  AUDIO_BITRATE,
++  estimateBytes,
++  exportFileName,
++  presetBitrate,
++  QUALITIES,
++  sizeKey,
++  sizeOptions,
++} from './export-options';
++
++const keys = (width: number, height: number) => sizeOptions({ width, height }).map(sizeKey);
++
++describe('resoluciones', () => {
++  it('conserva la proporción exacta, también en vertical y en retrato', () => {
++    expect(keys(1920, 1080)).toEqual([
++      '3840x2160',
++      '2560x1440',
++      '1920x1080',
++      '1280x720',
++      '960x540',
++      '640x360',
++    ]);
++    expect(keys(1080, 1920)).toContain('720x1280');
++    expect(keys(1080, 1350)).toEqual([
++      '2160x2700',
++      '1440x1800',
++      '1080x1350',
++      '720x900',
++      '480x600',
++      '360x450',
++    ]);
++  });
++
++  it('incluye siempre la del proyecto, sin repetirla y solo con números pares', () => {
++    for (const [width, height] of [
++      [1000, 562],
++      [16, 16],
++      [7680, 4320],
++      [7680, 16],
++      [2048, 858],
++    ] as const) {
++      const sizes = sizeOptions({ width, height });
++      expect(sizes.map(sizeKey).filter((key) => key === `${width}x${height}`)).toHaveLength(1);
++      for (const size of sizes) {
++        const settings = { ...size, frameRate: FRAME_RATES[0], videoBitrate: 1e6 };
++        expect(exportSettingsSchema.safeParse({ ...settings, audioBitrate: 128_000 }).success).toBe(
++          true,
++        );
++      }
++    }
++  });
++});
++
++describe('bitrate', () => {
++  const hd = { width: 1920, height: 1080 };
++  const thirty = { num: 30, den: 1 };
++
++  it('parte de lo habitual y crece con la imagen y los fps', () => {
++    expect(presetBitrate(hd, thirty, 'balanced')).toBe(8_000_000);
++    expect(presetBitrate(hd, { num: 60, den: 1 }, 'balanced')).toBe(12_000_000);
++    expect(presetBitrate({ width: 1280, height: 720 }, thirty, 'balanced')).toBe(3_900_000);
++    expect(presetBitrate({ width: 3840, height: 2160 }, thirty, 'balanced')).toBe(27_900_000);
++  });
++
++  it('nunca se sale de los límites', () => {
++    for (const size of [{ width: 16, height: 16 }, hd, { width: 7680, height: 4320 }]) {
++      for (const frameRate of FRAME_RATES) {
++        for (const quality of QUALITIES) {
++          const videoBitrate = presetBitrate(size, frameRate, quality);
++          const audioBitrate = AUDIO_BITRATE[quality];
++          const settings = { ...size, frameRate, videoBitrate, audioBitrate };
++          expect(exportSettingsSchema.safeParse(settings).success).toBe(true);
++        }
++      }
++    }
++  });
++
++  it('estima el tamaño a partir de los dos bitrates', () => {
++    expect(estimateBytes({ videoBitrate: 8_000_000, audioBitrate: 192_000 }, 10)).toBe(10_240_000);
++  });
++});
++
++it.each([
++  ['Mi vídeo', 'Mi vídeo.mp4'],
++  ['Boda: Ana/Luis <final>?', 'Boda Ana Luis final.mp4'],
++  ['  ..oculto. . ', 'oculto.mp4'],
++  ['a\u202E4pm.exe', 'a4pm.exe.mp4'],
++  ['con', '_con.mp4'],
++  ['///', 'framecut.mp4'],
++  ['Cafe\u0301', 'Café.mp4'],
++])('el nombre «%s» queda en «%s»', (name, expected) => {
++  expect(exportFileName(name)).toBe(expected);
++});
++
++it('un nombre largo no parte un emoji ni pasa de lo que admite el sistema', () => {
++  const name = exportFileName('🎬'.repeat(120));
++  expect(new TextEncoder().encode(name).length).toBeLessThanOrEqual(255);
++  expect(name).toMatch(/^(🎬)+\.mp4$/u);
++});
+diff --git a/framecut/apps/web/src/features/editor/export/export-options.ts b/framecut/apps/web/src/features/editor/export/export-options.ts
+new file mode 100644
+index 0000000..24aa830
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/export-options.ts
+@@ -0,0 +1,97 @@
++import { MAX_DIMENSION, MAX_VIDEO_BITRATE, MIN_VIDEO_BITRATE } from '@framecut/core';
++import type { ExportSettings, FrameRate } from '@framecut/core';
++
++export interface Size {
++  width: number;
++  height: number;
++}
++
++export const sizeKey = ({ width, height }: Size) => `${width}x${height}`;
++
++/** Líneas habituales, medidas por el lado corto: valen igual en horizontal y en vertical. */
++const SHORT_SIDES = [2160, 1440, 1080, 720, 540, 480, 360];
++
++/**
++ * Resoluciones con la misma proporción que el proyecto, de mayor a menor, con la suya entre ellas.
++ * Se prefieren las que la conservan exacta: al redondear quedaría una línea de fondo en los bordes.
++ */
++export function sizeOptions({ width, height }: Size): Size[] {
++  const short = Math.min(width, height);
++  const scaled = SHORT_SIDES.map((side) => ({
++    width: (width * side) / short,
++    height: (height * side) / short,
++  }));
++  const isEven = (value: number) => Number.isInteger(value / 2);
++  const exact = scaled.filter((size) => isEven(size.width) && isEven(size.height));
++  const rounded = scaled.map((size) => ({ width: even(size.width), height: even(size.height) }));
++  const options = [{ width, height }, ...(exact.length > 1 ? exact : rounded)].filter(
++    (size) => Math.max(size.width, size.height) <= MAX_DIMENSION,
++  );
++  return [...new Map(options.map((size) => [sizeKey(size), size])).values()].sort(
++    (a, b) => b.width * b.height - a.width * a.height,
++  );
++}
++
++const even = (value: number) => Math.round(value / 2) * 2;
++
++export const QUALITIES = ['high', 'balanced', 'light'] as const;
++export type Quality = (typeof QUALITIES)[number];
++
++const QUALITY_FACTOR: Record<Quality, number> = { high: 2, balanced: 1, light: 0.5 };
++/** Referencia: 1080p a 30 fps con 8 Mb/s, lo que recomiendan las plataformas de vídeo. */
++const REFERENCE = { bitrate: 8_000_000, pixels: 1920 * 1080, fps: 30 };
++
++/**
++ * Crece menos que los píxeles y que los fps: en una imagen mayor o más fluida, cada píxel cambia
++ * menos respecto a sus vecinos. Al doble de fps le corresponde una vez y media.
++ */
++export function presetBitrate({ width, height }: Size, rate: FrameRate, quality: Quality): number {
++  const size = ((width * height) / REFERENCE.pixels) ** 0.9;
++  const speed = (rate.num / rate.den / REFERENCE.fps) ** Math.log2(1.5);
++  const bitrate = REFERENCE.bitrate * size * speed * QUALITY_FACTOR[quality];
++  return clampBitrate(Math.round(bitrate / 100_000) * 100_000);
++}
++
++export const clampBitrate = (bitrate: number) =>
++  Math.min(MAX_VIDEO_BITRATE, Math.max(MIN_VIDEO_BITRATE, Math.round(bitrate)));
++
++export const AUDIO_BITRATE: Record<Quality | 'custom', ExportSettings['audioBitrate']> = {
++  high: 256_000,
++  balanced: 192_000,
++  light: 128_000,
++  custom: 192_000,
++};
++
++/** Tamaño previsto. El real depende de la imagen: un plano quieto ocupa mucho menos. */
++export function estimateBytes(
++  { videoBitrate, audioBitrate }: Pick<ExportSettings, 'videoBitrate' | 'audioBitrate'>,
++  seconds: number,
++): number {
++  return ((videoBitrate + audioBitrate) * seconds) / 8;
++}
++
++/** Con acentos y emojis cada carácter ocupa varios bytes, y los sistemas admiten 255 en total. */
++const MAX_NAME_BYTES = 200;
++const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
++
++/** Nombre de archivo válido en cualquier sistema a partir del nombre del proyecto. */
++export function exportFileName(projectName: string): string {
++  const clean = projectName
++    .normalize('NFC')
++    // Controles, y marcas de dirección que harían leer otra extensión.
++    .replaceAll(/[\p{Cc}\u200e\u200f\u202a-\u202e\u2066-\u2069]/gu, '')
++    .replaceAll(/[/\\:*?"<>|]/g, ' ')
++    .replaceAll(/\s+/g, ' ');
++  const encoder = new TextEncoder();
++  let name = '';
++  let bytes = 0;
++  for (const character of clean) {
++    bytes += encoder.encode(character).length;
++    if (bytes > MAX_NAME_BYTES) break;
++    name += character;
++  }
++  // Windows no admite puntos ni espacios al final, y lo que empieza por punto queda oculto.
++  name = name.replace(/^[. ]+/, '').replace(/[. ]+$/, '');
++  if (name === '') name = 'framecut';
++  return `${RESERVED.test(name) ? `_${name}` : name}.mp4`;
++}
+diff --git a/framecut/apps/web/src/features/editor/export/export-status.tsx b/framecut/apps/web/src/features/editor/export/export-status.tsx
+new file mode 100644
+index 0000000..3963541
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/export-status.tsx
+@@ -0,0 +1,127 @@
++import { Check, Download, Share2 } from 'lucide-react';
++import { useState } from 'react';
++import { secondsToFlicks } from '@framecut/core';
++import { useLocale, useMessages } from '@/i18n';
++import { Button } from '@/ui/button';
++import { Progress } from '@/ui/progress';
++import { formatBytes, formatDuration } from '../media/format';
++import { useDocument, useSession } from '../session/session-context';
++import type { ExportState } from './exporter';
++
++type StateOf<S extends ExportState['status']> = Extract<ExportState, { status: S }>;
++
++export const formatPercent = (value: number, locale: string) =>
++  // Hacia abajo: con 99,6 % aún no ha terminado.
++  new Intl.NumberFormat(locale, { style: 'percent' }).format(Math.floor(value * 100) / 100);
++
++interface RunningProps {
++  state: StateOf<'running'>;
++  onHide: () => void;
++}
++
++export function ExportRunning({ state: { frames, total, secondsLeft }, onHide }: RunningProps) {
++  const t = useMessages();
++  const locale = useLocale();
++  const { exporter } = useSession();
++  const fraction = frames / total;
++  const number = new Intl.NumberFormat(locale);
++  const left =
++    frames === total
++      ? t.export.finishing
++      : secondsLeft === undefined
++        ? t.export.measuring
++        : t.export.timeLeft(formatDuration(secondsToFlicks(secondsLeft)));
++  return (
++    <div className="flex flex-col gap-4">
++      <div>
++        <p className="mb-2 flex items-baseline justify-between gap-4 tabular-nums">
++          <span className="text-2xl font-semibold">{formatPercent(fraction, locale)}</span>
++          <span className="text-muted">{left}</span>
++        </p>
++        <Progress
++          label={t.export.progress}
++          value={fraction}
++          text={`${formatPercent(fraction, locale)}. ${left}`}
++        />
++        <p className="mt-2 text-xs text-muted tabular-nums">
++          {t.export.frames(number.format(frames), number.format(total))}
++        </p>
++      </div>
++      <p className="text-muted">{t.export.runningNote}</p>
++      <div className="flex flex-wrap justify-end gap-2">
++        <Button variant="secondary" onClick={exporter.cancel}>
++          {t.export.cancel}
++        </Button>
++        <Button variant="secondary" onClick={onHide}>
++          {t.export.keepEditing}
++        </Button>
++      </div>
++    </div>
++  );
++}
++
++export function ExportDone({ state: { file, savedAs, delivery } }: { state: StateOf<'done'> }) {
++  const t = useMessages();
++  const locale = useLocale();
++  const { exporter } = useSession();
++  const [shareFailed, setShareFailed] = useState(false);
++  // En muchos ordenadores existe la función, pero no admite archivos.
++  const canShare = 'canShare' in navigator && navigator.canShare({ files: [file] });
++  const share = () => {
++    setShareFailed(false);
++    exporter.share().catch((error: unknown) => {
++      console.error(error);
++      setShareFailed(true);
++    });
++  };
++  return (
++    <div className="flex flex-col gap-4">
++      <div className="flex items-start gap-3">
++        <Check className="mt-0.5 size-5 shrink-0" aria-hidden="true" />
++        <div className="min-w-0">
++          <p className="font-medium break-words">{savedAs ?? file.name}</p>
++          <p className="text-muted">
++            {formatBytes(file.size, locale)} · {t.export.deliveries[delivery ?? 'pending']}
++          </p>
++        </div>
++      </div>
++      {shareFailed && (
++        <p role="alert" className="text-danger">
++          {t.export.shareFailed}
++        </p>
++      )}
++      <div className="flex flex-wrap justify-end gap-2">
++        <Button variant="secondary" onClick={exporter.dismiss}>
++          {delivery ? t.export.another : t.export.discard}
++        </Button>
++        {canShare && (
++          <Button variant="secondary" onClick={share}>
++            <Share2 className="size-4" aria-hidden="true" />
++            {t.export.share}
++          </Button>
++        )}
++        {savedAs === null && (
++          <Button onClick={exporter.download}>
++            <Download className="size-4" aria-hidden="true" />
++            {t.export.download}
++          </Button>
++        )}
++      </div>
++    </div>
++  );
++}
++
++export function ExportFailed({ state: { code, detail } }: { state: StateOf<'failed'> }) {
++  const t = useMessages();
++  const { exporter } = useSession();
++  // `detail` es la clave del archivo cuando el problema es suyo.
++  const name = useDocument((document) => document.assets[detail]?.name) ?? '';
++  return (
++    <div className="flex flex-col gap-4">
++      <p role="alert">{t.export.errors[code](name)}</p>
++      <Button onClick={exporter.dismiss} className="self-end">
++        {t.export.back}
++      </Button>
++    </div>
++  );
++}
+diff --git a/framecut/apps/web/src/features/editor/export/export.worker.ts b/framecut/apps/web/src/features/editor/export/export.worker.ts
+new file mode 100644
+index 0000000..e796f0f
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/export.worker.ts
+@@ -0,0 +1,73 @@
++import type { ExportSettings, ProjectDocument } from '@framecut/core';
++import { ExportError, exportMp4 } from '@framecut/engine';
++import type { ExportErrorCode } from '@framecut/engine';
++import { mediaStore } from '@/data';
++import { loadFonts } from '../preview/fonts';
++import type { FontFile } from '../preview/fonts';
++import { MEMORY_LIMIT, openTarget } from './destination';
++import type { ExportTarget } from './destination';
++import { createMemoryFile } from './memory-file';
++
++export interface ExportRequest {
++  document: ProjectDocument;
++  settings: ExportSettings;
++  fonts: FontFile[];
++  target: ExportTarget;
++}
++
++export type ExportResponse =
++  | { type: 'progress'; frames: number; total: number }
++  /** `blob` solo si se ha guardado en memoria. */
++  | { type: 'done'; blob: Blob | undefined }
++  | { type: 'failed'; code: ExportFailureCode; detail: string };
++
++/** `fonts`: no se ha podido cargar la letra de los textos. */
++export type ExportFailureCode = ExportErrorCode | 'fonts';
++
++/** Milisegundos entre avisos de progreso: más seguidos no se distinguen. */
++const REPORT_INTERVAL = 200;
++
++const post = (response: ExportResponse) => self.postMessage(response);
++
++/** Un Worker por exportación: cancelar es terminarlo. */
++self.onmessage = async ({ data }: MessageEvent<ExportRequest>) => {
++  const { document, settings, fonts, target } = data;
++  try {
++    // Con otra letra, el vídeo no sería el que se ha visto.
++    if (hasText(document)) await loadFonts(fonts);
++  } catch (error) {
++    console.error(error);
++    post({ type: 'failed', code: 'fonts', detail: '' });
++    return;
++  }
++  try {
++    const { writable, blob } =
++      target.kind === 'memory'
++        ? createMemoryFile(MEMORY_LIMIT)
++        : { writable: await openTarget(target), blob: () => undefined };
++    await exportMp4({
++      document,
++      settings,
++      writable,
++      load: async (assetId) => (await mediaStore.get(assetId))?.file,
++      onProgress: report,
++    });
++    post({ type: 'done', blob: blob() });
++  } catch (error) {
++    console.error(error);
++    const known = error instanceof ExportError ? error : new ExportError('failed', '', error);
++    post({ type: 'failed', code: known.code, detail: known.detail });
++  }
++};
++
++const hasText = ({ tracks }: ProjectDocument) =>
++  tracks.some(({ kind, hidden, clips }) => kind === 'text' && !hidden && clips.length > 0);
++
++let reportedAt = 0;
++
++function report(frames: number, total: number) {
++  const now = performance.now();
++  if (frames < total && now - reportedAt < REPORT_INTERVAL) return;
++  reportedAt = now;
++  post({ type: 'progress', frames, total });
++}
+diff --git a/framecut/apps/web/src/features/editor/export/exporter.ts b/framecut/apps/web/src/features/editor/export/exporter.ts
+new file mode 100644
+index 0000000..f4b92bd
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/exporter.ts
+@@ -0,0 +1,229 @@
++import { createStore } from 'zustand/vanilla';
++import type { StoreApi } from 'zustand/vanilla';
++import { exportFrameCount } from '@framecut/core';
++import type { ExportSettings, ProjectDocument } from '@framecut/core';
++import { pageFonts } from '../preview/fonts';
++import { openDestination, removeStaleExports } from './destination';
++import type { Destination } from './destination';
++import { estimateBytes, exportFileName } from './export-options';
++import type { ExportFailureCode, ExportRequest, ExportResponse } from './export.worker';
++import { createRemainingTime } from './remaining-time';
++
++export type ExportState =
++  | { status: 'idle' }
++  | {
++      status: 'running';
++      frames: number;
++      total: number;
++      /** Aún no se sabe cuando es `undefined`. */
++      secondsLeft: number | undefined;
++    }
++  | {
++      status: 'done';
++      file: File;
++      /** Nombre con el que ya está guardado, si el usuario eligió dónde. */
++      savedAs: string | null;
++      /** Cómo lo tiene ya el usuario. Con `null`, cerrar la página se lo haría perder. */
++      delivery: 'saved' | 'downloaded' | 'shared' | null;
++    }
++  | { status: 'failed'; code: ExportFailureCode; detail: string };
++
++export interface Exporter {
++  store: StoreApi<ExportState>;
++  /**
++   * Exporta una instantánea del documento: se puede seguir editando. Hay que llamarla en respuesta
++   * directa a una pulsación, porque puede preguntar dónde guardar.
++   */
++  start: (document: ProjectDocument, settings: ExportSettings) => Promise<void>;
++  cancel: () => void;
++  /** Guarda el resultado en la carpeta de descargas. */
++  download: () => void;
++  share: () => Promise<void>;
++  /** Olvida el resultado o el error, y borra el archivo temporal si no se ha llegado a guardar. */
++  dismiss: () => void;
++  dispose: () => void;
++}
++
++export const isRunning = ({ status }: ExportState) => status === 'running';
++
++/** Lo que se perdería al salir de la página. */
++export const isAtRisk = (state: ExportState) =>
++  isRunning(state) || (state.status === 'done' && state.delivery === null);
++
++export function createExporter(onRunning: (running: boolean) => void): Exporter {
++  const store = createStore<ExportState>(() => ({ status: 'idle' }));
++  let worker: Worker | undefined;
++  let destination: Destination | undefined;
++  /** Hay un cuadro del sistema preguntando dónde guardar. */
++  let choosing = false;
++  let disposed = false;
++  let releaseScreen: () => void = () => undefined;
++
++  /** Termina con lo que haya en marcha. El estado lo pone quien llama. */
++  const stop = () => {
++    if (!worker) return;
++    worker.terminate();
++    worker = undefined;
++    releaseScreen();
++    onRunning(false);
++  };
++  const discard = () => {
++    void destination?.discard();
++    destination = undefined;
++  };
++  const fail = (code: ExportFailureCode, detail = '') => {
++    stop();
++    discard();
++    store.setState({ status: 'failed', code, detail }, true);
++  };
++
++  const finish = async (blob: Blob | undefined) => {
++    const current = destination;
++    if (!current) return;
++    stop();
++    try {
++      const file = await current.file(blob);
++      const { savedAs } = current;
++      if (destination !== current) return;
++      // Ya es del usuario: nada de lo que venga después debe borrarlo.
++      if (savedAs !== null) destination = undefined;
++      store.setState(
++        { status: 'done', file, savedAs, delivery: savedAs === null ? null : 'saved' },
++        true,
++      );
++    } catch (error) {
++      console.error(error);
++      fail('failed');
++    }
++  };
++
++  const launch = (request: ExportRequest) => {
++    const remaining = createRemainingTime();
++    worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
++    worker.onmessage = ({ data }: MessageEvent<ExportResponse>) => {
++      if (data.type === 'failed') fail(data.code, data.detail);
++      else if (data.type === 'done') void finish(data.blob);
++      else {
++        const { frames, total } = data;
++        const secondsLeft = remaining(frames, total, performance.now());
++        store.setState({ status: 'running', frames, total, secondsLeft }, true);
++      }
++    };
++    // El Worker captura sus errores; si aun así cae, suele ser por falta de memoria.
++    worker.onerror = (event) => {
++      console.error('Ha fallado la exportación', event.message);
++      fail('failed');
++    };
++    worker.postMessage(request);
++  };
++
++  const onBeforeUnload = (event: BeforeUnloadEvent) => {
++    if (isAtRisk(store.getState())) event.preventDefault();
++  };
++  window.addEventListener('beforeunload', onBeforeUnload);
++  void removeStaleExports();
++
++  const deliver = (delivery: 'downloaded' | 'shared') => {
++    const state = store.getState();
++    if (state.status === 'done') store.setState({ ...state, delivery }, true);
++  };
++
++  return {
++    store,
++    async start(document, settings) {
++      if (choosing || isRunning(store.getState())) return;
++      choosing = true;
++      const chosen = await openDestination(exportFileName(document.name)).finally(() => {
++        choosing = false;
++      });
++      if (!chosen) return;
++      if (disposed) return chosen.discard();
++      discard();
++      destination = chosen;
++      const total = exportFrameCount(document, settings);
++      const seconds = (total * settings.frameRate.den) / settings.frameRate.num;
++      const { kind } = chosen.target;
++      const fits = kind !== 'temporary' || (await hasSpace(estimateBytes(settings, seconds)));
++      // Mejor saberlo ahora que tras media hora de espera.
++      if (!fits) return fail('storage-full');
++      store.setState({ status: 'running', frames: 0, total, secondsLeft: undefined }, true);
++      onRunning(true);
++      releaseScreen = keepScreenOn();
++      launch({ document, settings, target: chosen.target, fonts: pageFonts('Archivo Variable') });
++    },
++    cancel() {
++      if (!isRunning(store.getState())) return;
++      stop();
++      discard();
++      store.setState({ status: 'idle' }, true);
++    },
++    download() {
++      const state = store.getState();
++      if (state.status !== 'done') return;
++      const link = document.createElement('a');
++      const url = URL.createObjectURL(state.file);
++      link.href = url;
++      link.download = state.file.name;
++      link.click();
++      // La descarga ya tiene su propia referencia al archivo.
++      setTimeout(() => URL.revokeObjectURL(url), 60_000);
++      deliver('downloaded');
++    },
++    async share() {
++      const state = store.getState();
++      if (state.status !== 'done') return;
++      try {
++        await navigator.share({ files: [state.file] });
++        deliver('shared');
++      } catch (error) {
++        // Cerrar el menú de compartir no es un error.
++        if (!(error instanceof DOMException && error.name === 'AbortError')) throw error;
++      }
++    },
++    dismiss() {
++      const state = store.getState();
++      if (isRunning(state)) return;
++      // Puede estar aún descargándose: si se ha guardado, se borra con la siguiente exportación.
++      if (!(state.status === 'done' && state.delivery)) discard();
++      store.setState({ status: 'idle' }, true);
++    },
++    dispose() {
++      disposed = true;
++      const state = store.getState();
++      window.removeEventListener('beforeunload', onBeforeUnload);
++      stop();
++      if (!(state.status === 'done' && state.delivery)) discard();
++    },
++  };
++}
++
++/** El archivo temporal cuenta en el espacio que el navegador concede a la página. */
++async function hasSpace(bytes: number): Promise<boolean> {
++  const { quota, usage } = await navigator.storage.estimate();
++  return quota === undefined || usage === undefined || quota - usage > bytes;
++}
++
++/** Evita que la pantalla se apague, y con ella la exportación en un móvil. */
++function keepScreenOn(): () => void {
++  if (!('wakeLock' in navigator)) return () => undefined;
++  let released = false;
++  let lock: WakeLockSentinel | undefined;
++  const request = async () => {
++    if (document.visibilityState !== 'visible') return;
++    try {
++      const sentinel = await navigator.wakeLock.request('screen');
++      if (released) await sentinel.release();
++      else lock = sentinel;
++    } catch {
++      // Con poca batería el sistema puede negarse. La exportación sigue igual.
++    }
++  };
++  // El sistema lo suelta al ocultar la página.
++  document.addEventListener('visibilitychange', request);
++  void request();
++  return () => {
++    released = true;
++    document.removeEventListener('visibilitychange', request);
++    void lock?.release();
++  };
++}
+diff --git a/framecut/apps/web/src/features/editor/export/memory-file.test.ts b/framecut/apps/web/src/features/editor/export/memory-file.test.ts
+new file mode 100644
+index 0000000..3ac3f6b
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/memory-file.test.ts
+@@ -0,0 +1,28 @@
++import { expect, it } from 'vitest';
++import { ExportError } from '@framecut/engine';
++import { createMemoryFile } from './memory-file';
++
++const chunk = (position: number, ...bytes: number[]) => ({
++  type: 'write' as const,
++  position,
++  data: new Uint8Array(bytes),
++});
++
++it('reúne trozos desordenados y entre bloques', async () => {
++  const { writable, blob } = createMemoryFile(10_000_000);
++  const writer = writable.getWriter();
++  const edge = 4 * 1024 ** 2;
++  await writer.write(chunk(edge - 2, 1, 2, 3, 4));
++  await writer.write(chunk(0, 9));
++  await writer.close();
++  const bytes = new Uint8Array(await blob().arrayBuffer());
++  expect(bytes.length).toBe(edge + 2);
++  expect([bytes[0], ...bytes.slice(-5)]).toEqual([9, 0, 1, 2, 3, 4]);
++});
++
++it('avisa al llegar al límite', async () => {
++  const writer = createMemoryFile(3).writable.getWriter();
++  writer.closed.catch(() => undefined);
++  await writer.write(chunk(0, 1, 2, 3));
++  await expect(writer.write(chunk(3, 4))).rejects.toEqual(new ExportError('memory-limit'));
++});
+diff --git a/framecut/apps/web/src/features/editor/export/memory-file.ts b/framecut/apps/web/src/features/editor/export/memory-file.ts
+new file mode 100644
+index 0000000..8f4d1b2
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/memory-file.ts
+@@ -0,0 +1,29 @@
++import { ExportError } from '@framecut/engine';
++import type { StreamTargetChunk } from '@framecut/engine';
++
++const BLOCK = 4 * 1024 ** 2;
++
++/** Archivo en memoria que crece por bloques, sin volver a copiar lo ya escrito. */
++export function createMemoryFile(limit: number) {
++  const blocks: Uint8Array<ArrayBuffer>[] = [];
++  let size = 0;
++  const writable = new WritableStream<StreamTargetChunk>({
++    write({ data, position }) {
++      size = Math.max(size, position + data.byteLength);
++      if (size > limit) throw new ExportError('memory-limit');
++      while (blocks.length * BLOCK < size) blocks.push(new Uint8Array(BLOCK));
++      for (let read = 0; read < data.byteLength;) {
++        const at = position + read;
++        const part = data.subarray(read, read + BLOCK - (at % BLOCK));
++        blocks[Math.floor(at / BLOCK)]?.set(part, at % BLOCK);
++        read += part.byteLength;
++      }
++    },
++  });
++  const blob = () =>
++    new Blob(
++      blocks.map((block, index) => block.subarray(0, size - index * BLOCK)),
++      { type: 'video/mp4' },
++    );
++  return { writable, blob };
++}
+diff --git a/framecut/apps/web/src/features/editor/export/remaining-time.test.ts b/framecut/apps/web/src/features/editor/export/remaining-time.test.ts
+new file mode 100644
+index 0000000..af90e37
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/remaining-time.test.ts
+@@ -0,0 +1,28 @@
++import { expect, it } from 'vitest';
++import { createRemainingTime } from './remaining-time';
++
++it('no dice nada hasta tener datos', () => {
++  const remaining = createRemainingTime();
++  expect(remaining(1, 300, 0)).toBeUndefined();
++  expect(remaining(20, 300, 1000)).toBeUndefined();
++  // 60 fotogramas en 2 s; faltan 240.
++  expect(remaining(61, 301, 2000)).toBeCloseTo(8);
++});
++
++it('se adapta al ritmo reciente, no a la media desde el principio', () => {
++  const remaining = createRemainingTime();
++  let frames = 0;
++  let left: number | undefined;
++  // Un minuto a 30 fotogramas por segundo y después, a 5.
++  for (let second = 0; second <= 60; second++) remaining((frames += 30), 10_000, second * 1000);
++  for (let second = 61; second <= 80; second++) {
++    left = remaining((frames += 5), 10_000, second * 1000);
++  }
++  expect(left).toBeCloseTo((10_000 - frames) / 5, -2);
++});
++
++it('parada, deja de prometer un tiempo', () => {
++  const remaining = createRemainingTime();
++  remaining(10, 100, 0);
++  expect(remaining(10, 100, 5000)).toBeUndefined();
++});
+diff --git a/framecut/apps/web/src/features/editor/export/remaining-time.ts b/framecut/apps/web/src/features/editor/export/remaining-time.ts
+new file mode 100644
+index 0000000..44d2cbb
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/remaining-time.ts
+@@ -0,0 +1,18 @@
++/** Ventana en la que se mide el ritmo: la exportación va más despacio donde hay más capas. */
++const WINDOW = 15_000;
++/** Antes de esto, el arranque del codificador falsea la medida. */
++const WARM_UP = 2_000;
++
++/** Calcula lo que falta con el ritmo real de los últimos segundos. */
++export function createRemainingTime() {
++  const marks: { frames: number; at: number }[] = [];
++  /** Segundos que faltan, o `undefined` si aún no hay datos para saberlo. */
++  return (frames: number, total: number, now: number): number | undefined => {
++    marks.push({ frames, at: now });
++    while (marks[1] && now - marks[1].at >= WINDOW) marks.shift();
++    const [first] = marks;
++    if (!first || now - first.at < WARM_UP || frames <= first.frames) return undefined;
++    const perFrame = (now - first.at) / (frames - first.frames);
++    return ((total - frames) * perFrame) / 1000;
++  };
++}
+diff --git a/framecut/apps/web/src/features/editor/export/use-encodable.ts b/framecut/apps/web/src/features/editor/export/use-encodable.ts
+new file mode 100644
+index 0000000..5ce5992
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/export/use-encodable.ts
+@@ -0,0 +1,22 @@
++import { useEffect, useState } from 'react';
++import { findVideoEncoding } from '@framecut/engine';
++import type { ExportSettings } from '@framecut/core';
++
++type VideoSettings = Pick<ExportSettings, 'width' | 'height' | 'frameRate' | 'videoBitrate'>;
++
++/** Si este dispositivo puede codificar cada combinación. `undefined` mientras lo averigua. */
++export function useEncodable(list: readonly VideoSettings[]): readonly boolean[] | undefined {
++  const key = JSON.stringify(list);
++  const [answer, setAnswer] = useState<{ key: string; encodable: boolean[] }>();
++  useEffect(() => {
++    let current = true;
++    const settings = JSON.parse(key) as VideoSettings[];
++    void Promise.all(settings.map(findVideoEncoding)).then((found) => {
++      if (current) setAnswer({ key, encodable: found.map((item) => item !== undefined) });
++    });
++    return () => {
++      current = false;
++    };
++  }, [key]);
++  return answer?.key === key ? answer.encodable : undefined;
++}
+diff --git a/framecut/apps/web/src/features/editor/preview/fonts.ts b/framecut/apps/web/src/features/editor/preview/fonts.ts
+index 053aef4..7aee0f8 100644
+--- a/framecut/apps/web/src/features/editor/preview/fonts.ts
++++ b/framecut/apps/web/src/features/editor/preview/fonts.ts
+@@ -39,3 +39,15 @@ function fontFaces(sheet: CSSStyleSheet): CSSFontFaceRule[] {
+     return []; // Una hoja de otro origen, p. ej. de una extensión del navegador.
+   }
+ }
++
++/** Carga las fuentes dentro de un Worker. Falla si falta alguna. */
++export async function loadFonts(fonts: readonly FontFile[]): Promise<void> {
++  const loading = fonts.map(({ family, source, descriptors }) => {
++    const face = new FontFace(family, source, descriptors);
++    (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
++    return face.load();
++  });
++  // Todas terminan antes de fallar: con las que sí hay se puede dibujar el resto del texto.
++  const failed = (await Promise.allSettled(loading)).find(({ status }) => status === 'rejected');
++  if (failed) throw new Error('No se ha podido cargar el tipo de letra');
++}
+diff --git a/framecut/apps/web/src/features/editor/preview/playback.ts b/framecut/apps/web/src/features/editor/preview/playback.ts
+index aed013e..d40d7e0 100644
+--- a/framecut/apps/web/src/features/editor/preview/playback.ts
++++ b/framecut/apps/web/src/features/editor/preview/playback.ts
+@@ -30,6 +30,8 @@ export interface MonitorState {
+   muted: boolean;
+   /** El dispositivo no ha dejado abrir la salida de sonido, sin la que no hay reproducción. */
+   soundBlocked: boolean;
++  /** No se puede reproducir porque se está exportando. Buscar y editar sí. */
++  held: boolean;
+ }
+ 
+ /** Imagen y sonido del proyecto abierto. El estado `playing` y el cabezal están en la sesión. */
+@@ -45,6 +47,8 @@ export interface Playback {
+   /** El cabezal ha saltado. Si se estaba reproduciendo, sigue desde el sitio nuevo. */
+   relocate: () => void;
+   setMuted: (muted: boolean) => void;
++  /** Pausa e impide reproducir: la exportación necesita el decodificador para ella. */
++  setHeld: (held: boolean) => void;
+   dispose: () => void;
+ }
+ 
+@@ -70,6 +74,7 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
+     problems: [],
+     muted: false,
+     soundBlocked: false,
++    held: false,
+   }));
+   const canvas = document.createElement('canvas');
+   canvas.className = 'block size-full';
+@@ -219,7 +224,8 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
+   const play = () => {
+     const state = editor.getState();
+     const duration = projectDuration(state.edit.document);
+-    if (state.playing || duration === 0 || store.getState().engine !== 'ready') return;
++    const { engine, held } = store.getState();
++    if (state.playing || duration === 0 || engine !== 'ready' || held) return;
+     const playhead = state.playhead >= duration ? 0 : state.playhead;
+     editor.setState({ playing: true, playhead });
+     void begin();
+@@ -327,6 +333,10 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
+       audio.setMuted(muted);
+       store.setState({ muted });
+     },
++    setHeld(held) {
++      if (held) pause();
++      store.setState({ held });
++    },
+     dispose() {
+       halt();
+       unsubscribe();
+diff --git a/framecut/apps/web/src/features/editor/preview/render.worker.ts b/framecut/apps/web/src/features/editor/preview/render.worker.ts
+index cacf12c..24f6986 100644
+--- a/framecut/apps/web/src/features/editor/preview/render.worker.ts
++++ b/framecut/apps/web/src/features/editor/preview/render.worker.ts
+@@ -2,6 +2,7 @@ import { createSceneRenderer, RenderError } from '@framecut/engine';
+ import type { SceneRenderer, SourceProblem } from '@framecut/engine';
+ import type { ProjectDocument } from '@framecut/core';
+ import { mediaStore } from '@/data';
++import { loadFonts } from './fonts';
+ import type { FontFile } from './fonts';
+ 
+ export type RenderRequest =
+@@ -70,13 +71,8 @@ function init(canvas: OffscreenCanvas, fonts: FontFile[]) {
+     post({ type: 'unsupported' });
+     return;
+   }
+-  fontsReady = Promise.allSettled(
+-    fonts.map(({ family, source, descriptors }) => {
+-      const face = new FontFace(family, source, descriptors);
+-      (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
+-      return face.load();
+-    }),
+-  );
++  // Sin su letra se usa otra del sistema: es mejor que no ver nada.
++  fontsReady = loadFonts(fonts).catch(() => undefined);
+   post({ type: 'ready' });
+ }
+ 
+diff --git a/framecut/apps/web/src/features/editor/preview/transport.tsx b/framecut/apps/web/src/features/editor/preview/transport.tsx
+index 2b4e47a..5977f90 100644
+--- a/framecut/apps/web/src/features/editor/preview/transport.tsx
++++ b/framecut/apps/web/src/features/editor/preview/transport.tsx
+@@ -26,6 +26,7 @@ export function TransportControls({ className }: { className?: string }) {
+   const playing = useEditor((state) => state.playing);
+   const muted = useStore(playback.store, (state) => state.muted);
+   const ready = useStore(playback.store, (state) => state.engine === 'ready');
++  const held = useStore(playback.store, (state) => state.held);
+   const duration = useDocument(projectDuration);
+   const atStart = useEditor((state) => state.playhead === 0);
+   const atEnd = useEditor((state) => state.playhead === duration);
+@@ -51,8 +52,8 @@ export function TransportControls({ className }: { className?: string }) {
+       </IconButton>
+       <IconButton
+         label={playing ? t.monitor.pause : t.monitor.play}
+-        hint={hint('play-pause')}
+-        aria-disabled={!playing && (duration === 0 || !ready)}
++        hint={held ? t.monitor.held : hint('play-pause')}
++        aria-disabled={!playing && (duration === 0 || !ready || held)}
+         onClick={playback.toggle}
+       >
+         {playing ? (
+diff --git a/framecut/apps/web/src/features/editor/session/editor-session.ts b/framecut/apps/web/src/features/editor/session/editor-session.ts
+index ba70aca..42708ff 100644
+--- a/framecut/apps/web/src/features/editor/session/editor-session.ts
++++ b/framecut/apps/web/src/features/editor/session/editor-session.ts
+@@ -4,6 +4,8 @@ import { closeGesture, createEditState, execute, redo, snapToFrame, undo } from
+ import type { Command, EditState, ExecuteOptions, ProjectDocument } from '@framecut/core';
+ import type { MediaStore, ProjectRepository } from '@/data';
+ import { holdEditingLock } from '@/data/media-store';
++import { createExporter } from '../export/exporter';
++import type { Exporter } from '../export/exporter';
+ import { analyzeInWorker } from '../media/analyze-in-worker';
+ import { createImporter } from '../media/importer';
+ import type { Importer } from '../media/importer';
+@@ -44,6 +46,7 @@ export interface EditorSession {
+   importer: Importer;
+   media: MediaCache;
+   playback: Playback;
++  exporter: Exporter;
+   select: (selection: Selection | null) => void;
+   seek: (time: number) => void;
+   setZoom: (zoom: number) => void;
+@@ -103,6 +106,7 @@ export function createEditorSession(
+   });
+   const media = createMediaCache(mediaStore);
+   const playback = createPlayback(store);
++  const exporter = createExporter(playback.setHeld);
+   const frameRate = () => store.getState().edit.document.settings.frameRate;
+ 
+   const onVisibilityChange = () => {
+@@ -120,6 +124,7 @@ export function createEditorSession(
+     importer,
+     media,
+     playback,
++    exporter,
+     select: (selection) => store.setState({ selection }),
+     seek(time) {
+       store.setState({ playhead: Math.max(0, snapToFrame(time, frameRate())) });
+@@ -143,6 +148,7 @@ export function createEditorSession(
+       window.removeEventListener('beforeunload', onBeforeUnload);
+       importer.dispose();
+       media.dispose();
++      exporter.dispose();
+       playback.dispose();
+       // Los archivos siguen protegidos hasta que el documento que los menciona está guardado.
+       void autosaver.flush().finally(releaseEditingLock);
+diff --git a/framecut/apps/web/src/i18n/en.ts b/framecut/apps/web/src/i18n/en.ts
+index 0d64fab..0f2e3d8 100644
+--- a/framecut/apps/web/src/i18n/en.ts
++++ b/framecut/apps/web/src/i18n/en.ts
+@@ -215,6 +215,7 @@ export const en: Messages = {
+     unsupported:
+       'This browser can’t show the preview because it lacks WebGL 2. Update it or try another one.',
+     failed: 'The preview has stopped working. Your project is safe.',
++    held: 'Available when the export finishes',
+     soundBlocked:
+       'Can’t play: the browser won’t let this page use the sound output. Check your speakers and try again.',
+     problems: {
+@@ -340,6 +341,92 @@ export const en: Messages = {
+     remove: 'Remove transition',
+   },
+ 
++  export: {
++    action: 'Export',
++    button: {
++      idle: 'Export',
++      running: 'Exporting',
++      done: 'Video ready',
++      failed: 'Export failed',
++    },
++    titles: {
++      idle: 'Export video',
++      running: 'Exporting video',
++      done: 'Video ready',
++      failed: 'Could not export',
++    },
++    empty:
++      'This project is empty, so there is nothing to export. Add a clip or some text to the timeline.',
++    noEncoder:
++      'This browser cannot create H.264 video, so you cannot export here. Try a recent version of Chrome, Edge or Safari.',
++    resolution: 'Resolution',
++    projectSize: (size: string) => `${size} (project)`,
++    unavailable: (size: string) => `${size} (not available)`,
++    quality: 'Quality',
++    qualities: {
++      high: 'High',
++      balanced: 'Recommended',
++      light: 'Light',
++      custom: 'Custom',
++    },
++    megabits: (value: string) => `${value} Mbps`,
++    bitrate: 'Video bitrate (Mbps)',
++    bitrateError: (min: string, max: string) => `Enter a bitrate between ${min} and ${max} Mbps.`,
++    unsupported: (size: string, fps: string) =>
++      `This device cannot encode ${size} at ${fps} with that bitrate. Lower one of the three.`,
++    duration: 'Duration',
++    estimatedSize: 'Estimated size',
++    format: 'Format',
++    localNote: 'The video is created on this device. Your files are not sent anywhere.',
++    progress: 'Export progress',
++    frames: (done: string, total: string) => `${done} of ${total} frames`,
++    measuring: 'Estimating time…',
++    timeLeft: (time: string) => `About ${time} left`,
++    finishing: 'Finishing the file…',
++    runningNote:
++      'You can keep editing: changes do not affect this video. Playback is off in the meantime, and this tab has to stay open.',
++    cancel: 'Cancel export',
++    keepEditing: 'Keep editing',
++    deliveries: {
++      pending: 'Not saved yet',
++      saved: 'Saved where you chose',
++      downloaded: 'Sent to your downloads',
++      shared: 'Shared',
++    },
++    download: 'Save video',
++    share: 'Share',
++    shareFailed: 'Could not share it. Save the video and share it from there.',
++    another: 'Export again',
++    discard: 'Discard',
++    back: 'Back to settings',
++    errors: {
++      empty: () => 'The project is empty.',
++      'unsupported-video': () =>
++        'This device cannot encode H.264 with those settings. Try a lower resolution, frame rate or bitrate.',
++      'unsupported-audio': () =>
++        'The sound could not be prepared. Check your connection and try again.',
++      'graphics-unavailable': () =>
++        'This device does not have enough graphics memory for an image that size. Try a lower resolution.',
++      'graphics-lost': () =>
++        'The graphics card stopped responding during the export. Close other programs that use it and try again.',
++      'source-missing': (name: string) =>
++        `The file “${name}” is missing from this browser. Import it again or remove its clips.`,
++      'source-unreadable': (name: string) =>
++        `“${name}” cannot be read in full: it is damaged or this browser does not support it. The export stopped so you do not get an incomplete video.`,
++      'storage-full': () =>
++        'There is no space left to save the video. Free up some space, or lower the resolution or quality.',
++      'memory-limit': () =>
++        'This browser does not allow using the disk, as in some private windows, and only 256 MB fit in memory. Lower the quality or use a normal window.',
++      fonts: () =>
++        'The typeface used in your text could not be loaded. Check your connection and try again.',
++      failed: () => 'Something went wrong while creating the video. Your project is safe.',
++    },
++    leaveTitle: 'Leave without the video?',
++    leaveBody:
++      'An export is running or has not been saved. If you leave the project, it will be lost. The project itself is saved.',
++    leaveAction: 'Leave and discard',
++  },
++
+   inspector: {
+     title: 'Inspector',
+     projectSettings: 'Project settings',
+diff --git a/framecut/apps/web/src/i18n/es.ts b/framecut/apps/web/src/i18n/es.ts
+index b0b39b9..174449c 100644
+--- a/framecut/apps/web/src/i18n/es.ts
++++ b/framecut/apps/web/src/i18n/es.ts
+@@ -223,6 +223,7 @@ export const es = {
+     unsupported:
+       'Este navegador no puede mostrar la vista previa porque le falta WebGL 2. Actualízalo o prueba con otro.',
+     failed: 'La vista previa ha dejado de funcionar. Tu proyecto está a salvo.',
++    held: 'Disponible cuando termine la exportación',
+     soundBlocked:
+       'No se puede reproducir: el navegador no permite usar la salida de sonido. Comprueba tus altavoces y vuelve a intentarlo.',
+     problems: {
+@@ -350,6 +351,92 @@ export const es = {
+     remove: 'Quitar transición',
+   },
+ 
++  export: {
++    action: 'Exportar',
++    button: {
++      idle: 'Exportar',
++      running: 'Exportando',
++      done: 'Vídeo listo',
++      failed: 'Exportación fallida',
++    },
++    titles: {
++      idle: 'Exportar vídeo',
++      running: 'Exportando vídeo',
++      done: 'Vídeo listo',
++      failed: 'No se ha podido exportar',
++    },
++    empty:
++      'Este proyecto está vacío, así que no hay nada que exportar. Añade algún clip o un texto a la timeline.',
++    noEncoder:
++      'Este navegador no puede crear vídeo H.264, así que aquí no se puede exportar. Prueba con una versión reciente de Chrome, Edge o Safari.',
++    resolution: 'Resolución',
++    projectSize: (size: string) => `${size} (proyecto)`,
++    unavailable: (size: string) => `${size} (no disponible)`,
++    quality: 'Calidad',
++    qualities: {
++      high: 'Alta',
++      balanced: 'Recomendada',
++      light: 'Ligera',
++      custom: 'Personalizada',
++    },
++    megabits: (value: string) => `${value} Mb/s`,
++    bitrate: 'Bitrate de vídeo (Mb/s)',
++    bitrateError: (min: string, max: string) => `Escribe un bitrate entre ${min} y ${max} Mb/s.`,
++    unsupported: (size: string, fps: string) =>
++      `Este dispositivo no puede codificar ${size} a ${fps} con ese bitrate. Baja alguno de los tres.`,
++    duration: 'Duración',
++    estimatedSize: 'Tamaño estimado',
++    format: 'Formato',
++    localNote: 'El vídeo se crea en este dispositivo. Tus archivos no se envían a ningún sitio.',
++    progress: 'Progreso de la exportación',
++    frames: (done: string, total: string) => `${done} de ${total} fotogramas`,
++    measuring: 'Calculando el tiempo…',
++    timeLeft: (time: string) => `Quedan unos ${time}`,
++    finishing: 'Terminando el archivo…',
++    runningNote:
++      'Puedes seguir editando: los cambios no afectan a este vídeo. Mientras tanto no se puede reproducir, y hay que dejar esta pestaña abierta.',
++    cancel: 'Cancelar exportación',
++    keepEditing: 'Seguir editando',
++    deliveries: {
++      pending: 'Aún sin guardar',
++      saved: 'Guardado donde elegiste',
++      downloaded: 'Enviado a tus descargas',
++      shared: 'Compartido',
++    },
++    download: 'Guardar vídeo',
++    share: 'Compartir',
++    shareFailed: 'No se ha podido compartir. Guarda el vídeo y compártelo desde ahí.',
++    another: 'Exportar otra vez',
++    discard: 'Descartar',
++    back: 'Volver a los ajustes',
++    errors: {
++      empty: () => 'El proyecto está vacío.',
++      'unsupported-video': () =>
++        'Este dispositivo no puede codificar H.264 con esos ajustes. Prueba con menos resolución, menos fotogramas por segundo o menos bitrate.',
++      'unsupported-audio': () =>
++        'No se ha podido preparar el sonido. Comprueba la conexión y vuelve a intentarlo.',
++      'graphics-unavailable': () =>
++        'Este dispositivo no tiene memoria gráfica para una imagen de ese tamaño. Prueba con menos resolución.',
++      'graphics-lost': () =>
++        'La tarjeta gráfica ha dejado de responder a mitad de la exportación. Cierra otros programas que la usen y vuelve a intentarlo.',
++      'source-missing': (name: string) =>
++        `Falta el archivo «${name}» en este navegador. Vuelve a importarlo o quita sus clips.`,
++      'source-unreadable': (name: string) =>
++        `No se puede leer «${name}» entero: está dañado o este navegador no lo admite. Se ha parado para no exportar un vídeo incompleto.`,
++      'storage-full': () =>
++        'No queda espacio para guardar el vídeo. Libera espacio, o baja la resolución o la calidad.',
++      'memory-limit': () =>
++        'Este navegador no permite usar el disco, como pasa en algunas ventanas privadas, y en memoria solo caben 256 MB. Baja la calidad o usa una ventana normal.',
++      fonts: () =>
++        'No se ha podido cargar el tipo de letra de los textos. Comprueba la conexión y vuelve a intentarlo.',
++      failed: () => 'Algo ha fallado al crear el vídeo. Tu proyecto está a salvo.',
++    },
++    leaveTitle: '¿Salir sin el vídeo?',
++    leaveBody:
++      'Hay una exportación en marcha o sin guardar. Si sales del proyecto, se perderá. El proyecto sí está guardado.',
++    leaveAction: 'Salir y descartar',
++  },
++
+   inspector: {
+     title: 'Inspector',
+     projectSettings: 'Ajustes del proyecto',
+diff --git a/framecut/apps/web/src/ui/progress.tsx b/framecut/apps/web/src/ui/progress.tsx
+new file mode 100644
+index 0000000..ece873e
+--- /dev/null
++++ b/framecut/apps/web/src/ui/progress.tsx
+@@ -0,0 +1,23 @@
++interface ProgressProps {
++  label: string;
++  /** De 0 a 1. */
++  value: number;
++  /** Lo que lee en voz alta un lector de pantalla. */
++  text: string;
++}
++
++export function Progress({ label, value, text }: ProgressProps) {
++  return (
++    <div
++      role="progressbar"
++      aria-label={label}
++      aria-valuemin={0}
++      aria-valuemax={100}
++      aria-valuenow={Math.floor(value * 100)}
++      aria-valuetext={text}
++      className="h-2 overflow-hidden rounded-full bg-line"
++    >
++      <div className="h-full bg-edge" style={{ width: `${value * 100}%` }} />
++    </div>
++  );
++}
+diff --git a/framecut/apps/web/tsconfig.json b/framecut/apps/web/tsconfig.json
+index c221344..0c69ba5 100644
+--- a/framecut/apps/web/tsconfig.json
++++ b/framecut/apps/web/tsconfig.json
+@@ -1,7 +1,7 @@
+ {
+   "extends": "../../tsconfig.base.json",
+   "compilerOptions": {
+-    "lib": ["ES2023", "DOM", "DOM.Iterable"],
++    "lib": ["ES2023", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
+     "jsx": "react-jsx",
+     "allowJs": true,
+     "incremental": true,
+diff --git a/framecut/packages/engine/package.json b/framecut/packages/engine/package.json
+index d9fe01d..867d423 100644
+--- a/framecut/packages/engine/package.json
++++ b/framecut/packages/engine/package.json
+@@ -13,6 +13,7 @@
+   },
+   "dependencies": {
+     "@framecut/core": "workspace:*",
++    "@mediabunny/aac-encoder": "1.66.8",
+     "mediabunny": "^1.66.8"
+   },
+   "devDependencies": {
+diff --git a/framecut/packages/engine/src/export/aac-encoder.ts b/framecut/packages/engine/src/export/aac-encoder.ts
+new file mode 100644
+index 0000000..292a169
+--- /dev/null
++++ b/framecut/packages/engine/src/export/aac-encoder.ts
+@@ -0,0 +1,192 @@
++import {
++  AudioSample,
++  AudioSampleSink,
++  AudioSampleSource,
++  BufferSource,
++  BufferTarget,
++  EncodedAudioPacketSource,
++  Input,
++  MP4,
++  Mp4OutputFormat,
++  NullTarget,
++  Output,
++  Quality,
++} from 'mediabunny';
++import type { StereoBlock } from '../audio/dsp';
++import { ExportError } from './export-error';
++import { findLag } from './find-lag';
++
++/** Muestras por paquete en AAC-LC. */
++const PACKET = 1024;
++
++export interface AacConfig {
++  sampleRate: number;
++  /** En bits por segundo. */
++  bitrate: number;
++}
++
++export interface AacEncoder {
++  /** Pista para el archivo de salida. */
++  source: EncodedAudioPacketSource;
++  /** Cota de paquetes, para reservar sitio al índice. */
++  maximumPacketCount: number;
++  /** Muestras seguidas. Lo que pase de 1 se recorta. */
++  add: (block: StereoBlock) => Promise<void>;
++  finish: () => Promise<void>;
++  cancel: () => Promise<void>;
++}
++
++/**
++ * Codifica `total` muestras en estéreo. Todo codificador AAC antepone un silencio que no siempre
++ * declara; aquí se mide y se descuenta en las marcas de tiempo, y el archivo lo recorta al abrirse.
++ */
++export async function createAacEncoder(config: AacConfig, total: number): Promise<AacEncoder> {
++  const { sampleRate } = config;
++  const delay = await prepareEncoder(config);
++  const source = new EncodedAudioPacketSource('aac');
++  let written = Promise.resolve();
++  let position = 0;
++
++  const encoder = new AudioSampleSource({
++    ...encodingOptions(config),
++    onEncodedPacket(packet, meta) {
++      const start = Math.round(packet.timestamp * sampleRate) - delay;
++      // El último paquete se completa con silencio: solo se declara lo que dura el proyecto.
++      const length = Math.min(PACKET, total - start);
++      if (length <= 0) return;
++      const placed = packet.clone({
++        timestamp: start / sampleRate,
++        duration: length / sampleRate,
++      });
++      written = written.then(() => source.add(placed, meta));
++      written.catch(() => undefined); // Lo recoge quien espere el siguiente bloque.
++    },
++  });
++  // El codificador necesita un archivo al que estar unido; los paquetes se recogen antes de llegar.
++  const relay = new Output({
++    format: new Mp4OutputFormat({ fastStart: 'fragmented' }),
++    target: new NullTarget(),
++  });
++  relay.addAudioTrack(encoder);
++  await relay.start();
++
++  const add = async ({ left, right }: StereoBlock) => {
++    const sample = stereoSample(left, right, sampleRate, position);
++    position += left.length;
++    await encoder.add(sample);
++    sample.close();
++    await written;
++  };
++
++  return {
++    source,
++    maximumPacketCount: Math.ceil((total + delay) / PACKET) + 8,
++    add,
++    async finish() {
++      if (delay > 0) {
++        // Empuja fuera del codificador lo que aún retiene.
++        const silence = new Float32Array(delay + PACKET);
++        await add({ left: silence, right: silence });
++      }
++      encoder.close();
++      await relay.finalize();
++      await written;
++      source.close();
++    },
++    cancel: () => cancelOutput(relay),
++  };
++}
++
++/** Suelta los codificadores si no ha llegado a terminar. */
++export async function cancelOutput(output: Output): Promise<void> {
++  if (output.state !== 'finalized') await output.cancel();
++}
++
++const encodingOptions = ({ bitrate }: AacConfig) => ({
++  codec: 'aac' as const,
++  quality: new Quality({ bitrate }),
++});
++
++function stereoSample(
++  left: Float32Array,
++  right: Float32Array,
++  sampleRate: number,
++  position: number,
++): AudioSample {
++  const data = new Float32Array(left.length + right.length);
++  const clip = (value: number) => Math.min(1, Math.max(-1, value));
++  left.forEach((value, i) => (data[i] = clip(value)));
++  right.forEach((value, i) => (data[left.length + i] = clip(value)));
++  return new AudioSample({
++    data,
++    format: 'f32-planar',
++    numberOfChannels: 2,
++    sampleRate,
++    timestamp: position / sampleRate,
++  });
++}
++
++/** Elige el codificador y devuelve su retardo sin declarar, en muestras. */
++async function prepareEncoder(config: AacConfig): Promise<number> {
++  if (await supportsNatively(config)) {
++    const delay = await measureDelay(config).catch(() => undefined);
++    // Sin saber cuánto retrasa el sonido no se puede sincronizar: se usa el otro.
++    if (delay !== undefined) return delay;
++  }
++  try {
++    const { registerAacEncoder } = await import('@mediabunny/aac-encoder');
++    registerAacEncoder();
++    return 0; // Este sí declara su retardo, con marcas de tiempo negativas.
++  } catch (error) {
++    throw new ExportError('unsupported-audio', '', error);
++  }
++}
++
++async function supportsNatively({ sampleRate, bitrate }: AacConfig): Promise<boolean> {
++  if (typeof AudioEncoder === 'undefined') return false;
++  const config = { codec: 'mp4a.40.2', sampleRate, bitrate, numberOfChannels: 2 };
++  return AudioEncoder.isConfigSupported(config).then(
++    (support) => support.supported === true,
++    () => false,
++  );
++}
++
++const PROBE_START = 8 * PACKET;
++const PROBE_LENGTH = 4 * PACKET;
++
++/** Codifica un barrido de tonos, lo vuelve a leer del archivo y mira dónde ha quedado. */
++async function measureDelay(config: AacConfig): Promise<number | undefined> {
++  const { sampleRate } = config;
++  const sweep = Float32Array.from({ length: PROBE_LENGTH }, (_, i) => {
++    const seconds = i / sampleRate;
++    return 0.5 * Math.sin(2 * Math.PI * (300 + 20_000 * seconds) * seconds);
++  });
++  const samples = new Float32Array(20 * PACKET);
++  samples.set(sweep, PROBE_START);
++
++  const target = new BufferTarget();
++  const output = new Output({ format: new Mp4OutputFormat(), target });
++  const encoder = new AudioSampleSource(encodingOptions(config));
++  output.addAudioTrack(encoder);
++  await output.start();
++  await encoder.add(stereoSample(samples, samples, sampleRate, 0));
++  await output.finalize();
++  if (!target.buffer) return undefined;
++
++  const input = new Input({ source: new BufferSource(target.buffer), formats: [MP4] });
++  try {
++    const track = await input.getPrimaryAudioTrack();
++    if (!track) return undefined;
++    const recorded = new Float32Array(samples.length);
++    for await (const sample of new AudioSampleSink(track).samples()) {
++      const data = new Float32Array(sample.numberOfFrames);
++      sample.copyTo(data, { planeIndex: 0, format: 'f32-planar' });
++      const start = Math.round(sample.timestamp * sampleRate);
++      data.forEach((value, i) => (recorded[start + i] = value));
++      sample.close();
++    }
++    return findLag(sweep, recorded, PROBE_START, 6 * PACKET);
++  } finally {
++    input.dispose();
++  }
++}
+diff --git a/framecut/packages/engine/src/export/export-error.ts b/framecut/packages/engine/src/export/export-error.ts
+new file mode 100644
+index 0000000..03b088a
+--- /dev/null
++++ b/framecut/packages/engine/src/export/export-error.ts
+@@ -0,0 +1,51 @@
++import { SourceError } from '../frames/media-library';
++import { RenderError } from '../render/compositor';
++
++export type ExportErrorCode =
++  /** El proyecto no dura nada. */
++  | 'empty'
++  /** El dispositivo no codifica H.264 con esa resolución, esos fps y ese bitrate. */
++  | 'unsupported-video'
++  /** No se ha podido preparar el codificador AAC. */
++  | 'unsupported-audio'
++  /** Sin WebGL2, o sin memoria gráfica para una imagen de ese tamaño. */
++  | 'graphics-unavailable'
++  /** El sistema ha retirado la tarjeta gráfica y no la ha devuelto. */
++  | 'graphics-lost'
++  /** Un archivo del proyecto ya no está en el almacén. `detail` es su clave. */
++  | 'source-missing'
++  /** Está, pero no se puede leer o decodificar. `detail` es su clave. */
++  | 'source-unreadable'
++  | 'storage-full'
++  /** Se está guardando en memoria, sin otra salida, y no cabe más. */
++  | 'memory-limit'
++  /** El codificador o la escritura han fallado a mitad. */
++  | 'failed';
++
++export class ExportError extends Error {
++  constructor(
++    readonly code: ExportErrorCode,
++    readonly detail = '',
++    cause?: unknown,
++  ) {
++    super(detail ? `${code}: ${detail}` : code, { cause });
++    this.name = 'ExportError';
++  }
++}
++
++/** Convierte cualquier fallo de la exportación en uno que se pueda explicar. */
++export function asExportError(error: unknown): ExportError {
++  if (error instanceof ExportError) return error;
++  if (error instanceof SourceError) {
++    const { assetId, reason } = error.problem;
++    return new ExportError(`source-${reason}`, assetId, error);
++  }
++  if (error instanceof RenderError) {
++    const code = error.code === 'context-lost' ? 'graphics-lost' : 'graphics-unavailable';
++    return new ExportError(code, '', error);
++  }
++  if (error instanceof Error && error.name === 'QuotaExceededError') {
++    return new ExportError('storage-full', '', error);
++  }
++  return new ExportError('failed', '', error);
++}
+diff --git a/framecut/packages/engine/src/export/export-mp4.ts b/framecut/packages/engine/src/export/export-mp4.ts
+new file mode 100644
+index 0000000..3f8d75f
+--- /dev/null
++++ b/framecut/packages/engine/src/export/export-mp4.ts
+@@ -0,0 +1,219 @@
++import {
++  audioSegments,
++  exportFrameCount,
++  exportSettingsSchema,
++  FLICKS_PER_SECOND,
++  frameDuration,
++  framesToFlicks,
++} from '@framecut/core';
++import type { ExportSettings, ProjectDocument } from '@framecut/core';
++import {
++  Mp4OutputFormat,
++  Output,
++  Quality,
++  StreamTarget,
++  VideoSample,
++  VideoSampleSource,
++} from 'mediabunny';
++import type { StreamTargetChunk } from 'mediabunny';
++import { createAudioMixer } from '../audio/audio-mixer';
++import { SourceError } from '../frames/media-library';
++import type { LoadMedia, SourceProblem } from '../frames/media-library';
++import { RenderError } from '../render/compositor';
++import type { Gl } from '../render/gl';
++import { createSceneRenderer } from '../render/scene-renderer';
++import { cancelOutput, createAacEncoder } from './aac-encoder';
++import { asExportError, ExportError } from './export-error';
++import { createNv12Reader } from './nv12-reader';
++import type { Nv12Reader } from './nv12-reader';
++import { findVideoEncoding } from './video-encoding';
++
++export type { StreamTargetChunk } from 'mediabunny';
++
++export interface ExportMp4Options {
++  document: ProjectDocument;
++  settings: ExportSettings;
++  load: LoadMedia;
++  /**
++   * Recibe el archivo por trozos con su posición, no siempre en orden: el índice, que va al
++   * principio, se escribe al final. Se cierra solo si todo ha ido bien; si no, se aborta.
++   */
++  writable: WritableStream<StreamTargetChunk>;
++  /** Tras cada fotograma compuesto y entregado al codificador. */
++  onProgress?: (frames: number, total: number) => void;
++}
++
++/** Trozos en los que se escribe el archivo. Es lo más que espera en memoria, por dos. */
++const CHUNK_BYTES = 4 * 1024 ** 2;
++/** Tiempo que se da al sistema para devolver la tarjeta gráfica. */
++const RESTORE_TIMEOUT = 10_000;
++const MAX_REDRAWS = 3;
++const KEY_FRAME_SECONDS = 2;
++/** Etiquetas del vídeo en alta definición, las que cualquier reproductor da por supuestas. */
++const COLOR_SPACE = { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false };
++
++/**
++ * Exporta el proyecto a MP4 con H.264 y AAC. Compone con las mismas piezas que la vista previa.
++ * Pensado para un Worker propio: cancelar es terminarlo. Todo fallo llega como `ExportError`.
++ */
++export async function exportMp4({ writable, ...options }: ExportMp4Options): Promise<void> {
++  const writer = writable.getWriter();
++  try {
++    // Al cancelarse, el archivo cierra su destino, y eso daría por bueno un vídeo a medias.
++    await writeMp4(options, new WritableStream({ write: (chunk) => writer.write(chunk) }));
++    await writer.close();
++  } catch (error) {
++    await writer.abort(error).catch(() => undefined);
++    throw asExportError(error);
++  }
++}
++
++async function writeMp4(
++  { document, load, onProgress, ...options }: Omit<ExportMp4Options, 'writable'>,
++  writable: WritableStream<StreamTargetChunk>,
++): Promise<void> {
++  const settings = exportSettingsSchema.parse(options.settings);
++  const { frameRate, videoBitrate, audioBitrate: bitrate } = settings;
++  const { sampleRate } = document.settings;
++  const total = exportFrameCount(document, settings);
++  if (total === 0) throw new ExportError('empty');
++  const encoding = await findVideoEncoding(settings);
++  if (!encoding) throw new ExportError('unsupported-video');
++  await checkSources(document, load);
++
++  const release: (() => unknown)[] = [];
++  try {
++    const picture = createPicture(document, settings, load);
++    release.push(picture.dispose);
++    const sampleFlicks = FLICKS_PER_SECOND / sampleRate;
++    // El sonido dura lo mismo que la imagen, aunque el último fotograma pase del final.
++    const samples = Math.round(framesToFlicks(total, frameRate) / sampleFlicks);
++    const audio = await createAacEncoder({ sampleRate, bitrate }, samples);
++    release.push(audio.cancel);
++    const mixer = createAudioMixer(load);
++    release.push(mixer.dispose);
++
++    const video = new VideoSampleSource({
++      codec: 'avc',
++      fullCodecString: encoding.codec,
++      quality: new Quality({ bitrate: videoBitrate, bitrateMode: encoding.bitrateMode }),
++      keyFrameInterval: KEY_FRAME_SECONDS,
++    });
++    const output = new Output({
++      format: new Mp4OutputFormat({ fastStart: 'reserve' }),
++      target: new StreamTarget(writable, { chunked: true, chunkSize: CHUNK_BYTES }),
++    });
++    release.push(() => cancelOutput(output));
++    output.addVideoTrack(video, {
++      frameRate: frameRate.num / frameRate.den,
++      maximumPacketCount: total,
++    });
++    output.addAudioTrack(audio.source, { maximumPacketCount: audio.maximumPacketCount });
++    await output.start();
++
++    const segments = audioSegments(document);
++    let mixed = 0;
++    /** El sonido va por delante, de medio en medio segundo. */
++    const mixUntil = async (time: number) => {
++      while (mixed < samples && mixed * sampleFlicks <= time) {
++        const count = Math.min(sampleRate / 2, samples - mixed);
++        const { problems, ...block } = await mixer.mix(segments, sampleRate, mixed, count);
++        failOn(problems);
++        await audio.add(block);
++        mixed += count;
++      }
++    };
++
++    for (let frame = 0; frame < total; frame++) {
++      const time = framesToFlicks(frame, frameRate);
++      await mixUntil(time);
++      const sample = await picture.draw(time);
++      await video.add(sample);
++      sample.close();
++      onProgress?.(frame + 1, total);
++    }
++    video.close();
++    await mixUntil(Infinity);
++    await audio.finish();
++    await output.finalize();
++  } finally {
++    for (const dispose of release.toReversed()) await dispose();
++  }
++}
++
++/** Comprueba antes de empezar que están todos los archivos que se ven o se oyen. */
++async function checkSources(document: ProjectDocument, load: LoadMedia): Promise<void> {
++  const visible = document.tracks
++    .filter((track) => !track.hidden && track.kind === 'video')
++    .flatMap((track) => track.clips)
++    .flatMap((clip) => (clip.kind === 'media' ? [clip.assetId] : []));
++  const audible = audioSegments(document).map((segment) => segment.assetId);
++  for (const assetId of new Set([...visible, ...audible])) {
++    if (!(await load(assetId))) throw new SourceError({ assetId, reason: 'missing' });
++  }
++}
++
++/** Una capa que no se puede leer detiene la exportación: nunca se deja fuera sin avisar. */
++function failOn([problem]: readonly SourceProblem[]): void {
++  if (problem) throw new SourceError(problem);
++}
++
++/** Compone el proyecto y entrega cada instante listo para codificar. */
++function createPicture(document: ProjectDocument, settings: ExportSettings, load: LoadMedia) {
++  const { width, height, frameRate } = settings;
++  const canvas = new OffscreenCanvas(width, height);
++  let reader: Nv12Reader | undefined;
++  let onRestored: () => void = () => undefined;
++  const renderer = createSceneRenderer({
++    canvas,
++    load,
++    onRestored: () => {
++      reader = undefined; // Sus texturas se han perdido con el contexto anterior.
++      onRestored();
++    },
++  });
++  // El mismo contexto que ya usa el compositor.
++  const gl = canvas.getContext('webgl2') as Gl | null;
++  // Si no le cabe, el navegador reduce el lienzo sin avisar.
++  if (gl?.drawingBufferWidth !== width || gl.drawingBufferHeight !== height) {
++    renderer.dispose();
++    throw new ExportError('graphics-unavailable');
++  }
++
++  const restored = () =>
++    new Promise<void>((resolve, reject) => {
++      onRestored = resolve;
++      setTimeout(() => reject(new ExportError('graphics-lost')), RESTORE_TIMEOUT);
++    });
++
++  const compose = async (time: number) => {
++    for (let attempt = 1; ; attempt++) {
++      try {
++        failOn(await renderer.renderNext(document, time));
++        reader ??= createNv12Reader(gl, width, height);
++        return reader.read();
++      } catch (error) {
++        // El fotograma se vuelve a componer entero: el codificador no ha recibido nada de él.
++        const lost = error instanceof RenderError && error.code === 'context-lost';
++        if (!lost || attempt === MAX_REDRAWS) throw error;
++        await restored();
++      }
++    }
++  };
++
++  return {
++    dispose: renderer.dispose,
++    async draw(time: number): Promise<VideoSample> {
++      const { data, layout } = await compose(time);
++      return new VideoSample(data, {
++        format: 'NV12',
++        codedWidth: width,
++        codedHeight: height,
++        layout,
++        colorSpace: COLOR_SPACE as VideoColorSpaceInit,
++        timestamp: time / FLICKS_PER_SECOND,
++        duration: frameDuration(frameRate) / FLICKS_PER_SECOND,
++      });
++    },
++  };
++}
+diff --git a/framecut/packages/engine/src/export/export.test.ts b/framecut/packages/engine/src/export/export.test.ts
+new file mode 100644
+index 0000000..3366764
+--- /dev/null
++++ b/framecut/packages/engine/src/export/export.test.ts
+@@ -0,0 +1,79 @@
++import { describe, expect, it } from 'vitest';
++import { SourceError } from '../frames/media-library';
++import { RenderError } from '../render/compositor';
++import { asExportError, ExportError } from './export-error';
++import { findLag } from './find-lag';
++import { h264Codecs, h264Level } from './video-encoding';
++
++const settings = (width: number, height: number, fps: number, megabits: number) => ({
++  width,
++  height,
++  frameRate: { num: fps, den: 1 },
++  videoBitrate: megabits * 1_000_000,
++});
++
++describe('nivel de H.264', () => {
++  it.each([
++    [640, 360, 30, 2, 0x1e],
++    [1280, 720, 30, 5, 0x1f],
++    [1280, 720, 60, 8, 0x20],
++    [1920, 1080, 30, 8, 0x28],
++    [1920, 1080, 30, 30, 0x29],
++    [1080, 1920, 60, 12, 0x2a],
++    [3840, 2160, 30, 40, 0x33],
++    [3840, 2160, 60, 60, 0x34],
++    [7680, 4320, 60, 100, 0x3d],
++  ])('%i×%i a %i fps y %i Mb/s', (width, height, fps, megabits, level) => {
++    expect(h264Level(settings(width, height, fps, megabits))).toBe(level);
++  });
++
++  it('una imagen muy alargada también cuenta por su lado', () => {
++    // Los mismos macrobloques que 640×360, pero demasiado ancha para ese nivel.
++    expect(h264Level(settings(7680, 16, 30, 2))).toBe(0x33);
++  });
++
++  it('prefiere el mejor perfil', () => {
++    expect(h264Codecs(settings(1920, 1080, 25, 8))).toEqual([
++      'avc1.640028',
++      'avc1.4d0028',
++      'avc1.42e028',
++    ]);
++  });
++});
++
++describe('retardo del codificador', () => {
++  const sweep = Float32Array.from({ length: 512 }, (_, i) => Math.sin(i * (0.05 + i * 0.0004)));
++  const recorded = (at: number, gain = 1) => {
++    const data = new Float32Array(4000);
++    sweep.forEach((value, i) => (data[at + i] = value * gain));
++    return data;
++  };
++
++  it('lo encuentra en cualquier sentido, aunque cambie el volumen', () => {
++    expect(findLag(sweep, recorded(1300, 0.7), 1000, 600)).toBe(300);
++    expect(findLag(sweep, recorded(900), 1000, 600)).toBe(-100);
++    expect(findLag(sweep, recorded(1000), 1000, 600)).toBe(0);
++  });
++
++  it('no se inventa uno si la señal no está', () => {
++    expect(findLag(sweep, new Float32Array(4000), 1000, 600)).toBeUndefined();
++    const other = Float32Array.from({ length: 4000 }, (_, i) => Math.sin(i * 1.7));
++    expect(findLag(sweep, other, 1000, 600)).toBeUndefined();
++  });
++});
++
++it('cada fallo se traduce a su código', () => {
++  const code = (error: unknown) => {
++    const known = asExportError(error);
++    return [known.code, known.detail];
++  };
++  expect(code(new SourceError({ assetId: 'a', reason: 'missing' }))).toEqual([
++    'source-missing',
++    'a',
++  ]);
++  expect(code(new RenderError('context-lost'))).toEqual(['graphics-lost', '']);
++  expect(code(new DOMException('', 'QuotaExceededError'))).toEqual(['storage-full', '']);
++  expect(code(new Error('otro'))).toEqual(['failed', '']);
++  const own = new ExportError('empty');
++  expect(asExportError(own)).toBe(own);
++});
+diff --git a/framecut/packages/engine/src/export/find-lag.ts b/framecut/packages/engine/src/export/find-lag.ts
+new file mode 100644
+index 0000000..0f5efb2
+--- /dev/null
++++ b/framecut/packages/engine/src/export/find-lag.ts
+@@ -0,0 +1,28 @@
++/** Por debajo de este parecido, lo encontrado es ruido y no la señal. */
++const MIN_SIMILARITY = 0.6;
++
++/**
++ * Muestras que se ha retrasado `signal` dentro de `recorded` respecto a `expected`, buscando hasta
++ * `range` a cada lado. `undefined` si no aparece.
++ */
++export function findLag(
++  signal: Float32Array,
++  recorded: Float32Array,
++  expected: number,
++  range: number,
++): number | undefined {
++  const energy = signal.reduce((sum, value) => sum + value * value, 0);
++  let best = { lag: 0, similarity: 0 };
++  for (let lag = -range; lag <= range; lag++) {
++    let product = 0;
++    let recordedEnergy = 0;
++    for (let i = 0; i < signal.length; i++) {
++      const value = recorded[expected + lag + i] ?? 0;
++      product += (signal[i] ?? 0) * value;
++      recordedEnergy += value * value;
++    }
++    const similarity = product / Math.sqrt(energy * recordedEnergy || Infinity);
++    if (similarity > best.similarity) best = { lag, similarity };
++  }
++  return best.similarity >= MIN_SIMILARITY ? best.lag : undefined;
++}
+diff --git a/framecut/packages/engine/src/export/nv12-reader.ts b/framecut/packages/engine/src/export/nv12-reader.ts
+new file mode 100644
+index 0000000..ea0733b
+--- /dev/null
++++ b/framecut/packages/engine/src/export/nv12-reader.ts
+@@ -0,0 +1,99 @@
++import { RenderError } from '../render/compositor';
++import { createProgram, createTexture } from '../render/gl';
++import type { Gl } from '../render/gl';
++
++const VERTEX = /* glsl */ `#version 300 es
++void main() {
++  // Un triángulo que cubre toda la superficie.
++  gl_Position = vec4(gl_VertexID == 1 ? 3.0 : -1.0, gl_VertexID == 2 ? 3.0 : -1.0, 0.0, 1.0);
++}`;
++
++/**
++ * Cada píxel RGBA de salida son cuatro bytes seguidos de NV12: primero todas las filas de luma y
++ * después las de croma, con U y V alternados.
++ */
++const FRAGMENT = /* glsl */ `#version 300 es
++precision highp float;
++precision highp int;
++uniform sampler2D u_texture;
++out vec4 o_color;
++const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
++
++vec3 pixel(int x, int y) {
++  ivec2 size = textureSize(u_texture, 0);
++  // La primera fila del lienzo es la de abajo.
++  return texelFetch(u_texture, ivec2(clamp(x, 0, size.x - 1), size.y - 1 - y), 0).rgb;
++}
++float luma(int x, int y) {
++  return (16.0 + 219.0 * dot(pixel(x, y), LUMA)) / 255.0;
++}
++vec3 row(int x, int y) {
++  return 0.25 * pixel(x - 1, y) + 0.5 * pixel(x, y) + 0.25 * pixel(x + 1, y);
++}
++// El croma de H.264 coincide con la columna izquierda de cada pareja y queda entre las dos filas.
++vec2 chroma(int x, int y) {
++  vec3 color = 0.5 * (row(2 * x, 2 * y) + row(2 * x, 2 * y + 1));
++  float light = dot(color, LUMA);
++  return (128.0 + 224.0 * vec2((color.b - light) / 1.8556, (color.r - light) / 1.5748)) / 255.0;
++}
++void main() {
++  ivec2 p = ivec2(gl_FragCoord.xy);
++  int height = textureSize(u_texture, 0).y;
++  if (p.y < height) {
++    int x = 4 * p.x;
++    o_color = vec4(luma(x, p.y), luma(x + 1, p.y), luma(x + 2, p.y), luma(x + 3, p.y));
++  } else {
++    o_color = vec4(chroma(2 * p.x, p.y - height), chroma(2 * p.x + 1, p.y - height));
++  }
++}`;
++
++export interface Nv12Reader {
++  /** Lo que hay en el lienzo. El resultado se reutiliza en la siguiente lectura. */
++  read: () => { data: Uint8Array<ArrayBuffer>; layout: PlaneLayout[] };
++}
++
++/**
++ * Convierte el lienzo a YUV 4:2:0 BT.709 de rango limitado. Si se entrega el lienzo al codificador,
++ * cada navegador elige matriz y rango a su manera: Chromium escribe rango completo, que muchos
++ * reproductores muestran con los negros y los blancos cambiados.
++ */
++export function createNv12Reader(gl: Gl, width: number, height: number): Nv12Reader {
++  const program = createProgram(gl, VERTEX, FRAGMENT);
++  // Cuatro bytes por píxel: el ancho de cada fila es múltiplo de cuatro.
++  const stride = Math.ceil(width / 4) * 4;
++  const rows = height * 1.5;
++  const surface = (columns: number, lines: number) => {
++    const texture = createTexture(gl);
++    gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, columns, lines);
++    const framebuffer = gl.createFramebuffer();
++    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
++    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, texture, 0);
++    return { texture, framebuffer };
++  };
++  const copy = surface(width, height);
++  const packed = surface(stride / 4, rows);
++  const data = new Uint8Array(stride * rows);
++  const layout = [
++    { offset: 0, stride },
++    { offset: stride * height, stride },
++  ];
++
++  return {
++    read() {
++      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
++      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, copy.framebuffer);
++      const area = [0, 0, width, height] as const;
++      gl.blitFramebuffer(...area, ...area, gl.COLOR_BUFFER_BIT, gl.NEAREST);
++
++      gl.bindFramebuffer(gl.FRAMEBUFFER, packed.framebuffer);
++      gl.viewport(0, 0, stride / 4, rows);
++      gl.blendFunc(gl.ONE, gl.ZERO);
++      gl.bindTexture(gl.TEXTURE_2D, copy.texture);
++      program.use({});
++      gl.drawArrays(gl.TRIANGLES, 0, 3);
++      gl.readPixels(0, 0, stride / 4, rows, gl.RGBA, gl.UNSIGNED_BYTE, data);
++      if (gl.isContextLost()) throw new RenderError('context-lost');
++      return { data, layout };
++    },
++  };
++}
+diff --git a/framecut/packages/engine/src/export/video-encoding.ts b/framecut/packages/engine/src/export/video-encoding.ts
+new file mode 100644
+index 0000000..f1c5b3c
+--- /dev/null
++++ b/framecut/packages/engine/src/export/video-encoding.ts
+@@ -0,0 +1,76 @@
++import type { ExportSettings } from '@framecut/core';
++
++type VideoSettings = Pick<ExportSettings, 'width' | 'height' | 'frameRate' | 'videoBitrate'>;
++
++export interface VideoEncoding {
++  /** Cadena completa, con perfil y nivel. */
++  codec: string;
++  bitrateMode: 'variable' | 'constant';
++}
++
++/** Tabla A-1 de H.264: nivel, macrobloques por segundo, macrobloques por imagen y kbit/s. */
++const LEVELS = [
++  [0x1e, 40_500, 1_620, 10_000],
++  [0x1f, 108_000, 3_600, 14_000],
++  [0x20, 216_000, 5_120, 20_000],
++  [0x28, 245_760, 8_192, 20_000],
++  [0x29, 245_760, 8_192, 50_000],
++  [0x2a, 522_240, 8_704, 50_000],
++  [0x32, 589_824, 22_080, 135_000],
++  [0x33, 983_040, 36_864, 240_000],
++  [0x34, 2_073_600, 36_864, 240_000],
++  [0x3c, 4_177_920, 139_264, 240_000],
++  [0x3d, 8_355_840, 139_264, 480_000],
++  [0x3e, 16_711_680, 139_264, 800_000],
++] as const;
++
++/** De más a menos calidad con el mismo bitrate: High, Main y Constrained Baseline. */
++const PROFILES = ['6400', '4d00', '42e0'];
++
++/** El nivel más bajo que admite lo pedido: con uno mayor, muchos televisores y móviles no lo abren. */
++export function h264Level(settings: VideoSettings): number | undefined {
++  const columns = Math.ceil(settings.width / 16);
++  const rows = Math.ceil(settings.height / 16);
++  const blocks = columns * rows;
++  const perSecond = (blocks * settings.frameRate.num) / settings.frameRate.den;
++  return LEVELS.find(
++    ([, maxPerSecond, maxBlocks, maxKilobits]) =>
++      perSecond <= maxPerSecond &&
++      blocks <= maxBlocks &&
++      Math.max(columns, rows) <= Math.sqrt(8 * maxBlocks) &&
++      settings.videoBitrate <= maxKilobits * 1000,
++  )?.[0];
++}
++
++export function h264Codecs(settings: VideoSettings): string[] {
++  const level = h264Level(settings);
++  if (level === undefined) return [];
++  return PROFILES.map((profile) => `avc1.${profile}${level.toString(16).padStart(2, '0')}`);
++}
++
++/** Cómo codificar en este dispositivo lo que se pide, o `undefined` si no puede. */
++export async function findVideoEncoding(
++  settings: VideoSettings,
++): Promise<VideoEncoding | undefined> {
++  if (typeof VideoEncoder === 'undefined') return undefined;
++  const { width, height, frameRate, videoBitrate: bitrate } = settings;
++  for (const codec of h264Codecs(settings)) {
++    for (const bitrateMode of ['variable', 'constant'] as const) {
++      const config: VideoEncoderConfig = {
++        codec,
++        width,
++        height,
++        bitrate,
++        bitrateMode,
++        framerate: frameRate.num / frameRate.den,
++        avc: { format: 'avc' },
++      };
++      const supported = await VideoEncoder.isConfigSupported(config).then(
++        (support) => support.supported === true,
++        () => false,
++      );
++      if (supported) return { codec, bitrateMode };
++    }
++  }
++  return undefined;
++}
+diff --git a/framecut/packages/engine/src/index.ts b/framecut/packages/engine/src/index.ts
+index 50af010..64fcca4 100644
+--- a/framecut/packages/engine/src/index.ts
++++ b/framecut/packages/engine/src/index.ts
+@@ -9,3 +9,9 @@ export type { LoadMedia, SourceProblem, SourceProblemReason } from './frames/med
+ export * from './render/compositor';
+ export { createSceneRenderer } from './render/scene-renderer';
+ export type { SceneRenderer, SceneRendererOptions } from './render/scene-renderer';
++export { exportMp4 } from './export/export-mp4';
++export type { ExportMp4Options, StreamTargetChunk } from './export/export-mp4';
++export { ExportError } from './export/export-error';
++export type { ExportErrorCode } from './export/export-error';
++export { findVideoEncoding } from './export/video-encoding';
++export type { VideoEncoding } from './export/video-encoding';
+diff --git a/framecut/pnpm-lock.yaml b/framecut/pnpm-lock.yaml
+index 175728e..1963960 100644
+--- a/framecut/pnpm-lock.yaml
++++ b/framecut/pnpm-lock.yaml
+@@ -127,6 +127,9 @@ importers:
+       '@framecut/core':
+         specifier: workspace:*
+         version: link:../core
++      '@mediabunny/aac-encoder':
++        specifier: 1.66.8
++        version: 1.66.8(mediabunny@1.66.8)
+       mediabunny:
+         specifier: ^1.66.8
+         version: 1.66.8
+@@ -473,6 +476,11 @@ packages:
+   '@jridgewell/trace-mapping@0.3.31':
+     resolution: {integrity: sha512-zzNR+SdQSDJzc8joaeP8QQoCQr8NuYx2dIIytl1QeBEZHJ9uW6hebsrYgbz8hJwUQao3TWCMtmfV8Nu1twOLAw==}
+ 
++  '@mediabunny/aac-encoder@1.66.8':
++    resolution: {integrity: sha512-5hmiSA0KRHbQh8K+xvVBIjzfLQUckiNPpv8Kw9DQ7tbj0xZlTHsx9VMblF11afxnHjcsYdIHQRh+MV5djPbFCA==}
++    peerDependencies:
++      mediabunny: ^1.0.0
++
+   '@next/env@16.5.3':
+     resolution: {integrity: sha512-nbG6LWUHzmaOmclRdHMWDlSUXqnCcYGlnDjSWCWt5YeuKNsRec3GQaBuG6mdK1lDYPnGTm6eurl7qbI4rwadwA==}
+ 
+@@ -3619,6 +3627,10 @@ snapshots:
+       '@jridgewell/resolve-uri': 3.1.3
+       '@jridgewell/sourcemap-codec': 1.6.0
+ 
++  '@mediabunny/aac-encoder@1.66.8(mediabunny@1.66.8)':
++    dependencies:
++      mediabunny: 1.66.8
++
+   '@next/env@16.5.3': {}
+ 
+   '@next/eslint-plugin-next@16.5.3(eslint@9.39.5(jiti@2.7.0))':
+@@ -5160,8 +5172,8 @@ snapshots:
+       '@next/eslint-plugin-next': 16.5.3(eslint@9.39.5(jiti@2.7.0))
+       eslint: 9.39.5(jiti@2.7.0)
+       eslint-import-resolver-node: 0.3.10
+-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
+-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
++      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
+       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
+       eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5(jiti@2.7.0))
+@@ -5185,7 +5197,7 @@ snapshots:
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
+     dependencies:
+       '@nolyfill/is-core-module': 1.0.39
+       debug: 4.4.3
+@@ -5196,21 +5208,21 @@ snapshots:
+       tinyglobby: 0.2.17
+       unrs-resolver: 1.13.0
+     optionalDependencies:
+-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
+     dependencies:
+       debug: 3.2.7
+     optionalDependencies:
+       eslint: 9.39.5(jiti@2.7.0)
+       eslint-import-resolver-node: 0.3.10
+-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
++      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
+     dependencies:
+       '@rtsao/scc': 1.1.0
+       array-includes: 3.2.1
+@@ -5221,7 +5233,7 @@ snapshots:
+       doctrine: 2.1.0
+       eslint: 9.39.5(jiti@2.7.0)
+       eslint-import-resolver-node: 0.3.10
+-      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+       hasown: 2.0.4
+       is-core-module: 2.19.0
+       is-glob: 4.0.3
