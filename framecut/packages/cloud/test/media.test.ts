@@ -1,0 +1,160 @@
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { FLICKS_PER_SECOND } from '@framecut/core';
+import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
+import { createFfprobe, validateMedia } from '../src';
+
+const VIDEO = '-f lavfi -i testsrc=s=320x180:r=30:d=1 -f lavfi -i sine=d=1';
+const H264 = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac';
+
+/** Archivos de verdad, creados con FFmpeg al empezar. */
+const RECIPES: [name: string, arguments_: string][] = [
+  ['video.mp4', `${VIDEO} ${H264}`],
+  ['girado.mp4', '-display_rotation 90 -i video.mp4 -c copy'],
+  [
+    'anamorfico.mp4',
+    '-f lavfi -i testsrc=s=720x576:d=1,setsar=64/45 -c:v libx264 -pix_fmt yuv420p',
+  ],
+  ['musica.mp3', '-f lavfi -i sine=d=2'],
+  ['musica.m4a', '-f lavfi -i sine=d=2 -c:a aac'],
+  ['musica.wav', '-f lavfi -i sine=d=2'],
+  ['musica.flac', '-f lavfi -i sine=d=2'],
+  ['musica.ogg', '-f lavfi -i sine=d=2 -c:a libopus'],
+  ['musica.aac', '-f lavfi -i sine=d=2'],
+  ['foto.png', '-f lavfi -i testsrc=s=64x48 -frames:v 1'],
+  ['foto.jpg', '-f lavfi -i testsrc=s=64x48 -frames:v 1'],
+  ['foto.webp', '-f lavfi -i testsrc=s=64x48 -frames:v 1'],
+  ['animado.gif', '-f lavfi -i testsrc=s=64x48:d=1'],
+  ['antiguo.mp4', `${VIDEO} -c:v mpeg4 -c:a aac`],
+];
+
+describe.skipIf(!inject('ffprobe'))('análisis de archivos con ffprobe', () => {
+  let folder: string;
+  const probe = createFfprobe();
+
+  beforeAll(() => {
+    folder = mkdtempSync(join(tmpdir(), 'framecut-medios-'));
+    for (const [name, recipe] of RECIPES) {
+      execFileSync('ffmpeg', ['-v', 'error', '-y', ...recipe.split(' '), name], { cwd: folder });
+    }
+    // Una grabación del navegador: escrita sin poder volver atrás, así que no lleva duración.
+    const live = `-v error ${VIDEO} -c:v libvpx -c:a libopus -live 1 -f webm pipe:1`;
+    writeFileSync(join(folder, 'grabacion.webm'), execFileSync('ffmpeg', live.split(' ')));
+    const video = readFileSync(join(folder, 'video.mp4'));
+    writeFileSync(join(folder, 'cortado.mp4'), video.subarray(0, video.length / 2));
+    writeFileSync(
+      join(folder, 'cortada.png'),
+      readFileSync(join(folder, 'foto.png')).subarray(0, 40),
+    );
+    writeFileSync(join(folder, 'lista.mp4'), '#EXTM3U\n#EXTINF:1,\nhttp://127.0.0.1/x.ts\n');
+    writeFileSync(join(folder, 'concat.mp4'), "ffconcat version 1.0\nfile '/etc/passwd'\n");
+    writeFileSync(join(folder, 'dibujo.png'), '<svg xmlns="http://www.w3.org/2000/svg"/>');
+    writeFileSync(join(folder, 'vacio.mp4'), '');
+  });
+  afterAll(() => {
+    rmSync(folder, { recursive: true });
+  });
+
+  const validate = (
+    name: string,
+    options: { maxSeconds?: number; expectedBytes?: number } = {},
+  ) => {
+    const path = join(folder, name);
+    const bytes = statSync(path).size;
+    const head = readFileSync(path).subarray(0, 64);
+    return validateMedia(
+      { path, head, bytes, expectedBytes: bytes, maxSeconds: 60, ...options },
+      probe,
+    );
+  };
+
+  it('describe un vídeo con la forma del documento', async () => {
+    expect(await validate('video.mp4')).toEqual({
+      ok: true,
+      contentType: 'video/mp4',
+      media: {
+        kind: 'video',
+        bytes: statSync(join(folder, 'video.mp4')).size,
+        duration: FLICKS_PER_SECOND,
+        width: 320,
+        height: 180,
+        averageFrameRate: 30,
+        videoCodec: 'h264',
+        audio: { codec: 'aac', channels: 1, sampleRate: 44100 },
+      },
+    });
+  });
+
+  it('aplica el giro y la proporción de píxel', async () => {
+    expect(await validate('girado.mp4')).toMatchObject({ media: { width: 180, height: 320 } });
+    expect(await validate('anamorfico.mp4')).toMatchObject({ media: { width: 1024, height: 576 } });
+  });
+
+  it('mide una grabación del navegador que no declara su duración', async () => {
+    const result = await validate('grabacion.webm');
+    if (!result.ok || result.media.kind !== 'video') throw new Error('Tenía que ser un vídeo');
+    expect(result.media.duration / FLICKS_PER_SECOND).toBeCloseTo(1, 1);
+    expect(await validate('grabacion.webm', { maxSeconds: 0.5 })).toMatchObject({
+      reason: 'too-long',
+    });
+  });
+
+  it.each([
+    ['musica.mp3', 'audio/mpeg'],
+    ['musica.m4a', 'audio/mp4'],
+    ['musica.wav', 'audio/wav'],
+    ['musica.flac', 'audio/flac'],
+    ['musica.ogg', 'audio/ogg'],
+    ['musica.aac', 'audio/aac'],
+  ])('%s es sonido', async (name, contentType) => {
+    const result = await validate(name);
+    expect(result).toMatchObject({ ok: true, contentType, media: { kind: 'audio' } });
+  });
+
+  it.each(['foto.png', 'foto.jpg', 'foto.webp', 'animado.gif'])('%s es imagen', async (name) => {
+    const media = { kind: 'image', width: 64, height: 48 };
+    expect(await validate(name)).toMatchObject({ ok: true, media });
+  });
+
+  it.each([
+    ['lista.mp4', 'unsupported-format'],
+    ['concat.mp4', 'unsupported-format'],
+    ['dibujo.png', 'unsupported-format'],
+    ['vacio.mp4', 'unsupported-format'],
+    ['antiguo.mp4', 'unsupported-codec'],
+    ['cortado.mp4', 'damaged'],
+    ['cortada.png', 'damaged'],
+  ])('%s se rechaza: %s', async (name, reason) => {
+    expect(await validate(name)).toEqual({ ok: false, reason });
+  });
+
+  it('aplica duración y tamaño', async () => {
+    expect(await validate('video.mp4', { maxSeconds: 0.5 })).toMatchObject({ reason: 'too-long' });
+    const wrong = await validate('video.mp4', { expectedBytes: 5 });
+    expect(wrong).toMatchObject({ reason: 'size-mismatch' });
+  });
+
+  it('una lista de reproducción no se abre ni pidiéndoselo a ffprobe', async () => {
+    expect(await probe.inspect(join(folder, 'lista.mp4'), 'mov', false)).toBeUndefined();
+    expect(await probe.inspect(join(folder, 'concat.mp4'), 'mov', false)).toBeUndefined();
+  });
+
+  it('corta un proceso que no termina, sin intérprete y sin las claves del entorno', async () => {
+    const script = join(folder, 'lento.sh');
+    writeFileSync(script, `#!/bin/sh\nenv > "${folder}/entorno"\nexec sleep 30\n`, { mode: 0o755 });
+    process.env['R2_SECRET_ACCESS_KEY'] = 'no-debe-verse';
+    const started = Date.now();
+    const slow = createFfprobe({ binary: script, timeoutMs: 300 });
+    expect(await slow.inspect('$(touch x); y', 'mov', false)).toBeUndefined();
+    delete process.env['R2_SECRET_ACCESS_KEY'];
+    expect(Date.now() - started).toBeLessThan(5000);
+    expect(readFileSync(join(folder, 'entorno'), 'utf8')).not.toContain('no-debe-verse');
+  });
+
+  it('si falta ffprobe es un error del servidor, no un archivo dañado', async () => {
+    const absent = createFfprobe({ binary: join(folder, 'no-existe') });
+    await expect(absent.inspect(join(folder, 'video.mp4'), 'mov', false)).rejects.toThrow('ENOENT');
+  });
+});

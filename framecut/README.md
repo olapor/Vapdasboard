@@ -8,6 +8,8 @@ efectos, fundidos y animaciones; reproducir el resultado con sonido, y exportarl
 se guarda solo. El vídeo se crea en el propio dispositivo, con la pestaña abierta, y su velocidad depende de él. Los
 proyectos se guardan únicamente en el navegador donde se crean. Solo se ha probado en Chromium.
 
+La nube está preparada pero sin conectar: [puesta en marcha](./docs/puesta-en-marcha-nube.md).
+
 La arquitectura, las fases y las decisiones pendientes están en [ARCHITECTURE.md](./ARCHITECTURE.md).
 
 ## Desarrollo

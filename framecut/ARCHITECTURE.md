@@ -69,7 +69,9 @@ framecut/
 │  │     ├─ time.ts         Unidad de tiempo y frecuencias de imagen
 │  │     ├─ project/        Esquema validado, creación, migraciones de versión
 │  │     └─ commands/       Comandos e historial (deshacer/rehacer)
-│  └─ engine/               Leer, componer, mezclar y exportar sobre WebCodecs y WebGL2. Sin React
+│  ├─ engine/               Leer, componer, mezclar y exportar sobre WebCodecs y WebGL2. Sin React
+│  └─ cloud/                Lógica de servidor: R2, análisis de archivos, planes y Stripe
+├─ supabase/migrations/     Tablas, RLS y funciones de Postgres
 ├─ apps/
 │  └─ web/                  Aplicación Next.js
 │     ├─ src/app/           Rutas (solo composición, sin lógica)
@@ -80,11 +82,10 @@ framecut/
 │     └─ e2e/               Pruebas Playwright
 │
 │  Previsto, todavía no existe:
-├─ apps/render-worker/      Fase 6. Servicio Node + FFmpeg nativo en contenedor
-└─ supabase/                Fase 7. Migraciones SQL, políticas RLS y sus pruebas
+└─ apps/render-worker/      Fase 6. Servicio Node + FFmpeg nativo en contenedor
 ```
 
-Regla de dependencias: `web → engine → core` y `render-worker → engine → core`. Nunca al revés.
+Regla de dependencias: `web → engine → core`, `render-worker → engine → core` y `cloud → core`. Nunca al revés.
 
 ### Rutas
 
@@ -112,7 +113,8 @@ Regla de dependencias: `web → engine → core` y `render-worker → engine →
 | Mediabunny (MPL-2.0)    | Leer y escribir MP4/MOV/WebM | 2    | TypeScript puro sobre WebCodecs; lee por fragmentos sin cargar el archivo entero                        |
 | Vite (solo desarrollo)  | Banco de pruebas             | 4    | Compila el motor en una página vacía para comprobar píxeles; no llega a producción. Ya venía con Vitest |
 | @mediabunny/aac-encoder | AAC al exportar              | 6    | Chrome de Linux y Firefox no codifican AAC. MPL-2.0; lleva dentro el codificador de FFmpeg (LGPL-2.1)   |
-| Supabase, SDK S3        | Cuentas, R2                  | 7    | Requisito                                                                                               |
+| Supabase                | Cuentas                      | 7    | Requisito                                                                                               |
+| `pg` (solo desarrollo)  | Pruebas de base de datos     | 7    | Contra un Postgres temporal. R2 y Stripe se usan sin SDK: basta firmar peticiones                       |
 | Stripe                  | Pagos                        | 8    | Requisito                                                                                               |
 
 **FFmpeg.wasm no está en la lista.** Es lento, está limitado por la memoria de la pestaña y distribuir x264
@@ -206,22 +208,39 @@ la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 
 ### 6.3 Base de datos (Fase 7)
 
-| Tabla               | Campos principales                                                      | Escritura                        |
-| ------------------- | ----------------------------------------------------------------------- | -------------------------------- |
-| `profiles`          | `user_id`, nombre                                                       | Usuario                          |
-| `projects`          | `id`, `owner_id`, `name`, `revision`, fechas                            | Usuario                          |
-| `project_documents` | `project_id`, `document jsonb`, `revision`                              | Usuario, con control de revisión |
-| `project_versions`  | copias periódicas para recuperación                                     | Servidor                         |
-| `assets`            | `owner_id`, `r2_key`, `bytes`, `sha256`, `probe jsonb`, `status`        | Servidor                         |
-| `asset_variants`    | `asset_id`, `kind` (proxy, miniatura, onda), `r2_key`                   | Servidor                         |
-| `render_jobs`       | `status`, `progress`, `attempts`, `document jsonb`, `settings`, `error` | Servidor                         |
-| `subscriptions`     | `stripe_customer_id`, `plan`, `status`, `period_end`                    | Webhook                          |
-| `usage_ledger`      | apuntes de bytes y segundos de render, solo inserción                   | Servidor                         |
-| `stripe_events`     | `event_id` único, para procesar cada evento una vez                     | Webhook                          |
+Construida y probada en local contra Postgres; la aplicación todavía no la usa. SQL en `supabase/migrations`.
 
-RLS activado en todas, con denegación por defecto. El usuario solo lee sus filas. Las tablas marcadas «Servidor» y
-«Webhook» no tienen política de escritura para clientes: solo escribe la clave de servicio, que nunca sale
-del servidor. `render_jobs` guarda una copia del documento: seguir editando no altera un render en curso.
+| Tabla               | Contenido                                                                     | Escribe                         |
+| ------------------- | ----------------------------------------------------------------------------- | ------------------------------- |
+| `profiles`          | Una por usuario de `auth.users`. Las demás cuelgan de ella                    | Usuario, solo su nombre         |
+| `projects`          | Resumen para el listado, copiado del documento al guardar                     | `create_project`, `save_project` |
+| `project_documents` | `document jsonb` y `revision`                                                 | Las mismas                      |
+| `project_versions`  | Copias: las 10 últimas y una diaria durante 30 días                           | `save_project`                  |
+| `assets`            | Archivo, estado (`reserved → uploading → processing → ready` o `rejected`), análisis | Servidor                 |
+| `asset_variants`    | Proxy, miniatura y onda. No descuentan cuota                                  | Servidor                        |
+| `project_assets`    | Qué proyectos usan cada archivo                                               | Funciones de proyecto           |
+| `plans`             | Límites como datos, marcados `provisional`                                    | Propietario                     |
+| `stripe_customers`  | Cuenta de cada cliente de Stripe                                              | Servidor                        |
+| `subscriptions`     | Una fila por suscripción de Stripe, no por cuenta                             | Webhook                         |
+| `stripe_events`     | Eventos procesados, sin su contenido                                          | Webhook                         |
+| `usage_ledger`      | Apuntes de bytes y segundos de render. Ni siquiera su dueño los modifica      | Servidor                        |
+| `storage_deletions` | Objetos de R2 por borrar. Sobrevive a la cuenta                               | Disparadores                    |
+| `render_jobs`       | Cola de exportación, con copia del documento. En su propia migración          | Servidor                        |
+
+- **Cerrado por defecto.** RLS en todas, y las migraciones retiran los permisos que Supabase concede de serie a cada
+  objeto nuevo: una tabla o función sin `grant` expreso no la usa nadie, tampoco la clave de servidor.
+- **Los clientes no escriben en tablas**, llaman a funciones que toman la identidad de `auth.uid()`. Las de servidor
+  reciben `p_owner` y solo las ejecuta `service_role`. Los auxiliares están en el esquema `private`, que la API no publica.
+- **La clave de proyectos y archivos es (dueño, id)**, porque los ids nacen en el navegador. Las claves ajenas llevan
+  siempre el dueño: relacionar filas de dos cuentas es imposible, no solo está prohibido.
+- **Guardar** compara la revisión con la fila bloqueada. Los errores previstos usan SQLSTATE `PTxyz`, que PostgREST
+  convierte en el estado HTTP, y un código estable como mensaje.
+- **Cuotas.** Reservar bloquea la fila del perfil, así que las peticiones de una cuenta van en fila. Lo ocupado se suma de
+  los propios archivos y no puede desviarse. Una subida abandonada caduca a las 24 horas.
+- **Minutos de render.** `reserve_render_seconds(dueño, id del trabajo, segundos)` va en la transacción que encola el
+  trabajo; `settle_…` o `release_…`, en la que lo deja en un estado final. Repetirlas no tiene efecto.
+- **Borrado.** Un archivo se elimina con el último proyecto que lo usa. Cada fila borrada anota su objeto en la cola. Una cuenta con
+  una suscripción viva no se puede borrar: se le seguiría cobrando.
 
 ### 6.4 Archivos importados (Fase 2)
 
@@ -365,16 +384,22 @@ conecta a usuarios reales al cerrar la Fase 7.
 
 ## 11. SaaS y seguridad (Fases 7, 8 y 10)
 
-- **Subidas.** El cliente pide permiso → el servidor comprueba sesión, plan, tamaño y cuota → devuelve URL firmada
-  de corta duración, para una clave generada por el servidor y con el tamaño incluido en la firma → el cliente sube a R2 → el servidor contrasta el tamaño real y un worker analiza el contenido con
-  `ffprobe`, aislado y con tiempo límite. Hasta entonces el recurso no se puede usar. La extensión y el tipo
-  declarado no se consideran fiables.
-- **Descargas** solo con URL firmada y tras comprobar la propiedad. El bucket no es público.
+El código de servidor está en `packages/cloud`, sin Next ni React. Un empaquetado para el navegador que lo importe falla.
+
+- **Subidas.** El cliente pide permiso → el servidor comprueba sesión y proyecto, y reserva la cuota → abre una subida multiparte con una clave
+  aleatoria → firma cada parte durante 15 minutos, con su tamaño exacto → el cliente envía las partes a R2 → el servidor
+  la cierra y contrasta el tamaño real → un proceso deduce el tipo de los bytes y analiza el contenido con `ffprobe`. Hasta entonces el recurso
+  no se puede usar. Todas son multiparte, también las pequeñas: al cancelarla dejan de valer las URL ya entregadas.
+- **Descargas** solo con URL firmada de 10 minutos y tras comprobar la propiedad. El bucket no es público, y el tipo que recibe el
+  navegador es el comprobado, no el declarado.
+- **`ffprobe`** se ejecuta sin intérprete de órdenes, con un único lector permitido, solo el protocolo `file`, tiempo y
+  salida limitados y sin heredar las claves del entorno. HEIC se rechaza: FFmpeg 6 no lo puede comprobar.
 - **FFmpeg procesa entrada hostil**: contenedor sin privilegios, sin red durante el proceso, protocolos
   restringidos a `file`, y límites de CPU, memoria y tiempo.
-- **Stripe**: Checkout y portal alojados. El plan cambia únicamente por webhook con firma verificada e idempotente;
+- **Stripe**: Checkout y portal alojados. El plan cambia únicamente por webhook con firma verificada e idempotente. Un evento
+  atrasado no pisa a uno posterior, y si dos del mismo segundo se contradicen se pregunta a Stripe;
   la página de «pago correcto» no concede nada.
-- **Planes** Free, Creator, Pro y Studio como configuración en servidor (almacenamiento, minutos, resolución,
+- **Planes** Free, Creator, Pro y Studio como filas de la tabla `plans` (almacenamiento, minutos, resolución,
   duración). Los valores se deciden en la Fase 8.
 - **Cabeceras** básicas desde la Fase 1; CSP completa con nonce en la Fase 10.
 
@@ -416,7 +441,10 @@ navegador. El núcleo no contiene textos de interfaz: devuelve identificadores q
 | Motor (F2–F6)            | Vitest + Playwright       | Archivos generados con FFmpeg: códec, FPS variable, rotación, sin audio, corruptos                     |
 | Previsualización (F4–F5) | Playwright                | Píxeles de cada ajuste, efecto y transición; volumen, cortes y sincronía medidos en la salida de audio |
 | Exportación (F6)         | Playwright + `ffprobe`    | Duración, FPS y códec exactos; fotogramas comparados con la previsualización                           |
-| Servidor (F7–F8)         | pgTAP, Stripe CLI         | Usuario A no accede a nada de B; webhooks repetidos, desordenados o falsos                             |
+| Servidor (F7–F8)         | Vitest + Postgres real    | Usuario A no accede a nada de B; webhooks repetidos, desordenados o falsos                             |
+
+Las pruebas de `packages/cloud` levantan su propio Postgres (`/usr/lib/postgresql` o `PG_BIN`) y usan FFmpeg. Si falta alguno, se
+omiten con un aviso; con `FRAMECUT_REQUIRE_SERVICES=1`, fallan. R2 se sustituye por un servidor local que comprueba las firmas.
 
 `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.
 Chromium es el único navegador probado hasta ahora; Safari y Firefox están pendientes y son

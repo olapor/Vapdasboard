@@ -127,7 +127,9 @@ function canonicalHeaders(headers: Readonly<Record<string, string>>) {
   const entries = Object.entries(headers).sort(([a], [b]) => compare(a, b));
   return {
     names: entries.map(([name]) => name).join(';'),
-    block: entries.map(([name, value]) => `${name}:${value.trim().replace(/\s+/g, ' ')}\n`).join(''),
+    block: entries
+      .map(([name, value]) => `${name}:${value.trim().replace(/\s+/g, ' ')}\n`)
+      .join(''),
   };
 }
 

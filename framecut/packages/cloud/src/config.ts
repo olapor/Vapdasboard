@@ -19,7 +19,10 @@ const databaseSchema = z.object({
 
 const storageSchema = z.object({
   R2_ACCOUNT_ID: required.regex(/^[0-9a-f]{32}$/, 'debe tener 32 cifras hexadecimales'),
-  R2_BUCKET: required.regex(/^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/, 'no es un nombre de bucket válido'),
+  R2_BUCKET: required.regex(
+    /^[a-z0-9][a-z0-9-]{1,61}[a-z0-9]$/,
+    'no es un nombre de bucket válido',
+  ),
   R2_ACCESS_KEY_ID: required,
   R2_SECRET_ACCESS_KEY: required,
 });
@@ -38,7 +41,11 @@ const stripeSchema = z
     STRIPE_PRICES_STUDIO: prices,
   })
   .superRefine((env, context) => {
-    const all = [...env.STRIPE_PRICES_CREATOR, ...env.STRIPE_PRICES_PRO, ...env.STRIPE_PRICES_STUDIO];
+    const all = [
+      ...env.STRIPE_PRICES_CREATOR,
+      ...env.STRIPE_PRICES_PRO,
+      ...env.STRIPE_PRICES_STUDIO,
+    ];
     if (new Set(all).size === all.length) return;
     context.addIssue({
       code: 'custom',
@@ -120,7 +127,9 @@ function publicSecrets(env: Environment): string[] {
   return Object.entries(env).flatMap(([name, raw]) => {
     const value = raw?.trim();
     if (!name.startsWith('NEXT_PUBLIC_') || !value) return [];
-    return SECRET_PREFIX.test(value) || secrets.has(value) || isServiceRoleToken(value) ? [name] : [];
+    return SECRET_PREFIX.test(value) || secrets.has(value) || isServiceRoleToken(value)
+      ? [name]
+      : [];
   });
 }
 

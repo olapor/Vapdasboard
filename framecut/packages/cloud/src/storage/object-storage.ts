@@ -124,7 +124,11 @@ export function createObjectStorage({
     },
 
     async abortUpload(key, uploadId) {
-      await send('cancelar subida', { method: 'DELETE', url: locate(key, { uploadId }) }, { mayBeMissing: true });
+      await send(
+        'cancelar subida',
+        { method: 'DELETE', url: locate(key, { uploadId }) },
+        { mayBeMissing: true },
+      );
     },
 
     signUpload({ key, bytes, contentType }) {
@@ -157,7 +161,11 @@ export function createObjectStorage({
     },
 
     async size(key) {
-      const { response } = await send('medir objeto', { method: 'HEAD', url: locate(key) }, { mayBeMissing: true });
+      const { response } = await send(
+        'medir objeto',
+        { method: 'HEAD', url: locate(key) },
+        { mayBeMissing: true },
+      );
       if (response.status === 404) return undefined;
       const length = Number(response.headers.get('content-length') ?? Number.NaN);
       if (!Number.isSafeInteger(length)) {
