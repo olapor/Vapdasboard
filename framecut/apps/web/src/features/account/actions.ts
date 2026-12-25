@@ -7,7 +7,8 @@ import type { User } from '@supabase/supabase-js';
 import { requireAccounts } from '@/server/cloud';
 import { safeDestination } from '@/server/safe-destination';
 import { currentUser, sessionClient } from '@/server/session';
-import { createAnonymousClient, SESSION_COOKIE } from '@/server/supabase';
+import { createAdminClient, createAnonymousClient, SESSION_COOKIE } from '@/server/supabase';
+import { afterCleanup } from '@/server/maintenance';
 import { hasPassword } from './user';
 import { describeAuthError, revealsAccount } from './auth-error';
 import type { AccountErrorCode } from './auth-error';
@@ -130,6 +131,36 @@ export async function signOut(): Promise<void> {
   if (error) console.error(`Cierre de sesión: ${error.code ?? error.name}`);
   await forgetSession();
   redirect('/');
+}
+
+/**
+ * Borra la cuenta y todo lo que tiene en la nube. La base de datos lo impide si hay una suscripción viva:
+ * se le seguiría cobrando.
+ */
+export async function deleteAccount(_: FormState, form: FormData): Promise<FormState> {
+  const user = await requireUser();
+  const confirmation = text(form, 'confirmation');
+  if (hasPassword(user)) {
+    const wrong = await checkPassword(user, confirmation);
+    if (wrong) return { error: wrong };
+  } else if (confirmation.trim().toLowerCase() !== user.email?.toLowerCase()) {
+    return { error: 'confirmEmail' };
+  }
+  const { data: live, error: unreadable } = await (
+    await sessionClient()
+  )
+    .from('subscriptions')
+    .select('status')
+    .not('status', 'in', '(canceled,incomplete_expired)')
+    .limit(1);
+  if (unreadable) return { error: 'unavailable' };
+  if (live.length > 0) return { error: 'subscription' };
+
+  const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
+  if (error) return { error: describeAuthError(error) };
+  afterCleanup();
+  await forgetSession();
+  redirect('/entrar?aviso=borrada');
 }
 
 async function requireUser(): Promise<User> {

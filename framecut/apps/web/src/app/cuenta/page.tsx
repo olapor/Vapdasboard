@@ -1,38 +1,76 @@
 import type { Metadata } from 'next';
+import type { ReactNode } from 'react';
 import { redirect } from 'next/navigation';
+import { DeleteAccount, NameForm } from '@/features/account/account-forms';
 import { AccountShell } from '@/features/account/account-shell';
 import { AccountsOff } from '@/features/account/accounts-off';
 import { signOut } from '@/features/account/actions';
 import { ChangePasswordForm } from '@/features/account/auth-forms';
 import { Flash } from '@/features/account/flash';
 import { SubmitButton } from '@/features/account/form-parts';
+import { readUsage, UsageSection } from '@/features/account/usage';
 import { hasPassword } from '@/features/account/user';
 import { getMessages } from '@/i18n/server';
 import { cloudConfig } from '@/server/cloud';
-import { currentUser } from '@/server/session';
+import { currentUser, sessionClient } from '@/server/session';
 
 export async function generateMetadata(): Promise<Metadata> {
   return { title: (await getMessages()).account.title };
+}
+
+async function readName(userId: string): Promise<string> {
+  const { data, error } = await (
+    await sessionClient()
+  )
+    .from('profiles')
+    .select('display_name')
+    .eq('user_id', userId)
+    .single<{ display_name: string | null }>();
+  if (error) throw new Error(`No se pudo leer el perfil (${error.code})`);
+  return data.display_name ?? '';
+}
+
+function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <section className="flex flex-col gap-4 rounded-box bg-panel p-5">
+      <h2 className="text-lg font-semibold font-wide">{title}</h2>
+      {children}
+    </section>
+  );
 }
 
 export default async function AccountPage({ searchParams }: PageProps<'/cuenta'>) {
   if (!cloudConfig().accounts) return <AccountsOff />;
   const user = await currentUser();
   if (!user) redirect('/entrar?seguir=/cuenta');
-  const t = await getMessages();
+  const [t, name, account] = await Promise.all([getMessages(), readName(user.id), readUsage()]);
+  const password = hasPassword(user);
+  const email = user.email ?? '';
   return (
-    <AccountShell title={t.account.title}>
+    <AccountShell title={t.account.title} wide>
       <Flash code={(await searchParams).aviso} />
-      <p className="text-base break-words">{user.email}</p>
-      {hasPassword(user) && (
-        <section className="flex flex-col gap-4">
-          <h2 className="text-lg font-semibold">{t.account.changePassword}</h2>
-          <ChangePasswordForm />
-        </section>
-      )}
-      <form action={signOut}>
-        <SubmitButton variant="secondary">{t.account.signOut}</SubmitButton>
-      </form>
+      <div className="grid items-start gap-4 md:grid-cols-2">
+        <Section title={t.account.profile}>
+          <dl>
+            <dt className="mb-1.5 font-medium">{t.account.email}</dt>
+            <dd className="text-base break-words">{email}</dd>
+          </dl>
+          <NameForm name={name} />
+          <form action={signOut}>
+            <SubmitButton variant="secondary">{t.account.signOut}</SubmitButton>
+          </form>
+        </Section>
+        <Section title={`${t.account.plan}: ${t.account.planNames[account.plan.id]}`}>
+          <UsageSection {...account} />
+        </Section>
+        <Section title={t.account.security}>
+          {password ? <ChangePasswordForm /> : <p>{t.account.googleOnly}</p>}
+        </Section>
+        <Section title={t.account.deleteTitle}>
+          <p className="text-muted">{t.account.deleteBody}</p>
+          <DeleteAccount email={email} password={password} />
+        </Section>
+      </div>
     </AccountShell>
   );
 }
