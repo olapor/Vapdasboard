@@ -14,6 +14,11 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@framecut/core'],
+  experimental: {
+    // Al fundir módulos, Turbopack repite los de mediabunny en varios trozos. Sus clases quedan
+    // duplicadas, sus `instanceof` fallan y ningún vídeo se puede leer.
+    turbopackScopeHoisting: false,
+  },
   headers: () => Promise.resolve([{ source: '/:path*', headers: securityHeaders }]),
 };
 

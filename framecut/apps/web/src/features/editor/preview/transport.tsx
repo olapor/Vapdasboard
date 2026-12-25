@@ -26,6 +26,7 @@ export function TransportControls({ className }: { className?: string }) {
   const playing = useEditor((state) => state.playing);
   const muted = useStore(playback.store, (state) => state.muted);
   const ready = useStore(playback.store, (state) => state.engine === 'ready');
+  const held = useStore(playback.store, (state) => state.held);
   const duration = useDocument(projectDuration);
   const atStart = useEditor((state) => state.playhead === 0);
   const atEnd = useEditor((state) => state.playhead === duration);
@@ -51,8 +52,8 @@ export function TransportControls({ className }: { className?: string }) {
       </IconButton>
       <IconButton
         label={playing ? t.monitor.pause : t.monitor.play}
-        hint={hint('play-pause')}
-        aria-disabled={!playing && (duration === 0 || !ready)}
+        hint={held ? t.monitor.held : hint('play-pause')}
+        aria-disabled={!playing && (duration === 0 || !ready || held)}
         onClick={playback.toggle}
       >
         {playing ? (

@@ -1,0 +1,10 @@
+{
+  "name": "FRAMECUT",
+  "image": "mcr.microsoft.com/devcontainers/javascript-node:22",
+  "postCreateCommand": "npm install -g pnpm@10.28 && cd framecut && pnpm install --frozen-lockfile && pnpm --filter @framecut/web build",
+  "postAttachCommand": "cd framecut && pnpm --filter @framecut/web start --port 3000",
+  "forwardPorts": [3000],
+  "portsAttributes": {
+    "3000": { "label": "FRAMECUT", "onAutoForward": "openBrowser" }
+  }
+}

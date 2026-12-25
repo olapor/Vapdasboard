@@ -215,6 +215,7 @@ export const en: Messages = {
     unsupported:
       'This browser can’t show the preview because it lacks WebGL 2. Update it or try another one.',
     failed: 'The preview has stopped working. Your project is safe.',
+    held: 'Available when the export finishes',
     soundBlocked:
       'Can’t play: the browser won’t let this page use the sound output. Check your speakers and try again.',
     problems: {
@@ -338,6 +339,92 @@ export const en: Messages = {
     hint: 'If a clip has no media left beyond the cut, its image freezes during the transition.',
     crossfadeHint: 'If a clip has no sound left beyond the cut, its fade ends at the cut itself.',
     remove: 'Remove transition',
+  },
+
+  export: {
+    action: 'Export',
+    button: {
+      idle: 'Export',
+      running: 'Exporting',
+      done: 'Video ready',
+      failed: 'Export failed',
+    },
+    titles: {
+      idle: 'Export video',
+      running: 'Exporting video',
+      done: 'Video ready',
+      failed: 'Could not export',
+    },
+    empty:
+      'This project is empty, so there is nothing to export. Add a clip or some text to the timeline.',
+    noEncoder:
+      'This browser cannot create H.264 video, so you cannot export here. Try a recent version of Chrome, Edge or Safari.',
+    resolution: 'Resolution',
+    projectSize: (size: string) => `${size} (project)`,
+    unavailable: (size: string) => `${size} (not available)`,
+    quality: 'Quality',
+    qualities: {
+      high: 'High',
+      balanced: 'Recommended',
+      light: 'Light',
+      custom: 'Custom',
+    },
+    megabits: (value: string) => `${value} Mbps`,
+    bitrate: 'Video bitrate (Mbps)',
+    bitrateError: (min: string, max: string) => `Enter a bitrate between ${min} and ${max} Mbps.`,
+    unsupported: (size: string, fps: string) =>
+      `This device cannot encode ${size} at ${fps} with that bitrate. Lower one of the three.`,
+    duration: 'Duration',
+    estimatedSize: 'Estimated size',
+    format: 'Format',
+    localNote: 'The video is created on this device. Your files are not sent anywhere.',
+    progress: 'Export progress',
+    frames: (done: string, total: string) => `${done} of ${total} frames`,
+    measuring: 'Estimating time…',
+    timeLeft: (time: string) => `About ${time} left`,
+    finishing: 'Finishing the file…',
+    runningNote:
+      'You can keep editing: changes do not affect this video. Playback is off in the meantime, and this tab has to stay open.',
+    cancel: 'Cancel export',
+    keepEditing: 'Keep editing',
+    deliveries: {
+      pending: 'Not saved yet',
+      saved: 'Saved where you chose',
+      downloaded: 'Sent to your downloads',
+      shared: 'Shared',
+    },
+    download: 'Save video',
+    share: 'Share',
+    shareFailed: 'Could not share it. Save the video and share it from there.',
+    another: 'Export again',
+    discard: 'Discard',
+    back: 'Back to settings',
+    errors: {
+      empty: () => 'The project is empty.',
+      'unsupported-video': () =>
+        'This device cannot encode H.264 with those settings. Try a lower resolution, frame rate or bitrate.',
+      'unsupported-audio': () =>
+        'The sound could not be prepared. Check your connection and try again.',
+      'graphics-unavailable': () =>
+        'This device does not have enough graphics memory for an image that size. Try a lower resolution.',
+      'graphics-lost': () =>
+        'The graphics card stopped responding during the export. Close other programs that use it and try again.',
+      'source-missing': (name: string) =>
+        `The file “${name}” is missing from this browser. Import it again or remove its clips.`,
+      'source-unreadable': (name: string) =>
+        `“${name}” cannot be read in full: it is damaged or this browser does not support it. The export stopped so you do not get an incomplete video.`,
+      'storage-full': () =>
+        'There is no space left to save the video. Free up some space, or lower the resolution or quality.',
+      'memory-limit': () =>
+        'This browser does not allow using the disk, as in some private windows, and only 256 MB fit in memory. Lower the quality or use a normal window.',
+      fonts: () =>
+        'The typeface used in your text could not be loaded. Check your connection and try again.',
+      failed: () => 'Something went wrong while creating the video. Your project is safe.',
+    },
+    leaveTitle: 'Leave without the video?',
+    leaveBody:
+      'An export is running or has not been saved. If you leave the project, it will be lost. The project itself is saved.',
+    leaveAction: 'Leave and discard',
   },
 
   inspector: {

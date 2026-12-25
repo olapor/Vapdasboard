@@ -1,6 +1,18 @@
-import { createAudioMixer, createCompositor, createSceneRenderer } from '@framecut/engine';
-import type { LayerImage } from '@framecut/engine';
-import type { AudioSegment, ClipLayer, FrameGraph, ProjectDocument } from '@framecut/core';
+import {
+  createAudioMixer,
+  createCompositor,
+  createSceneRenderer,
+  ExportError,
+  exportMp4,
+} from '@framecut/engine';
+import type { LayerImage, StreamTargetChunk } from '@framecut/engine';
+import type {
+  AudioSegment,
+  ClipLayer,
+  ExportSettings,
+  FrameGraph,
+  ProjectDocument,
+} from '@framecut/core';
 
 /**
  * Banco de pruebas del motor. Se compila aparte y se inyecta en una página vacía: no forma parte de
@@ -35,11 +47,15 @@ function readBack(canvas: OffscreenCanvas): Picture {
   if (!copy) throw new Error('Sin 2D');
   copy.drawImage(canvas, 0, 0);
   const { data } = copy.getImageData(0, 0, width, height);
+  return { width, height, base64: toBase64(data) };
+}
+
+function toBase64(data: Uint8Array | Uint8ClampedArray): string {
   let binary = '';
   for (let i = 0; i < data.length; i += 8192) {
     binary += String.fromCharCode(...data.subarray(i, i + 8192));
   }
-  return { width, height, base64: btoa(binary) };
+  return btoa(binary);
 }
 
 async function bitmap({ width, height, pixels }: TestImage): Promise<ImageBitmap> {
@@ -157,7 +173,71 @@ async function mix(
   return { left: left.flat(), right: right.flat(), problems };
 }
 
-const harness = { compose, composeAcrossLoss, renderTimes, mix };
+export interface ExportFaults {
+  /** Pierde el contexto gráfico al llegar a este fotograma. */
+  loseContextAt?: number;
+  /** Y lo devuelve al cabo de estos milisegundos. */
+  restoreAfter?: number;
+  /** El destino se queda sin espacio al pasar de estos bytes. */
+  diskBytes?: number;
+}
+
+/** Exporta en memoria. Devuelve el archivo, o el código del error y cómo ha quedado el destino. */
+async function exportVideo(
+  document: ProjectDocument,
+  settings: ExportSettings,
+  { loseContextAt, restoreAfter, diskBytes = Infinity }: ExportFaults = {},
+) {
+  let file = new Uint8Array(0);
+  let state = 'abierto';
+  const writable = new WritableStream<StreamTargetChunk>({
+    write({ data, position }) {
+      const end = position + data.byteLength;
+      if (end > diskBytes) throw new DOMException('', 'QuotaExceededError');
+      if (end > file.length) {
+        const grown = new Uint8Array(end);
+        grown.set(file);
+        file = grown;
+      }
+      file.set(data, position);
+    },
+    close: () => void (state = 'cerrado'),
+    abort: () => void (state = 'abortado'),
+  });
+  let context: WebGL2RenderingContext | undefined;
+  const { getContext } = OffscreenCanvas.prototype;
+  OffscreenCanvas.prototype.getContext = function (this: OffscreenCanvas, ...args: unknown[]) {
+    const result: unknown = Reflect.apply(getContext, this, args);
+    if (result instanceof WebGL2RenderingContext) context = result;
+    return result;
+  } as typeof getContext;
+  let reported = 0;
+  try {
+    await exportMp4({
+      document,
+      settings,
+      load,
+      writable,
+      onProgress(frames) {
+        reported++;
+        if (frames !== loseContextAt) return;
+        const extension = context?.getExtension('WEBGL_lose_context');
+        extension?.loseContext();
+        if (restoreAfter !== undefined) {
+          setTimeout(() => extension?.restoreContext(), restoreAfter);
+        }
+      },
+    });
+    return { state, reported, base64: toBase64(file) };
+  } catch (error) {
+    if (!(error instanceof ExportError)) throw error;
+    return { state, reported, code: error.code, detail: error.detail };
+  } finally {
+    OffscreenCanvas.prototype.getContext = getContext;
+  }
+}
+
+const harness = { compose, composeAcrossLoss, renderTimes, mix, exportVideo };
 export type Harness = typeof harness;
 
 declare global {

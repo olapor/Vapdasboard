@@ -223,6 +223,7 @@ export const es = {
     unsupported:
       'Este navegador no puede mostrar la vista previa porque le falta WebGL 2. Actualízalo o prueba con otro.',
     failed: 'La vista previa ha dejado de funcionar. Tu proyecto está a salvo.',
+    held: 'Disponible cuando termine la exportación',
     soundBlocked:
       'No se puede reproducir: el navegador no permite usar la salida de sonido. Comprueba tus altavoces y vuelve a intentarlo.',
     problems: {
@@ -348,6 +349,92 @@ export const es = {
     crossfadeHint:
       'Si a un clip no le queda sonido fuera del corte, su fundido termina en el propio corte.',
     remove: 'Quitar transición',
+  },
+
+  export: {
+    action: 'Exportar',
+    button: {
+      idle: 'Exportar',
+      running: 'Exportando',
+      done: 'Vídeo listo',
+      failed: 'Exportación fallida',
+    },
+    titles: {
+      idle: 'Exportar vídeo',
+      running: 'Exportando vídeo',
+      done: 'Vídeo listo',
+      failed: 'No se ha podido exportar',
+    },
+    empty:
+      'Este proyecto está vacío, así que no hay nada que exportar. Añade algún clip o un texto a la timeline.',
+    noEncoder:
+      'Este navegador no puede crear vídeo H.264, así que aquí no se puede exportar. Prueba con una versión reciente de Chrome, Edge o Safari.',
+    resolution: 'Resolución',
+    projectSize: (size: string) => `${size} (proyecto)`,
+    unavailable: (size: string) => `${size} (no disponible)`,
+    quality: 'Calidad',
+    qualities: {
+      high: 'Alta',
+      balanced: 'Recomendada',
+      light: 'Ligera',
+      custom: 'Personalizada',
+    },
+    megabits: (value: string) => `${value} Mb/s`,
+    bitrate: 'Bitrate de vídeo (Mb/s)',
+    bitrateError: (min: string, max: string) => `Escribe un bitrate entre ${min} y ${max} Mb/s.`,
+    unsupported: (size: string, fps: string) =>
+      `Este dispositivo no puede codificar ${size} a ${fps} con ese bitrate. Baja alguno de los tres.`,
+    duration: 'Duración',
+    estimatedSize: 'Tamaño estimado',
+    format: 'Formato',
+    localNote: 'El vídeo se crea en este dispositivo. Tus archivos no se envían a ningún sitio.',
+    progress: 'Progreso de la exportación',
+    frames: (done: string, total: string) => `${done} de ${total} fotogramas`,
+    measuring: 'Calculando el tiempo…',
+    timeLeft: (time: string) => `Quedan unos ${time}`,
+    finishing: 'Terminando el archivo…',
+    runningNote:
+      'Puedes seguir editando: los cambios no afectan a este vídeo. Mientras tanto no se puede reproducir, y hay que dejar esta pestaña abierta.',
+    cancel: 'Cancelar exportación',
+    keepEditing: 'Seguir editando',
+    deliveries: {
+      pending: 'Aún sin guardar',
+      saved: 'Guardado donde elegiste',
+      downloaded: 'Enviado a tus descargas',
+      shared: 'Compartido',
+    },
+    download: 'Guardar vídeo',
+    share: 'Compartir',
+    shareFailed: 'No se ha podido compartir. Guarda el vídeo y compártelo desde ahí.',
+    another: 'Exportar otra vez',
+    discard: 'Descartar',
+    back: 'Volver a los ajustes',
+    errors: {
+      empty: () => 'El proyecto está vacío.',
+      'unsupported-video': () =>
+        'Este dispositivo no puede codificar H.264 con esos ajustes. Prueba con menos resolución, menos fotogramas por segundo o menos bitrate.',
+      'unsupported-audio': () =>
+        'No se ha podido preparar el sonido. Comprueba la conexión y vuelve a intentarlo.',
+      'graphics-unavailable': () =>
+        'Este dispositivo no tiene memoria gráfica para una imagen de ese tamaño. Prueba con menos resolución.',
+      'graphics-lost': () =>
+        'La tarjeta gráfica ha dejado de responder a mitad de la exportación. Cierra otros programas que la usen y vuelve a intentarlo.',
+      'source-missing': (name: string) =>
+        `Falta el archivo «${name}» en este navegador. Vuelve a importarlo o quita sus clips.`,
+      'source-unreadable': (name: string) =>
+        `No se puede leer «${name}» entero: está dañado o este navegador no lo admite. Se ha parado para no exportar un vídeo incompleto.`,
+      'storage-full': () =>
+        'No queda espacio para guardar el vídeo. Libera espacio, o baja la resolución o la calidad.',
+      'memory-limit': () =>
+        'Este navegador no permite usar el disco, como pasa en algunas ventanas privadas, y en memoria solo caben 256 MB. Baja la calidad o usa una ventana normal.',
+      fonts: () =>
+        'No se ha podido cargar el tipo de letra de los textos. Comprueba la conexión y vuelve a intentarlo.',
+      failed: () => 'Algo ha fallado al crear el vídeo. Tu proyecto está a salvo.',
+    },
+    leaveTitle: '¿Salir sin el vídeo?',
+    leaveBody:
+      'Hay una exportación en marcha o sin guardar. Si sales del proyecto, se perderá. El proyecto sí está guardado.',
+    leaveAction: 'Salir y descartar',
   },
 
   inspector: {

@@ -1,11 +1,16 @@
+import { useState } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { Keyboard, LayoutPanelLeft, Redo2, Undo2 } from 'lucide-react';
 import { MAX_NAME_LENGTH, projectNameSchema } from '@framecut/core';
 import { useMessages } from '@/i18n';
+import { ConfirmDialog } from '@/ui/dialog';
 import { CommitInput } from '@/ui/commit-input';
 import { IconButton } from '@/ui/icon-button';
 import { LogoMark } from '@/ui/logo';
 import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
+import { ExportButton } from './export/export-button';
+import { isAtRisk } from './export/exporter';
 import { isMac } from './platform';
 import type { SaveStatus } from './session/autosaver';
 import { useDocument, useEditor, useSession } from './session/session-context';
@@ -26,20 +31,15 @@ const PANELS: readonly ToggleablePanel[] = ['media', 'inspector', 'timeline'];
 interface EditorHeaderProps {
   desktop: boolean;
   onOpenHelp: () => void;
+  onOpenExport: () => void;
 }
 
-export function EditorHeader({ desktop, onOpenHelp }: EditorHeaderProps) {
+export function EditorHeader({ desktop, onOpenHelp, onOpenExport }: EditorHeaderProps) {
   const t = useMessages();
   const saveStatus = useEditor((state) => state.saveStatus);
   return (
     <header className="flex h-12 shrink-0 items-center gap-1 bg-stage px-2 pointer-coarse:h-14">
-      <Link
-        href="/"
-        aria-label={t.editor.backToProjects}
-        className="grid size-9 shrink-0 place-items-center rounded-ctl hover:bg-hover pointer-coarse:size-11"
-      >
-        <LogoMark />
-      </Link>
+      <BackLink />
       <ProjectName />
       <span role="status" className="shrink-0 px-2 text-xs text-muted">
         {t.editor.save[SAVE_LABELS[saveStatus]]}
@@ -56,8 +56,41 @@ export function EditorHeader({ desktop, onOpenHelp }: EditorHeaderProps) {
         >
           <Keyboard className="size-4" aria-hidden="true" />
         </IconButton>
+        <ExportButton onClick={onOpenExport} />
       </div>
     </header>
+  );
+}
+
+/** Salir del editor detiene la exportación: antes se pregunta. */
+function BackLink() {
+  const t = useMessages();
+  const router = useRouter();
+  const { exporter } = useSession();
+  const [confirming, setConfirming] = useState(false);
+  return (
+    <>
+      <Link
+        href="/"
+        aria-label={t.editor.backToProjects}
+        onNavigate={(event) => {
+          if (!isAtRisk(exporter.store.getState())) return;
+          event.preventDefault();
+          setConfirming(true);
+        }}
+        className="grid size-9 shrink-0 place-items-center rounded-ctl hover:bg-hover pointer-coarse:size-11"
+      >
+        <LogoMark />
+      </Link>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={t.export.leaveTitle}
+        description={t.export.leaveBody}
+        confirmLabel={t.export.leaveAction}
+        onConfirm={() => router.push('/')}
+      />
+    </>
   );
 }
 

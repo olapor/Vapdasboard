@@ -1,0 +1,423 @@
+diff --git a/framecut/apps/web/aud.config.ts b/framecut/apps/web/aud.config.ts
+new file mode 100644
+index 0000000..43eb3bd
+--- /dev/null
++++ b/framecut/apps/web/aud.config.ts
+@@ -0,0 +1,3 @@
++import base from './playwright.config';
++const { webServer: _w, ...rest } = base as any;
++export default { ...rest, use: { ...rest.use, baseURL: 'http://localhost:3241' }, timeout: 60000 };
+diff --git a/framecut/apps/web/e2e/aud-a.spec.ts b/framecut/apps/web/e2e/aud-a.spec.ts
+new file mode 100644
+index 0000000..f67dd67
+--- /dev/null
++++ b/framecut/apps/web/e2e/aud-a.spec.ts
+@@ -0,0 +1,44 @@
++import { test } from '@playwright/test';
++import { audioA, doc, image, media, seed, SP, track, video } from './aud-lib';
++import { envelope, listen } from './sound';
++import { pixel, seek, control, monitor } from './monitor-helpers';
++const M = SP + '/m/';
++test('A1 musica con 30 clips', async ({ page }) => {
++  await listen(page);
++  page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 200)));
++  const n = 30; const ids = Array.from({ length: n }, (_, i) => 'v' + i);
++  await seed(page, doc([audioA('music', 60), ...ids.map((id) => video(id, 1))], [
++    track('A1', 'audio', 'A1', [media('m', 'music', 0, 60)]),
++    track('V1', 'video', 'V1', ids.map((id, i) => media('c' + i, id, i * 0.5, 0.5)))]),
++    { music: M + 'music.m4a', ...Object.fromEntries(ids.map((id) => [id, M + 'clip1s.mp4'])) });
++  await page.waitForTimeout(1000);
++  await control(page, 'Reproducir').click();
++  const env = await envelope(page, 18);
++  const t0 = env.find((p) => p.volume > 0.02)?.time ?? 0;
++  const buckets = new Map<number, number[]>();
++  for (const p of env) { const k = Math.floor(p.time - t0); buckets.set(k, [...(buckets.get(k) ?? []), p.volume]); }
++  console.log([...buckets].map(([k, v]) => `${k}s:${(v.reduce((a, b) => a + b, 0) / v.length).toFixed(3)}`).join(' '));
++  console.log('AVISO', await monitor(page).getByRole('alert').allTextContents());
++});
++test('A2 video de fondo con 30 clips encima', async ({ page }) => {
++  const n = 30; const ids = Array.from({ length: n }, (_, i) => 'v' + i);
++  await seed(page, doc([video('long', 60, false), ...ids.map((id) => video(id, 1, false))], [
++    track('V1', 'video', 'V1', [media('m', 'long', 0, 60)]),
++    track('V2', 'video', 'V2', ids.map((id, i) => media('c' + i, id, i * 0.5, 0.5, { transform: { x: .3, y: .3, scale: .2, rotation: 0, opacity: 1 } })))]),
++    { long: M + 'long.mp4', ...Object.fromEntries(ids.map((id) => [id, M + 'clip1s.mp4'])) });
++  await page.waitForTimeout(1000);
++  await control(page, 'Reproducir').click();
++  for (let i = 0; i < 9; i++) { await page.waitForTimeout(2000); console.log(await page.locator('[data-timecode]').textContent(), await pixel(page, .25, .25), await monitor(page).getByRole('alert').allTextContents()); }
++});
++test('A3 cuatro fotos de 12 MP', async ({ page }) => {
++  page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 300)));
++  page.on('pageerror', (e) => console.log('PAGEERROR', e.message));
++  const ids = ['f0', 'f1', 'f2', 'f3'];
++  const pos = [[-.25, -.25], [.25, -.25], [-.25, .25], [.25, .25]];
++  await seed(page, doc(ids.map((id) => image(id, 4032, 3024)), ids.map((id, i) => track('V' + i, 'video', 'V' + (i + 1), [media('c' + i, id, 0, 5, { transform: { x: pos[i]![0], y: pos[i]![1], scale: .5, rotation: 0, opacity: 1 } })]))),
++    Object.fromEntries(ids.map((id) => [id, M + 'photo.jpg'])));
++  for (let i = 0; i < 4; i++) { await page.waitForTimeout(1500); console.log(await Promise.all(pos.map(([x, y]) => pixel(page, .5 + x!, .5 + y!)))); }
++  await seek(page, '6:00'); await page.waitForTimeout(1500);
++  console.log('a 6 s (vacio)', await pixel(page, .25, .25), await monitor(page).textContent());
++  await page.screenshot({ path: SP + '/shots/a3.png' });
++});
+diff --git a/framecut/apps/web/e2e/aud-b.spec.ts b/framecut/apps/web/e2e/aud-b.spec.ts
+new file mode 100644
+index 0000000..8b4c04f
+--- /dev/null
++++ b/framecut/apps/web/e2e/aud-b.spec.ts
+@@ -0,0 +1,92 @@
++import { test } from '@playwright/test';
++import { audioA, doc, image, media, S, seed, SP, stored, text, track, video } from './aud-lib';
++import { createProject, fixture, importFiles } from './helpers';
++import { pixel, seek, control, monitor, timecode } from './monitor-helpers';
++const M = SP + '/m/';
++const L = { long: M + 'long.mp4' };
++test('B1 editar y recargar enseguida', async ({ page }) => {
++  let lost = 0; const res: string[] = [];
++  for (const delay of [0, 0, 0, 100, 300, 500]) {
++    await seed(page, doc([video('long', 60, false)], [track('V1', 'video', 'V1', [media('m', 'long', 0, 60)])]), L);
++    await page.waitForTimeout(500);
++    const n = page.getByLabel('Nombre del proyecto');
++    const name = 'N' + Math.random();
++    await n.fill(name); await n.press('Enter');
++    if (delay) await page.waitForTimeout(delay);
++    await page.reload(); await n.waitFor();
++    const ok = (await n.inputValue()) === name; if (!ok) lost++; res.push(`${delay}ms:${ok ? 'ok' : 'PERDIDO'}`);
++  }
++  console.log('B1', res.join(' '), 'perdidos', lost);
++  for (const delay of [0, 200]) {
++    const p = await page.context().newPage();
++    await seed(p, doc([], [track('V1', 'video', 'V1', [])]), {});
++    await p.waitForTimeout(500);
++    await p.getByLabel('Nombre del proyecto').fill('cerrada'); await p.getByLabel('Nombre del proyecto').press('Enter');
++    if (delay) await p.waitForTimeout(delay);
++    await p.close(); await page.waitForTimeout(500); console.log('B1 cerrar pestaña', delay, (await stored(page)).document.name);
++  }
++});
++test('B2 recargar durante importacion', async ({ page }) => {
++  await createProject(page, 'x');
++  const dialogs: string[] = []; page.on('dialog', async (d) => { dialogs.push(d.type()); await d.accept(); });
++  await page.locator('input[type=file]').setInputFiles([M + 'music.mp3', M + 'long.mp4', M + 'photo.jpg']);
++  await page.waitForTimeout(150);
++  console.log('importando', await page.locator('progress').count());
++  await page.reload(); await page.waitForTimeout(1500);
++  console.log('B2 dialogs', dialogs, 'medios', await page.getByRole('list', { name: 'Archivos del proyecto' }).count(), await page.locator('progress').count(), await page.evaluate(async () => { const db: any = await new Promise((r) => { const q = indexedDB.open('framecut'); q.onsuccess = () => r(q.result); }); return new Promise((r) => { const q = db.transaction('media').objectStore('media').count(); q.onsuccess = () => r(q.result); }); }));
++});
++test('B3 cuota llena y salir a proyectos', async ({ page }) => {
++  await seed(page, doc([], [track('V1', 'video', 'V1', [])]), {});
++  const dialogs: string[] = []; page.on('dialog', async (d) => { dialogs.push(d.type()); await d.accept(); });
++  await page.evaluate(() => { const put = IDBObjectStore.prototype.put; IDBObjectStore.prototype.put = function (...a: any) { if (this.name === 'documents') throw new DOMException('x', 'QuotaExceededError'); return (put as any).apply(this, a); }; });
++  await page.getByLabel('Nombre del proyecto').fill('Nuevo nombre'); await page.getByLabel('Nombre del proyecto').press('Enter');
++  await page.waitForTimeout(1000);
++  console.log('B3', await page.getByRole('alert').allTextContents());
++  await page.getByRole('link', { name: 'Volver a Proyectos' }).click(); await page.waitForTimeout(1000);
++  console.log('B3 url', page.url(), dialogs, (await stored(page)).document.name, await page.getByRole('alert').allTextContents());
++});
++test('B4 dos pestañas', async ({ page, context }) => {
++  await seed(page, doc([], [track('V1', 'video', 'V1', [])]), {});
++  const b = await context.newPage(); await b.goto('/editor/aud'); await b.getByLabel('Nombre del proyecto').waitFor();
++  console.log('B4 aviso al abrir segunda', await b.getByRole('alert').allTextContents(), await page.getByRole('alert').allTextContents());
++  await page.getByLabel('Nombre del proyecto').fill('uno'); await page.getByLabel('Nombre del proyecto').press('Enter'); await page.waitForTimeout(900);
++  console.log('B4 aviso en la segunda tras guardar la primera', await b.getByRole('alert').allTextContents());
++  await b.getByLabel('Nombre del proyecto').fill('dos'); await b.getByLabel('Nombre del proyecto').press('Enter'); await b.waitForTimeout(900);
++  console.log('B4 conflicto', await b.getByRole('alert').allTextContents(), await b.getByRole('alert').getByRole('button').allTextContents());
++});
++test('B5 fps y documento invalido', async ({ page }) => {
++  await seed(page, doc([video('long', 60, false)], [track('V1', 'video', 'V1', [media('m', 'long', 0, 1 / 30, { sourceOut: S / 30 })])], { frameRate: { num: 30, den: 1 } }), L);
++  for (const f of ['24/1', '60/1']) { await page.getByLabel('Fotogramas por segundo').selectOption(f); await page.waitForTimeout(100); }
++  await seek(page, '2'); 
++  await page.getByRole('button', { name: 'Dividir en el cabezal' }).click(); await page.waitForTimeout(1200);
++  console.log('B5 clips', await page.locator('[data-clip-id]').count(), await page.getByRole('status').first().textContent());
++  await page.reload(); await page.waitForTimeout(1500);
++  console.log('B5 tras recargar:', (await page.locator('main').textContent())?.slice(0, 200));
++});
++test('B6 atajos tras tocar un deslizador', async ({ page }) => {
++  await seed(page, doc([video('long', 60, false)], [track('V1', 'video', 'V1', [media('m', 'long', 0, 60)])]), L);
++  await page.locator('[data-clip-id] button').first().click();
++  const sl = page.getByRole('slider', { name: /Escala/ }); await sl.scrollIntoViewIfNeeded();
++  const b = (await sl.boundingBox())!; await page.mouse.click(b.x + b.width * .4, b.y + b.height / 2);
++  await page.keyboard.press('Space'); await page.waitForTimeout(500);
++  console.log('B6 espacio reproduce?', await control(page, 'Pausar').count());
++  await page.keyboard.press('Control+k'); await page.waitForTimeout(100);
++  const prevented = await page.evaluate(() => new Promise((r) => { window.addEventListener('keydown', (e) => r(e.defaultPrevented), { once: true }); document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', { key: 'k', code: 'KeyK', ctrlKey: true, bubbles: true, cancelable: true })); }));
++  console.log('B6 clips tras Ctrl+K', await page.locator('[data-clip-id]').count(), 'prevented', prevented, 'foco', await page.evaluate(() => document.activeElement?.outerHTML.slice(0, 80)));
++  await page.keyboard.press('Delete'); console.log('B6 clips tras Supr', await page.locator('[data-clip-id]').count());
++});
++test('B7 arrastre de archivos cancelado', async ({ page }) => {
++  await createProject(page, 'x'); 
++  const cdp = await page.context().newCDPSession(page);
++  const data = { items: [], files: [fixture('naranja.png')], dragOperationsMask: 1 };
++  const ev = (type: any, x: number, y: number) => cdp.send('Input.dispatchDragEvent', { type, x, y, data });
++  const hint = () => page.getByText('Suelta los archivos para importarlos').count();
++  await ev('dragEnter', 140, 200); await ev('dragOver', 140, 200); await page.waitForTimeout(200); console.log('B7 dentro', await hint());
++  for (const [x, y] of [[140, 300], [600, 300], [140, 250], [900, 200]] as const) { await ev('dragOver', x, y); await page.waitForTimeout(80); }
++  await ev('dragCancel', 0, 0); await page.waitForTimeout(400); console.log('B7 tras salir', await hint());
++});
++test('B8 soltar medio sin pista compatible', async ({ page }) => {
++  await seed(page, doc([video('long', 60, false)], [track('A1', 'audio', 'A1', [])]), L);
++  await page.locator('li [draggable=true]').first().dragTo(page.locator('[data-track-id]').first()); await page.waitForTimeout(300);
++  console.log('B8 clips', await page.locator('[data-clip-id]').count(), await page.getByRole('alert').allTextContents());
++});
+diff --git a/framecut/apps/web/e2e/aud-c.spec.ts b/framecut/apps/web/e2e/aud-c.spec.ts
+new file mode 100644
+index 0000000..3e5cf01
+--- /dev/null
++++ b/framecut/apps/web/e2e/aud-c.spec.ts
+@@ -0,0 +1,74 @@
++import { test } from '@playwright/test';
++import { audioA, doc, image, media, S, seed, SP, stored, text, track, video } from './aud-lib';
++import { createProject, fixture } from './helpers';
++import { pixel, seek, control, monitor, timecode } from './monitor-helpers';
++import { envelope, listen } from './sound';
++const M = SP + '/m/';
++const L = { long: M + 'long.mp4' };
++test('C1 recarga control', async ({ page }) => {
++  await page.addInitScript(() => { document.addEventListener('visibilitychange', () => localStorage.setItem('ev', (localStorage.getItem('ev') ?? '') + 'vis:' + document.visibilityState + ' ')); window.addEventListener('pagehide', () => localStorage.setItem('ev', (localStorage.getItem('ev') ?? '') + 'pagehide ')); });
++  const res: string[] = [];
++  for (const [delay, how] of [[300, 'reload'], [500, 'location'], [500, 'goto'], [500, 'close'], [900, 'reload']] as const) {
++    await seed(page, doc([], [track('V1', 'video', 'V1', [])]), {});
++    await page.evaluate(() => localStorage.removeItem('ev'));
++    await page.waitForTimeout(500);
++    const n = page.getByLabel('Nombre del proyecto'); const name = 'N' + Math.random();
++    await n.fill(name); await n.press('Enter'); await page.waitForTimeout(delay);
++    let q = page;
++    if (how === 'reload') await page.keyboard.press('F5').then(() => page.reload());
++    if (how === 'location') await page.evaluate(() => { location.reload(); }).catch(() => 0);
++    if (how === 'goto') await page.goto('/');
++    if (how === 'close') { q = await page.context().newPage(); await page.close({ runBeforeUnload: true }); await q.goto('/'); }
++    await q.waitForTimeout(1500);
++    res.push(`${how}+${delay}ms:${(await stored(q)).document.name === name ? 'ok' : 'PERDIDO'} [${await q.evaluate(() => localStorage.getItem('ev'))}]`); page = q;
++  }
++  console.log('C1', res.join('\n   '));
++});
++test('C7 control arrastre', async ({ page }) => {
++  await createProject(page, 'x');
++  const cdp = await page.context().newCDPSession(page);
++  const data = { items: [], files: [fixture('naranja.png')], dragOperationsMask: 1 };
++  const ev = (type: any, x: number, y: number) => cdp.send('Input.dispatchDragEvent', { type, x, y, data });
++  const hint = () => page.getByText('Suelta los archivos para importarlos').count();
++  await ev('dragEnter', 700, 200); await ev('dragOver', 700, 200); await page.waitForTimeout(200); const a = await hint();
++  await ev('dragCancel', 0, 0); await page.waitForTimeout(400); console.log('C7 solo monitor', a, await hint());
++  await page.evaluate(() => { (window as any).l = []; for (const t of ['dragenter', 'dragleave']) window.addEventListener(t, (e) => (window as any).l.push(t + ':' + (e.target as any).tagName + ':' + ((e.target as any).className ?? '').slice(0, 25))); });
++  await ev('dragEnter', 140, 215); await ev('dragOver', 140, 215); await page.waitForTimeout(200); await ev('dragOver', 700, 215); await page.waitForTimeout(100); await ev('dragCancel', 0, 0); await page.waitForTimeout(300);
++  console.log('C7 biblioteca->monitor->fuera', await hint(), await page.evaluate(() => (window as any).l));
++  await page.screenshot({ path: SP + '/shots/c7.png' });
++  const e = await hint(); await page.mouse.click(700, 300); await page.keyboard.press('Escape'); await page.waitForTimeout(200); console.log('C7 sigue tras clic y Esc', await hint(), e);
++});
++test('C10 volumen arrastrado mientras suena', async ({ page }) => {
++  await listen(page);
++  const n = 8;
++  await seed(page, doc([audioA('music', 60)], [track('A1', 'audio', 'A1', [media('m', 'music', 0, 60)]), ...Array.from({ length: n }, (_, i) => track('B' + i, 'audio', 'A' + (i + 2), [media('n' + i, 'music', 0, 60, { audio: { volume: 0, fadeIn: 0, fadeOut: 0 } })]))]), { music: M + 'music.m4a' });
++  await page.waitForTimeout(500);
++  await page.locator('[data-clip-id="m"] button').first().click();
++  const sl = page.getByRole('slider', { name: /Volumen/ }); await sl.scrollIntoViewIfNeeded(); const b = (await sl.boundingBox())!;
++  await control(page, 'Reproducir').click(); await page.waitForTimeout(800);
++  const env = envelope(page, 10); await page.waitForTimeout(1500);
++  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
++  const t0 = Date.now(); let k = 0; while (Date.now() - t0 < 5000) { await page.mouse.move(b.x + b.width * (.5 + .1 * Math.sin(k++ / 10)), b.y + b.height / 2); await page.waitForTimeout(16); }
++  await page.mouse.up();
++  const e = await env; const m0 = e[0]!.time; const buckets = new Map<number, number>();
++  for (const p of e) { const q = Math.floor((p.time - m0) * 4) / 4; buckets.set(q, Math.min(buckets.get(q) ?? 9, p.volume)); }
++  console.log('C10 movimientos', k, [...buckets].map(([t, v]) => t + ':' + v.toFixed(2)).join(' '));
++});
++test('C11 textos', async ({ page }) => {
++  const url = 'https://www.ejemplo.com/una-direccion-larguisima-que-no-tiene-ningun-espacio-en-medio-para-partirla';
++  const cases: [string, string, any][] = [['palabra', url, {}], ['japones', 'これは日本語の字幕です。とても長いので改行が必要ですが空白がありません。', { size: .08 }], ['alto', Array.from({ length: 14 }, (_, i) => 'Línea ' + (i + 1)).join('\n'), {}], ['altoescala', Array.from({ length: 14 }, (_, i) => 'Línea ' + (i + 1)).join('\n'), {}], ['derecha', 'Uno\nDos dos dos', { align: 'right', box: '#ff0000' }]];
++  for (const [name, content, st] of cases) {
++    const c: any = text('t', 0, 5, content, st); if (name === 'altoescala') c.transform.scale = .4;
++    await seed(page, doc([], [track('T1', 'text', 'T1', [c])]), {}); await page.waitForTimeout(700);
++    await monitor(page).screenshot({ path: SP + `/shots/c11-${name}.png` });
++  }
++});
++test('C12 fotos reproduciendo', async ({ page }) => {
++  page.on('console', (m) => m.type() === 'error' && console.log('CONSOLE', m.text().slice(0, 300)));
++  const ids = ['f0', 'f1', 'f2', 'f3'];
++  await seed(page, doc([...ids.map((id) => image(id, 4032, 3024)), video('long', 60, false)], [track('L', 'video', 'V1', [media('l', 'long', 0, 60)]), ...ids.map((id, i) => track('V' + i, 'video', 'V' + (i + 2), [media('c' + i, id, 1, 20, { transform: { x: -.3 + i * .2, y: .3, scale: .15, rotation: 0, opacity: 1 } })]))]),
++    { ...L, ...Object.fromEntries(ids.map((id) => [id, M + 'photo.jpg'])) });
++  await page.waitForTimeout(1000); await control(page, 'Reproducir').click();
++  const h = () => monitor(page).locator('canvas').evaluate((c: HTMLCanvasElement) => { const x = new OffscreenCanvas(c.width, c.height).getContext('2d')!; x.drawImage(c, 0, 0); return x.getImageData(0, 0, c.width, 100).data.reduce((a, b) => (a * 31 + b) | 0, 0); });
++  for (let i = 0; i < 6; i++) { await page.waitForTimeout(1000); const s = new Set<number>(); for (let j = 0; j < 8; j++) { s.add(await h()); await page.waitForTimeout(60); } console.log('C12', await timecode(page).textContent(), 'imagenes distintas en 0,5 s:', s.size, (await monitor(page).textContent())?.includes('Cargando')); }
++});
+diff --git a/framecut/apps/web/e2e/aud-d.spec.ts b/framecut/apps/web/e2e/aud-d.spec.ts
+new file mode 100644
+index 0000000..0fe586a
+--- /dev/null
++++ b/framecut/apps/web/e2e/aud-d.spec.ts
+@@ -0,0 +1,34 @@
++import { test } from '@playwright/test';
++import { audioA, doc, image, media, S, seed, SP, stored, text, track, video } from './aud-lib';
++import { createProject, fixture } from './helpers';
++import { pixel, seek, control, monitor, timecode } from './monitor-helpers';
++import { envelope, listen } from './sound';
++const M = SP + '/m/';
++const L = { long: M + 'long.mp4' };
++for (const extra of [0, 2]) test('D10 volumen con ' + (extra + 1) + ' pistas', async ({ page }) => {
++  await listen(page);
++  await seed(page, doc([audioA('music', 60)], [track('A1', 'audio', 'A1', [media('m', 'music', 0, 60)]), ...Array.from({ length: extra }, (_, i) => track('B' + i, 'audio', 'A' + (i + 2), [media('n' + i, 'music', 0, 60, { audio: { volume: 0, fadeIn: 0, fadeOut: 0 } })]))]), { music: M + 'music.m4a' });
++  await page.waitForTimeout(500);
++  await page.locator('[data-clip-id="m"] button').first().click();
++  const sl = page.getByRole('slider', { name: /Volumen/ }); await sl.scrollIntoViewIfNeeded(); const b = (await sl.boundingBox())!;
++  await control(page, 'Reproducir').click(); await page.waitForTimeout(800);
++  const env = envelope(page, 12); await page.waitForTimeout(1500);
++  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down();
++  const t0 = Date.now(); let k = 0; while (Date.now() - t0 < 5000) { await page.mouse.move(b.x + b.width * (.5 + .1 * Math.sin(k++ / 10)), b.y + b.height / 2); await page.waitForTimeout(16); }
++  await page.mouse.up();
++  const e = await env; const m0 = e[0]!.time; let silent = 0; const spans: string[] = [];
++  for (const p of e) if (p.volume < .01) { silent++; if (!spans.length || p.time - Number(spans.at(-1)!.split('-')[1]) > .06) spans.push(`${p.time}-${p.time}`); else spans[spans.length - 1] = spans.at(-1)!.split('-')[0] + '-' + p.time; }
++  console.log('D10', extra + 1, 'pistas; movimientos', k, 'silencio s:', (silent * .025).toFixed(2), spans.map((s) => s.split('-').map((v) => (Number(v) - m0).toFixed(2)).join('-')).join(' '));
++});
++test('D7 arrastre desde boton', async ({ page }) => {
++  await createProject(page, 'x');
++  const cdp = await page.context().newCDPSession(page);
++  const data = { items: [], files: [fixture('naranja.png')], dragOperationsMask: 1 };
++  const ev = (type: any, x: number, y: number) => cdp.send('Input.dispatchDragEvent', { type, x, y, data });
++  await page.evaluate(() => { (window as any).l = []; for (const t of ['dragenter', 'dragleave']) window.addEventListener(t, (e) => (window as any).l.push(t + ':' + (e.target as any).tagName + ':' + ((e.target as any).textContent ?? '').slice(0, 12) + ':' + (e.target as any).isConnected), true); });
++  const b = (await page.getByRole('button', { name: 'Importar' }).boundingBox())!;
++  await ev('dragEnter', b.x + 40, b.y + 10); await ev('dragOver', b.x + 40, b.y + 10); await page.waitForTimeout(250);
++  await ev('dragOver', b.x + 40, b.y + 10); await page.waitForTimeout(100);
++  await ev('dragOver', 700, 215); await page.waitForTimeout(100); await ev('dragOver', 720, 225); await page.waitForTimeout(100);
++  console.log('D7', JSON.stringify(await page.evaluate(() => (window as any).l)));
++});
+diff --git a/framecut/apps/web/e2e/aud-e.spec.ts b/framecut/apps/web/e2e/aud-e.spec.ts
+new file mode 100644
+index 0000000..28bb7c2
+--- /dev/null
++++ b/framecut/apps/web/e2e/aud-e.spec.ts
+@@ -0,0 +1,32 @@
++import { test } from '@playwright/test';
++import { audioA, doc, image, media, S, seed, SP, stored, text, track, video } from './aud-lib';
++import { pixel, seek, control, monitor, timecode } from './monitor-helpers';
++const M = SP + '/m/';
++const L = { long: M + 'long.mp4', music: M + 'music.mp3' };
++const big = (n: number, trans = false) => { const V = Array.from({ length: n }, (_, i) => media('v' + i, 'long', i, 1, { sourceIn: S * (i % 50), sourceOut: S * (i % 50 + 1) }));
++  return doc([video('long', 60, false), audioA('music', 60)], [track('A1', 'audio', 'A1', Array.from({ length: n }, (_, i) => media('a' + i, 'music', i, 1, { sourceIn: S * (i % 50), sourceOut: S * (i % 50 + 1) }))), track('V1', 'video', 'V1', V, trans ? V.slice(0, -1).map((v, i) => ({ from: v.id, to: 'v' + (i + 1), type: 'dissolve', duration: S * .4 })) : []), track('T1', 'text', 'T1', Array.from({ length: n }, (_, i) => text('t' + i, i, 1, 'Subtítulo ' + i, { size: .05 })))]); };
++for (const [n, tr] of [[100, false], [300, true]] as const) test(`E1 rendimiento con ${n * 3} clips`, async ({ page }) => {
++  test.setTimeout(100000);
++  await page.addInitScript(() => { (window as any).lt = []; new PerformanceObserver((l) => l.getEntries().forEach((e) => (window as any).lt.push(Math.round(e.duration)))).observe({ entryTypes: ['longtask'] }); });
++  const t0 = Date.now(); await seed(page, big(n, tr), L); console.log(n * 3, 'abrir', Date.now() - t0);
++  await page.waitForTimeout(1500);
++  const step = async (name: string, f: () => Promise<any>) => { await page.evaluate(() => ((window as any).lt = [])); const t = Date.now(); await f(); const w = Date.now() - t; await page.waitForTimeout(300); const lt: number[] = await page.evaluate(() => (window as any).lt); console.log(n * 3, name, `${w}ms; tareas largas: ${lt.length}, máx ${Math.max(0, ...lt)}, total ${lt.reduce((a, b) => a + b, 0)}`); };
++  console.log('nodos DOM', await page.evaluate(() => document.querySelectorAll('*').length));
++  const c = page.locator('[data-clip-id="v2"] button'); 
++  await step('seleccionar', () => c.click());
++  await step('acercar x3', async () => { for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Acercar' }).click(); } });
++  await step('alejar x3', async () => { for (let i = 0; i < 3; i++) { await page.getByRole('button', { name: 'Alejar' }).click(); } });
++  const b = (await c.boundingBox())!;
++  await step('arrastrar clip 30 movimientos', async () => { await page.mouse.move(b.x + 20, b.y + 20); await page.mouse.down(); for (let i = 0; i < 30; i++) await page.mouse.move(b.x + 20 + i * 3, b.y + 20); await page.mouse.up(); });
++  await step('deshacer', () => page.keyboard.press('Control+z'));
++  await page.locator('[data-clip-id="t3"] button').click();
++  await step('escribir 20 letras en el texto', async () => { await page.getByLabel('Contenido').pressSequentially('abcdefghijklmnopqrst'); });
++  await step('deslizador 30 pasos', async () => { const sl = page.getByRole('slider', { name: /Escala/ }); await sl.scrollIntoViewIfNeeded(); const q = (await sl.boundingBox())!; await page.mouse.move(q.x + 40, q.y + 10); await page.mouse.down(); for (let i = 0; i < 30; i++) await page.mouse.move(q.x + 40 + i, q.y + 10); await page.mouse.up(); });
++  await page.locator('[data-ruler]').click({ position: { x: 100, y: 5 } });
++  await step('reproducir 4 s', async () => { await control(page, 'Reproducir').click(); await page.waitForTimeout(4000); await page.keyboard.press('k'); });
++  console.log('timecode', await timecode(page).textContent());
++  await step('seleccionar todo', () => page.keyboard.press('Control+a'));
++  await step('mover todo un fotograma', () => page.keyboard.press('Control+ArrowRight'));
++  await step('eliminar todo', () => page.keyboard.press('Delete'));
++  await step('deshacer eliminar', () => page.keyboard.press('Control+z'));
++});
+diff --git a/framecut/apps/web/e2e/aud-lib.ts b/framecut/apps/web/e2e/aud-lib.ts
+new file mode 100644
+index 0000000..f0b93cf
+--- /dev/null
++++ b/framecut/apps/web/e2e/aud-lib.ts
+@@ -0,0 +1,46 @@
++import { readFileSync } from 'node:fs';
++import type { Page } from '@playwright/test';
++export const S = 705600000;
++export const SP = '/tmp/claude-0/s/001753190353/scratchpad';
++export const media = (id: string, assetId: string, start: number, duration: number, extra: any = {}) => ({
++  kind: 'media', id, assetId, start: Math.round(start * S), duration: Math.round(duration * S), sourceIn: 0, sourceOut: Math.round(duration * S), speed: 1,
++  transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0 }, effects: [], keyframes: {}, audio: { volume: 1, fadeIn: 0, fadeOut: 0 }, ...extra });
++export const text = (id: string, start: number, duration: number, content: string, extra: any = {}) => ({
++  kind: 'text', id, start: Math.round(start * S), duration: Math.round(duration * S),
++  transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 }, color: { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0 }, effects: [], keyframes: {},
++  text: { content, font: 'archivo', weight: 700, size: 0.12, color: '#ffffff', align: 'center', box: null, ...extra } });
++export const track = (id: string, kind: string, name: string, clips: any[], transitions: any[] = []) => ({ id, kind, name, muted: false, hidden: false, locked: false, clips, transitions });
++export const video = (id: string, sec: number, audio = true, name = id + '.mp4') => ({ id, name, bytes: 1, kind: 'video', duration: Math.round(sec * S), width: 320, height: 180, averageFrameRate: 25, videoCodec: 'H.264', audio: audio ? { codec: 'AAC', channels: 2, sampleRate: 48000 } : null });
++export const audioA = (id: string, sec: number, name = id + '.mp3') => ({ id, name, bytes: 1, kind: 'audio', duration: Math.round(sec * S), audio: { codec: 'AAC', channels: 2, sampleRate: 48000 } });
++export const image = (id: string, w: number, h: number, name = id + '.jpg') => ({ id, name, bytes: 1, kind: 'image', width: w, height: h });
++export const doc = (assets: any[], tracks: any[], settings: any = {}, name = 'Auditoría') => ({
++  schemaVersion: 2, id: 'aud', name, createdAt: new Date().toISOString(),
++  settings: { width: 1920, height: 1080, frameRate: { num: 25, den: 1 }, sampleRate: 48000, background: '#000000', ...settings },
++  assets: Object.fromEntries(assets.map((a) => [a.id, a])), tracks });
++/** files: assetId -> ruta */
++export async function seed(page: Page, document: any, files: Record<string, string>, open = true) {
++  await page.goto('/');
++  await page.getByRole('button', { name: /Nuevo proyecto|New project/ }).first().waitFor();
++  const byPath = new Map<string, string>();
++  for (const path of Object.values(files)) if (!byPath.has(path)) byPath.set(path, readFileSync(path).toString('base64'));
++  for (const [path, b64] of byPath) await page.evaluate(([p, b]) => { ((window as any).__f ??= {})[p!] = b; }, [path, b64]);
++  await page.evaluate(async ([document, files]) => {
++    const db = await new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open('framecut'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
++    const cache = new Map<string, Blob>();
++    for (const [id, path] of Object.entries(files)) {
++      let blob = cache.get(path);
++      if (!blob) { blob = await (await fetch('data:application/octet-stream;base64,' + (window as any).__f[path])).blob(); cache.set(path, blob); }
++      await new Promise<void>((res, rej) => { const tx = db.transaction('media', 'readwrite'); tx.objectStore('media').put({ id, file: blob, thumbnail: null, peaks: null }); tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
++    }
++    const s = document.settings;
++    await new Promise<void>((res, rej) => { const tx = db.transaction(['documents', 'projects'], 'readwrite');
++      tx.objectStore('documents').put({ id: document.id, revision: 1, document });
++      tx.objectStore('projects').put({ id: document.id, name: document.name, updatedAt: new Date().toISOString(), ...s });
++      tx.oncomplete = () => res(); tx.onerror = () => rej(tx.error); });
++    db.close();
++  }, [document, files] as const);
++  if (open) { await page.goto('/editor/aud'); await page.getByLabel(/Nombre del proyecto|Project name/).waitFor(); }
++}
++export const stored = (page: Page, id = 'aud') => page.evaluate(async (id) => {
++  const db = await new Promise<IDBDatabase>((res, rej) => { const r = indexedDB.open('framecut'); r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
++  const v = await new Promise<any>((res) => { const r = db.transaction('documents').objectStore('documents').get(id); r.onsuccess = () => res(r.result); }); db.close(); return v; }, id);
+diff --git a/framecut/packages/core/src/audit.test.ts b/framecut/packages/core/src/audit.test.ts
+new file mode 100644
+index 0000000..adcbee9
+--- /dev/null
++++ b/framecut/packages/core/src/audit.test.ts
+@@ -0,0 +1,50 @@
++import * as require_fs from 'node:fs';
++import { test } from 'vitest';
++import * as c from './index';
++import { FLICKS_PER_SECOND as S } from './time';
++const ctx = () => { let n=0; return { createId: () => 'i'+n++, now: new Date(0) }; };
++const vid = (sec: number): c.Asset => ({ id:'v', name:'v.mp4', bytes:1, kind:'video', duration: c.secondsToFlicks(sec), width:1920, height:1080, averageFrameRate:30, videoCodec:'x', audio:{codec:'a',channels:2,sampleRate:48000}});
++const r = (k: string) => c.parseFrameRateKey(k)!;
++function start(rate: string, sec=10){
++  let s = c.createEditState(c.createProject({name:'p', settings:{frameRate:r(rate)}}, ctx()));
++  s = c.execute(s,{type:'assets.add',payload:{assets:[vid(sec)]}});
++  return s;
++}
++const add = (s: c.EditState, id: string, st: number) => { const t=s.document.tracks[1]!; const a=s.document.assets.v!;
++  return c.execute(s,{type:'clips.add',payload:{items:[{trackId:t.id, clip:c.createMediaClip({id, assetId:'v', ...c.initialTiming(a, st, s.document.settings.frameRate)})}]}}); };
++test('fuzz invariants', () => {
++  const found = new Map<string,string>();
++  let seed=1; const rnd=()=>{ seed=(seed*1103515245+12345)&0x7fffffff; return seed/0x7fffffff; };
++  const pick=<T,>(l: readonly T[])=>l[Math.floor(rnd()*l.length)]!;
++  for (let run=0; run<1500; run++){
++    let s=start(c.frameRateKey(pick(c.FRAME_RATES)), pick([0.05,1,3.3,10]));
++    const log:string[]=[]; let id=0;
++    s=add(s,'c'+id++,0);
++    for (let k=0;k<25;k++){
++      const doc=s.document; const rate=doc.settings.frameRate; const fr=c.frameDuration(rate);
++      const clips=doc.tracks.flatMap(t=>t.clips); const dur=c.projectDuration(doc);
++      const cl=clips.length?pick(clips):undefined; const time=Math.floor(rnd()*(dur/fr+5))*fr;
++      let cmd: c.Command|undefined;
++      switch(Math.floor(rnd()*9)){
++        case 0: s=add(s,'c'+id++,time); log.push('add '+time/fr); break;
++        case 1: if(cl) cmd={type:'clips.split',payload:{time: cl.start+Math.floor(rnd()*cl.duration/fr)*fr,splits:[{clipId:cl.id,newId:'c'+id++}]}}; break;
++        case 2: if(cl) cmd={type:'clips.trim',payload:{clipId:cl.id,edge:pick(['start','end']),time:cl.start+Math.floor((rnd()*1.4-.2)*cl.duration/fr)*fr}}; break;
++        case 3: if(cl) cmd={type:'clips.setSpeed',payload:{clipId:cl.id,speed:pick([.1,.5,.333,1,1.7,2,10])}}; break;
++        case 4: cmd={type:'project.updateSettings',payload:{frameRate:{...pick(c.FRAME_RATES)}}}; break;
++        case 5: if(cl) cmd={type:'clips.move',payload:{moves:[{clipId:cl.id,trackId:doc.tracks[1]!.id,start:time}]}}; break;
++        case 6: if(cl) cmd={type:'transitions.set',payload:{from:cl.id,type:'dissolve',duration:S}}; break;
++        case 7: if(cl) cmd={type:'clips.setFade',payload:{clipId:cl.id,edge:pick(['fadeIn','fadeOut']),duration:Math.floor(rnd()*S)}}; break;
++        case 8: if(cl) cmd={type:'keyframes.add',payload:{clipId:cl.id,property:'x',time}}; break;
++      }
++      if(cmd){ const before=s; s=c.execute(s,cmd); log.push(cmd.type+' '+JSON.stringify(cmd.payload));
++        if (s!==before && JSON.stringify(c.undo(s).document)!==JSON.stringify(before.document)) { const kk='undo '+cmd.type; if(!found.has(kk)) found.set(kk,log.slice(-4).join('\n   ')); }
++      }
++      const p=c.parseProjectDocument(JSON.parse(JSON.stringify(s.document)));
++      if(!p.ok){ const kk=p.detail.replace(/\d+/g,'#').slice(0,90)+' <= '+(cmd?.type??'add'); if(!found.has(kk)) found.set(kk,'fps '+c.frameRateKey(rate)+'\n   '+log.slice(-6).join('\n   ')); break; }
++      // frames off-grid
++      const g=c.frameDuration(s.document.settings.frameRate);
++      for(const t of s.document.tracks) for(const x of t.clips) if(x.start%g||x.duration%g){ found.set('grid','x'); }
++    }
++  }
++  require_fs.writeFileSync('/tmp/claude-0/s/001753190353/scratchpad/fuzz.txt',[...found].map(([k,v])=>'## '+k+'\n   '+v).join('\n'));
++});
