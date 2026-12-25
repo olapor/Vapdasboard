@@ -2,6 +2,7 @@ import { evaluate, formatTimecode } from '@framecut/core';
 import { FrameShape } from '@/features/projects/frame-shape';
 import { formatFrameRate } from '@/features/projects/formats';
 import { useLocale, useMessages } from '@/i18n';
+import { CanvasOverlay } from '../preview/canvas/canvas-overlay';
 import { MonitorCanvas } from '../preview/monitor-canvas';
 import { shownTime } from '../preview/monitor-frame';
 import { MonitorNotice } from '../preview/monitor-notice';
@@ -43,6 +44,7 @@ export function MonitorPanel() {
             <MonitorCanvas />
           </FrameShape>
         </div>
+        <CanvasOverlay />
         <MonitorNotice />
       </div>
       <div className="@container shrink-0 px-3 pb-1.5">

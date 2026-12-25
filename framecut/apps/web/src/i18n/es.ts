@@ -266,6 +266,11 @@ export const es = {
     },
   },
 
+  canvas: {
+    box: (name: string) => `${name} en la imagen. Usa las flechas para moverlo`,
+    editText: 'Editar el texto en la imagen',
+  },
+
   timeline: {
     title: 'Timeline',
     tracks: 'Pistas',

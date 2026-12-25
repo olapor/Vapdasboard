@@ -258,6 +258,11 @@ export const en: Messages = {
     },
   },
 
+  canvas: {
+    box: (name) => `${name} in the frame. Use the arrow keys to move it`,
+    editText: 'Edit the text in the frame',
+  },
+
   timeline: {
     title: 'Timeline',
     tracks: 'Tracks',
