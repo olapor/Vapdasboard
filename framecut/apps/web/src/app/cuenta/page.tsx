@@ -10,6 +10,7 @@ import { Flash } from '@/features/account/flash';
 import { SubmitButton } from '@/features/account/form-parts';
 import { readUsage, UsageSection } from '@/features/account/usage';
 import { hasPassword } from '@/features/account/user';
+import { SubscriptionSummary } from '@/features/plans/subscription-summary';
 import { getMessages } from '@/i18n/server';
 import { cloudConfig } from '@/server/cloud';
 import { currentUser, sessionClient } from '@/server/session';
@@ -61,6 +62,7 @@ export default async function AccountPage({ searchParams }: PageProps<'/cuenta'>
           </form>
         </Section>
         <Section title={`${t.account.plan}: ${t.account.planNames[account.plan.id]}`}>
+          <SubscriptionSummary />
           <UsageSection {...account} />
         </Section>
         <Section title={t.account.security}>

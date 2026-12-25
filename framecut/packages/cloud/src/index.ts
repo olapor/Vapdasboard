@@ -10,6 +10,7 @@ export * from './plans/entitlements';
 export * from './billing/webhook-signature';
 export * from './billing/subscription-event';
 export * from './billing/webhook';
+export * from './billing/stripe-client';
 export * from './uploads/upload-service';
 export * from './uploads/validate-upload';
 export * from './uploads/maintenance';

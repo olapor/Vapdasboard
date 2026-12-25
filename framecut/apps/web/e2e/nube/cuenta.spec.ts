@@ -26,13 +26,21 @@ test('nombre, plan y consumo salen de la base de datos', async ({ page, cloud })
      values ($1, gen_random_uuid(), 'a.mp4', 500000000, 'originals/' || gen_random_uuid())`,
     [id],
   );
-  const customer = `cus_${String(id).slice(0, 8)}`;
-  await cloud.sql('select public.link_stripe_customer($1, $2)', [id, customer]);
+  await page.goto('/planes');
+  await page.getByRole('button', { name: /^Elegir Pro/ }).click();
+  await expect(page).toHaveURL('/cuenta?aviso=pago');
+  await expect(page.getByRole('heading', { name: 'Plan: Pro' })).toBeVisible();
+  // A partir de aquí, cambios como los que contaría Stripe sobre esa misma suscripción.
+  const [paid] = await cloud.sql(
+    `select stripe_customer_id as customer, stripe_subscription_id as subscription
+     from public.stripe_customers join public.subscriptions using (owner_id) where owner_id = $1`,
+    [id],
+  );
   const subscribe = (status: string, event: string) =>
     cloud.sql(
       `select public.apply_subscription_event($1, 'customer.subscription.updated', now(), $2, $3,
         'creator', $4, now() + interval '30 days', false)`,
-      [`evt_${event}_${customer}`, customer, `sub_${customer}`, status],
+      [`evt_${event}_${String(id)}`, paid?.['customer'], paid?.['subscription'], status],
     );
   await subscribe('active', 'a');
   await page.reload();

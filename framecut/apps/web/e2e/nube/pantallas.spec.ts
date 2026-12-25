@@ -6,6 +6,7 @@ test('las pantallas de acceso son accesibles y caben', async ({ page, cloud }) =
     ['/entrar?aviso=caducado', 'Entrar en FRAMECUT'],
     ['/registro', 'Crear una cuenta'],
     ['/recuperar?aviso=otro-navegador', 'Recuperar la contraseña'],
+    ['/planes', 'Planes'],
   ] as const) {
     await page.goto(path);
     await expect(page.getByRole('heading', { level: 1 })).toHaveText(title);

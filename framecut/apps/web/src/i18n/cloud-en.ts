@@ -63,12 +63,15 @@ export const cloudEn: typeof cloudEs = {
     notices: {
       confirmado: 'Email confirmed. You can now sign in.',
       contrasena: 'Password changed. You’ve been signed out on your other devices.',
+      pago: 'We’re waiting for confirmation from Stripe. Your plan will change as soon as it arrives; reload the page in a few seconds.',
+      'ya-suscrito': 'You already have a subscription. You can change it here.',
       borrada: 'Your account has been deleted. The projects on this device are still here.',
     },
     warnings: {
       caducado: 'That link has expired or was already used. Request another one.',
       'otro-navegador':
         'Open the link in the same browser where you requested it, or request another one here.',
+      'pago-no-disponible': 'Couldn’t open the payment page. You haven’t been charged.',
       google: 'Couldn’t sign in with Google. Try again or use your email.',
     },
     errors: {
@@ -89,5 +92,36 @@ export const cloudEn: typeof cloudEs = {
       unavailable: 'The account service isn’t responding. Your local projects still work.',
       unknown: 'That didn’t work. Try again.',
     },
+  },
+  plans: {
+    title: 'Plans',
+    open: 'See plans',
+    intro:
+      'Plans only change how much fits in the cloud. Editing and exporting on your device is free.',
+    provisional: 'These limits are provisional and may change.',
+    localIsFree:
+      'Without an account, projects are stored on your device and none of these limits apply.',
+    current: 'Your plan',
+    free: 'Free',
+    pricePending: 'Price to be decided',
+    per: {
+      day: (price, count) => (count === 1 ? `${price} per day` : `${price} every ${count} days`),
+      week: (price, count) => (count === 1 ? `${price} per week` : `${price} every ${count} weeks`),
+      month: (price, count) =>
+        count === 1 ? `${price} per month` : `${price} every ${count} months`,
+      year: (price, count) => (count === 1 ? `${price} per year` : `${price} every ${count} years`),
+    },
+    choose: (plan) => `Choose ${plan}`,
+    chooseAt: (plan, price) => `Choose ${plan}: ${price}`,
+    signInToChoose: 'Sign in to choose it',
+    changeInAccount: 'You already have a subscription. To change or cancel it, go to Your account.',
+    projects: 'Cloud projects',
+    storage: 'Cloud storage',
+    fileSize: 'Size per file',
+    mediaLength: 'Length per file',
+    manage: 'Manage subscription',
+    renews: (date) => `Renews on ${date}.`,
+    ends: (date) => `Ends on ${date}. You won’t be charged again.`,
+    paymentProblem: 'There’s an outstanding payment. Check your payment method.',
   },
 };

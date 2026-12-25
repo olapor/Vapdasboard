@@ -62,11 +62,14 @@ export const cloudEs = {
     notices: {
       confirmado: 'Correo confirmado. Ya puedes entrar.',
       contrasena: 'Contraseña cambiada. Se ha cerrado la sesión en los demás dispositivos.',
+      pago: 'Estamos esperando la confirmación de Stripe. Tu plan cambiará en cuanto llegue; recarga la página en unos segundos.',
+      'ya-suscrito': 'Ya tienes una suscripción. Puedes cambiarla aquí.',
       borrada: 'Tu cuenta se ha borrado. Los proyectos de este dispositivo siguen aquí.',
     },
     warnings: {
       caducado: 'Ese enlace ha caducado o ya se había usado. Pide otro.',
       'otro-navegador': 'Abre el enlace en el mismo navegador donde lo pediste, o pide otro aquí.',
+      'pago-no-disponible': 'No se pudo abrir la página de pago. No se ha cobrado nada.',
       google: 'No se pudo entrar con Google. Inténtalo otra vez o usa tu correo.',
     },
     errors: {
@@ -87,5 +90,39 @@ export const cloudEs = {
       unavailable: 'El servicio de cuentas no responde. Tus proyectos locales siguen funcionando.',
       unknown: 'No se ha podido completar. Vuelve a intentarlo.',
     },
+  },
+  plans: {
+    title: 'Planes',
+    open: 'Ver planes',
+    intro:
+      'Los planes solo cambian lo que cabe en la nube. Editar y exportar en tu dispositivo es gratis.',
+    provisional: 'Estos límites son provisionales y pueden cambiar.',
+    localIsFree:
+      'Sin cuenta, los proyectos se guardan en tu dispositivo y no tienen ninguno de estos límites.',
+    current: 'Tu plan',
+    free: 'Gratis',
+    pricePending: 'Precio por decidir',
+    per: {
+      day: (price: string, count: number) =>
+        count === 1 ? `${price} al día` : `${price} cada ${count} días`,
+      week: (price: string, count: number) =>
+        count === 1 ? `${price} a la semana` : `${price} cada ${count} semanas`,
+      month: (price: string, count: number) =>
+        count === 1 ? `${price} al mes` : `${price} cada ${count} meses`,
+      year: (price: string, count: number) =>
+        count === 1 ? `${price} al año` : `${price} cada ${count} años`,
+    },
+    choose: (plan: string) => `Elegir ${plan}`,
+    chooseAt: (plan: string, price: string) => `Elegir ${plan}: ${price}`,
+    signInToChoose: 'Entrar para elegirlo',
+    changeInAccount: 'Ya tienes una suscripción. Para cambiarla o cancelarla, ve a Tu cuenta.',
+    projects: 'Proyectos en la nube',
+    storage: 'Espacio en la nube',
+    fileSize: 'Tamaño por archivo',
+    mediaLength: 'Duración por archivo',
+    manage: 'Gestionar la suscripción',
+    renews: (date: string) => `Se renueva el ${date}.`,
+    ends: (date: string) => `Termina el ${date}. No se volverá a cobrar.`,
+    paymentProblem: 'Hay un cobro pendiente. Revisa la forma de pago.',
   },
 };

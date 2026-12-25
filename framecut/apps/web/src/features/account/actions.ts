@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { revalidatePath } from 'next/cache';
 import type { User } from '@supabase/supabase-js';
+import { readLiveSubscriptions, readStripeCustomer, stripeClient } from '@/server/billing';
 import { requireAccounts } from '@/server/cloud';
 import { safeDestination } from '@/server/safe-destination';
 import { currentUser, sessionClient } from '@/server/session';
@@ -146,15 +147,16 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   } else if (confirmation.trim().toLowerCase() !== user.email?.toLowerCase()) {
     return { error: 'confirmEmail' };
   }
-  const { data: live, error: unreadable } = await (
-    await sessionClient()
-  )
-    .from('subscriptions')
-    .select('status')
-    .not('status', 'in', '(canceled,incomplete_expired)')
-    .limit(1);
-  if (unreadable) return { error: 'unavailable' };
-  if (live.length > 0) return { error: 'subscription' };
+  if ((await readLiveSubscriptions()).length > 0) return { error: 'subscription' };
+  const stripe = stripeClient();
+  const customerId = await readStripeCustomer(user.id);
+  // Una página de pago abierta en otra pestaña cobraría a alguien que ya no tiene cuenta.
+  try {
+    if (stripe && customerId) await stripe.deleteCustomer(customerId);
+  } catch (failure) {
+    console.error(failure);
+    return { error: 'unavailable' };
+  }
 
   const { error } = await createAdminClient().auth.admin.deleteUser(user.id);
   if (error) return { error: describeAuthError(error) };
