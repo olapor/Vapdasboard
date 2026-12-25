@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import type { Asset } from '../project/asset';
+import { createMediaClip } from '../project/clip';
 import { createProject } from '../project/create';
 import { FLICKS_PER_SECOND as S } from '../time';
 import { audioSegments } from './audio';
@@ -27,7 +28,7 @@ const document = {
     clips:
       track.kind === 'video'
         ? [
-            {
+            createMediaClip({
               id: 'c',
               assetId: 'v',
               start: S,
@@ -35,7 +36,7 @@ const document = {
               sourceIn: S,
               sourceOut: 3 * S,
               speed: 2,
-            },
+            }),
           ]
         : [],
   })),

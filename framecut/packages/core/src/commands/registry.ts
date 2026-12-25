@@ -3,11 +3,14 @@ import { z } from 'zod';
 import { assetSchema } from '../project/asset';
 import { clipSchema, clipEnd, speedSchema } from '../project/clip';
 import { projectNameSchema, projectSettingsSchema, trackKindSchema } from '../project/schema';
-import { changeSpeed, snapToFrame, splitTiming, trimEnd, trimStart } from '../timeline/timing';
+import { changeClipSpeed, splitClip, trimClip } from '../timeline/edit';
+import { snapToFrame } from '../timeline/timing';
 import {
   clearRange,
+  clipContent,
   conformTrack,
   findClip,
+  moveOutgoingTransition,
   nextTrackName,
   pushOverlaps,
   sortClips,
@@ -15,17 +18,14 @@ import {
 } from '../timeline/track';
 import type { Clip } from '../project/clip';
 import type { ProjectDocument } from '../project/schema';
-
-interface CommandDefinition<Schema extends z.ZodType> {
-  payload: Schema;
-  apply: (draft: Draft<ProjectDocument>, payload: z.output<Schema>) => void;
-}
-
-function define<Schema extends z.ZodType>(definition: CommandDefinition<Schema>) {
-  return definition;
-}
+import { clipCommands } from './clip-commands';
+import { define } from './define';
+import { editableClip } from './editable-clip';
+import { transitionCommands } from './transition-commands';
 
 export const commandRegistry = {
+  ...clipCommands,
+  ...transitionCommands,
   'project.rename': define({
     payload: z.strictObject({ name: projectNameSchema }),
     apply: (draft, { name }) => {
@@ -57,7 +57,9 @@ export const commandRegistry = {
     apply: (draft, { ids }) => {
       for (const id of ids) Reflect.deleteProperty(draft.assets, id);
       for (const track of draft.tracks) {
-        const kept = track.clips.filter((clip) => !ids.includes(clip.assetId));
+        const kept = track.clips.filter(
+          (clip) => clip.kind === 'text' || !ids.includes(clip.assetId),
+        );
         if (kept.length < track.clips.length) track.clips = kept;
       }
     },
@@ -93,6 +95,7 @@ export const commandRegistry = {
           track.clips = track.clips.filter((clip) => !moving.has(clip.id));
         }
       }
+      carryTransitions(draft, items);
       place(draft, items);
     },
   }),
@@ -106,14 +109,11 @@ export const commandRegistry = {
       const found = editableClip(draft, clipId);
       if (!found) return;
       const { track, clip, index, asset } = found;
-      const rate = draft.settings.frameRate;
       const previous = track.clips[index - 1];
       const next = track.clips[index + 1];
-      const timing =
-        edge === 'start'
-          ? trimStart(clip, asset, time, previous ? clipEnd(previous) : 0, rate)
-          : trimEnd(clip, asset, time, next?.start ?? Infinity, rate);
-      Object.assign(clip, timing);
+      const limits = { min: previous ? clipEnd(previous) : 0, max: next?.start ?? Infinity };
+      const rate = draft.settings.frameRate;
+      Object.assign(clip, trimClip(clip, asset, { edge, time, limits, rate }));
     },
   }),
   'clips.split': define({
@@ -128,9 +128,9 @@ export const commandRegistry = {
         if (!found) continue;
         const { track, clip, index } = found;
         if (cut <= clip.start || cut >= clipEnd(clip)) continue;
-        const [left, right] = splitTiming(clip, cut);
-        track.clips.splice(index + 1, 0, { ...clip, ...right, id: newId });
-        Object.assign(clip, left);
+        const [left, right] = splitClip(clip, cut);
+        track.clips.splice(index, 1, left, { ...right, id: newId });
+        moveOutgoingTransition(track, clipId, newId);
       }
     },
   }),
@@ -159,18 +159,24 @@ export const commandRegistry = {
     payload: z.strictObject({ clipId: z.string(), speed: speedSchema }),
     apply: (draft, { clipId, speed }) => {
       const found = editableClip(draft, clipId);
-      if (!found || found.asset.kind === 'image' || found.clip.speed === speed) return;
-      Object.assign(found.clip, changeSpeed(found.clip, speed, draft.settings.frameRate));
-      pushOverlaps(found.track);
+      if (!found?.asset || found.asset.kind === 'image') return;
+      const { clip, track } = found;
+      if (clip.kind !== 'media' || clip.speed === speed) return;
+      Object.assign(clip, changeClipSpeed(clip, speed, draft.settings.frameRate));
+      pushOverlaps(track);
     },
   }),
   'tracks.add': define({
     payload: z.strictObject({ id: z.string().min(1), kind: trackKindSchema }),
     apply: (draft, { id, kind }) => {
       const name = nextTrackName(draft.tracks, kind);
-      const track = { id, kind, name, muted: false, hidden: false, locked: false, clips: [] };
-      // El audio crece hacia abajo y lo visual hacia arriba, que es delante en la imagen.
+      const flags = { muted: false, hidden: false, locked: false };
+      const track = { id, kind, name, ...flags, clips: [], transitions: [] };
+      // El audio crece hacia abajo y lo visual hacia arriba, que es delante en la imagen. Un vídeo
+      // nuevo queda detrás de los textos: si no, los taparía.
+      const firstText = draft.tracks.findIndex((other) => other.kind === 'text');
       if (kind === 'audio') draft.tracks.unshift(track);
+      else if (kind === 'video' && firstText !== -1) draft.tracks.splice(firstText, 0, track);
       else draft.tracks.push(track);
     },
   }),
@@ -204,8 +210,8 @@ interface Placement {
 
 function fits(draft: ProjectDocument, { trackId, clip }: Placement): boolean {
   const track = draft.tracks.find((candidate) => candidate.id === trackId);
-  const asset = draft.assets[clip.assetId];
-  return !!track && !!asset && !track.locked && trackAccepts(track.kind, asset.kind);
+  const content = clipContent(draft, clip);
+  return !!track && !!content && !track.locked && trackAccepts(track.kind, content);
 }
 
 /** Todo o nada: si un clip no cabe en su destino, no se coloca ninguno. */
@@ -215,16 +221,32 @@ function place(draft: Draft<ProjectDocument>, items: readonly Placement[]): void
     const track = draft.tracks.find((candidate) => candidate.id === trackId);
     if (!track) continue;
     // Determinista: rehacer debe producir exactamente el mismo documento.
-    clearRange(track, clip.start, clipEnd(clip), (id) => `${id}~${clip.id}`);
+    const pieceId = (id: string) => unusedId(draft, items, `${id}~${clip.id}`);
+    clearRange(track, clip.start, clipEnd(clip), pieceId);
     track.clips.push(clip);
     sortClips(track);
   }
 }
 
-function editableClip(draft: Draft<ProjectDocument>, clipId: string) {
-  const found = findClip(draft, clipId);
-  const asset = found && draft.assets[found.clip.assetId];
-  return found && asset && !found.track.locked ? { ...found, asset } : undefined;
+/** Dos clips que cambian juntos de pista se llevan la transición que los une. */
+function carryTransitions(draft: Draft<ProjectDocument>, items: readonly Placement[]): void {
+  const destination = new Map(items.map(({ clip, trackId }) => [clip.id, trackId]));
+  for (const track of draft.tracks) {
+    for (const transition of [...track.transitions]) {
+      const target = destination.get(transition.from);
+      if (!target || target === track.id || destination.get(transition.to) !== target) continue;
+      track.transitions = track.transitions.filter((other) => other !== transition);
+      draft.tracks.find(({ id }) => id === target)?.transitions.push({ ...transition });
+    }
+  }
+}
+
+/** Repetir la misma sustitución daría dos veces el mismo identificador. */
+function unusedId(draft: ProjectDocument, pending: readonly Placement[], wanted: string): string {
+  let id = wanted;
+  const taken = () => findClip(draft, id) || pending.some(({ clip }) => clip.id === id);
+  while (taken()) id += '~';
+  return id;
 }
 
 type Registry = typeof commandRegistry;

@@ -1,13 +1,17 @@
 export * from './time';
 export * from './project/asset';
 export * from './project/clip';
+export * from './project/keyframes';
+export * from './project/transition';
 export * from './project/schema';
 export * from './project/create';
 export * from './project/parse';
 export * from './commands/history';
+export type { ClipSection } from './commands/clip-commands';
 export * from './frame/audio';
 export * from './frame/evaluate';
 export * from './frame/graph';
+export { clipContains } from './timeline/edit';
 export * from './timeline/timecode';
 export * from './timeline/timing';
-export { findClip, projectDuration, trackAccepts } from './timeline/track';
+export { clipContent, findClip, projectDuration, trackAccepts } from './timeline/track';

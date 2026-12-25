@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react';
-import type { Clip } from '@framecut/core';
+import type { MediaClip } from '@framecut/core';
 import { flicksToSeconds } from '@framecut/core';
 import { PEAKS_PER_SECOND } from '@framecut/engine';
 import { useLoaded } from '../media/use-loaded';
@@ -9,7 +9,7 @@ import { toPixels } from './scale';
 import { useTimelineView } from './timeline-view';
 
 interface WaveformProps {
-  clip: Clip;
+  clip: MediaClip;
   className: string;
 }
 

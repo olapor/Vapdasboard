@@ -19,16 +19,20 @@ interface CommitInputProps extends Omit<
 export function CommitInput({ value, onCommit, errorClassName, ...props }: CommitInputProps) {
   const errorId = useId();
   const [draft, setDraft] = useState<string | null>(null);
-  const [error, setError] = useState<string>();
+  const [rejected, setRejected] = useState<{ message: string; value: string }>();
+  // Si el valor cambia por otra vía, lo que se rechazó ya no viene al caso.
+  const stale = rejected !== undefined && rejected.value !== value;
+  const error = stale ? undefined : rejected?.message;
+  const text = stale ? null : draft;
 
   const reset = () => {
     setDraft(null);
-    setError(undefined);
+    setRejected(undefined);
   };
   const commit = () => {
-    if (draft === null) return;
-    const message = draft === value ? undefined : onCommit(draft);
-    if (message) setError(message);
+    if (text === null) return;
+    const message = text === value ? undefined : onCommit(text);
+    if (message) setRejected({ message, value });
     else reset();
   };
 
@@ -36,12 +40,12 @@ export function CommitInput({ value, onCommit, errorClassName, ...props }: Commi
     <>
       <input
         {...props}
-        value={draft ?? value}
+        value={text ?? value}
         aria-invalid={error ? true : undefined}
         aria-describedby={error ? errorId : undefined}
         onChange={(event) => {
           setDraft(event.target.value);
-          setError(undefined);
+          setRejected(undefined);
         }}
         onBlur={commit}
         onKeyDown={(event) => {

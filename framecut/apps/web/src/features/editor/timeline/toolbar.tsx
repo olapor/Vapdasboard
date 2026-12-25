@@ -11,7 +11,7 @@ import { flicksToSeconds, formatTimecode, parseTimecode, projectDuration } from 
 import { useMessages } from '@/i18n';
 import { CommitInput } from '@/ui/commit-input';
 import { IconButton } from '@/ui/icon-button';
-import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/ui/menu';
+import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
 import { isMac } from '../platform';
 import { useDocument, useEditor, useSession } from '../session/session-context';
 import { shortcutHint } from '../shortcuts';
@@ -21,8 +21,10 @@ import {
   crossingClips,
   removeSelected,
   selectedClipIds,
+  selectedTransition,
   splitAtPlayhead,
 } from './actions';
+import { AddTextItems } from './add-text-items';
 import { LANE_PADDING } from './geometry';
 import { ZOOM_STEP } from './scale';
 
@@ -31,7 +33,8 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
   const session = useSession();
   const snapping = useEditor((state) => state.snapping);
   const canSplit = useEditor(() => crossingClips(session).length > 0);
-  const canRemove = useEditor(() => selectedClipIds(session).length > 0);
+  const transition = useEditor(() => selectedTransition(session) !== undefined);
+  const canRemove = useEditor(() => transition || selectedClipIds(session).length > 0);
   const duration = useDocument(projectDuration);
   const hint = (id: ShortcutId) => shortcutHint(id, isMac(), t.shortcuts);
   const zoomBy = (factor: number) => session.setZoom(session.store.getState().zoom * factor);
@@ -48,7 +51,7 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
         <SquareSplitHorizontal className="size-4" aria-hidden="true" />
       </IconButton>
       <IconButton
-        label={t.timeline.remove}
+        label={transition ? t.transition.remove : t.timeline.remove}
         hint={hint('remove')}
         aria-disabled={!canRemove}
         onClick={() => removeSelected(session, false)}
@@ -70,7 +73,9 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
           </IconButton>
         </MenuTrigger>
         <MenuContent align="start">
-          {(['video', 'audio'] as const).map((kind) => (
+          <AddTextItems />
+          <MenuSeparator />
+          {(['video', 'audio', 'text'] as const).map((kind) => (
             <MenuItem
               key={kind}
               onSelect={() =>

@@ -1,6 +1,7 @@
-import { memo } from 'react';
+import { Fragment, memo } from 'react';
 import type { ComponentType } from 'react';
 import { Ellipsis, EyeOff, Lock, VolumeX } from 'lucide-react';
+import { clipEnd } from '@framecut/core';
 import type { FrameRate, Track, TrackKind } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
@@ -8,6 +9,7 @@ import { IconButton } from '@/ui/icon-button';
 import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
 import { useSession, useVisibleDocument } from '../session/session-context';
 import { ClipView } from './clip-view';
+import { CutView } from './cut-view';
 import { TRACK_HEIGHT } from './geometry';
 import { useTimelineView } from './timeline-view';
 
@@ -35,18 +37,18 @@ export const TrackRow = memo(function TrackRow({ track, frameRate }: TrackRowPro
           track.locked && 'bg-locked',
         )}
       >
-        {track.clips.map((clip) => {
-          const asset = assets[clip.assetId];
+        {track.clips.map((clip, index) => {
+          const asset = clip.kind === 'media' ? assets[clip.assetId] : undefined;
+          if (clip.kind === 'media' && !asset) return null;
+          const next = track.clips[index + 1];
           return (
-            asset && (
-              <ClipView
-                key={clip.id}
-                clip={clip}
-                track={track}
-                asset={asset}
-                frameRate={frameRate}
-              />
-            )
+            // El corte va detrás de su clip también al recorrerlos con el tabulador.
+            <Fragment key={clip.id}>
+              <ClipView clip={clip} track={track} asset={asset} frameRate={frameRate} />
+              {next?.start === clipEnd(clip) && (
+                <CutView from={clip} to={next} track={track} frameRate={frameRate} />
+              )}
+            </Fragment>
           );
         })}
       </div>

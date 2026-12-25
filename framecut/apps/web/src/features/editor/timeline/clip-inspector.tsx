@@ -1,93 +1,49 @@
 import { Trash2 } from 'lucide-react';
-import { formatTimecode, MAX_SPEED, MIN_SPEED, parseTimecode } from '@framecut/core';
 import type { Asset, Clip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
-import { CommitInput } from '@/ui/commit-input';
-import { Field } from '@/ui/field';
-import { useDocument, useSession } from '../session/session-context';
+import {
+  AudioSection,
+  ColorSection,
+  EffectsSection,
+  TimeSection,
+  TransformSection,
+} from '../inspector/clip-sections';
+import { TextSection } from '../inspector/text-section';
+import { useSession } from '../session/session-context';
 import { removeSelected } from './actions';
+import { useClipTitle } from './clip-title';
 
 interface ClipInspectorProps {
   clip: Clip;
   track: Track;
-  asset: Asset;
+  /** Ausente en los clips de texto. */
+  asset: Asset | undefined;
 }
 
+/** Solo aparecen las secciones que cambian algo en ese tipo de clip. */
 export function ClipInspector({ clip, track, asset }: ClipInspectorProps) {
   const t = useMessages();
-  const session = useSession();
-  const frameRate = useDocument((document) => document.settings.frameRate);
-
-  const commitTime = (apply: (time: number) => void) => (text: string) => {
-    const time = parseTimecode(text, frameRate);
-    if (time === undefined) return t.timeline.timecodeError;
-    apply(time);
-    return undefined;
-  };
-
+  const title = useClipTitle(clip, asset);
+  const visual = asset?.kind !== 'audio';
+  const audible = asset && asset.kind !== 'image' && asset.audio;
   return (
     <>
-      <h3 className="mb-3 text-base font-semibold wrap-anywhere">{asset.name}</h3>
-      <fieldset disabled={track.locked} className="flex flex-col gap-4 disabled:opacity-50">
-        <div className="grid grid-cols-2 items-start gap-3">
-          <Field label={t.clip.start}>
-            {(id) => (
-              <CommitInput
-                id={id}
-                className="field tabular-nums"
-                autoComplete="off"
-                value={formatTimecode(clip.start, frameRate)}
-                onCommit={commitTime((start) =>
-                  session.execute({
-                    type: 'clips.move',
-                    payload: { moves: [{ clipId: clip.id, trackId: track.id, start }] },
-                  }),
-                )}
-              />
-            )}
-          </Field>
-          <Field label={t.clip.duration}>
-            {(id) => (
-              <CommitInput
-                id={id}
-                className="field tabular-nums"
-                autoComplete="off"
-                value={formatTimecode(clip.duration, frameRate)}
-                onCommit={commitTime((duration) =>
-                  session.execute({
-                    type: 'clips.trim',
-                    payload: { clipId: clip.id, edge: 'end', time: clip.start + duration },
-                  }),
-                )}
-              />
-            )}
-          </Field>
-        </div>
-        {asset.kind !== 'image' && (
-          <Field label={t.clip.speed}>
-            {(id) => (
-              <CommitInput
-                id={id}
-                className="field tabular-nums"
-                inputMode="decimal"
-                autoComplete="off"
-                value={String(Math.round(clip.speed * 1000) / 10)}
-                onCommit={(text) => {
-                  const speed = Number(text.trim().replace(',', '.')) / 100;
-                  if (!(speed >= MIN_SPEED && speed <= MAX_SPEED)) {
-                    return t.clip.speedError(MIN_SPEED * 100, MAX_SPEED * 100);
-                  }
-                  session.execute({
-                    type: 'clips.setSpeed',
-                    payload: { clipId: clip.id, speed },
-                  });
-                  return undefined;
-                }}
-              />
-            )}
-          </Field>
-        )}
+      <h3 className="mb-3 truncate text-base font-semibold" title={title}>
+        {title}
+      </h3>
+      {track.locked && <p className="mb-3 text-muted">{t.clip.locked}</p>}
+      {clip.kind === 'text' && <TextSection clip={clip} track={track} />}
+      <TimeSection clip={clip} track={track} hasSpeed={!!asset && asset.kind !== 'image'} />
+      {visual && <TransformSection clip={clip} track={track} />}
+      {/* El texto ya elige sus colores. */}
+      {visual && clip.kind === 'media' && <ColorSection clip={clip} track={track} />}
+      {visual && <EffectsSection clip={clip} track={track} />}
+      {clip.kind === 'media' && audible && <AudioSection clip={clip} track={track} />}
+      <fieldset
+        disabled={track.locked}
+        className="-mx-3 border-t border-line px-3 pt-3 disabled:opacity-50"
+      >
         <RemoveButton />
       </fieldset>
     </>

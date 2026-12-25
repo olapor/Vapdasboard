@@ -2,8 +2,9 @@ import { z } from 'zod';
 import { isSupportedFrameRate } from '../time';
 import { assetSchema } from './asset';
 import { clipEnd, clipSchema } from './clip';
+import { contiguousPairs, maxTransition, transitionSchema } from './transition';
 
-export const SCHEMA_VERSION = 1;
+export const SCHEMA_VERSION = 2;
 
 export const MIN_DIMENSION = 16;
 export const MAX_DIMENSION = 7680;
@@ -35,6 +36,7 @@ export const trackSchema = z.strictObject({
   locked: z.boolean(),
   /** Ordenados por posición y sin solaparse. */
   clips: z.array(clipSchema),
+  transitions: z.array(transitionSchema),
 });
 
 export const projectDocumentSchema = z
@@ -59,9 +61,27 @@ export const projectDocumentSchema = z
             path: ['tracks', trackIndex, 'clips', index],
           });
         if (clip.start < end) fail('Clip solapado o desordenado');
+        end = clipEnd(clip);
+        if (clip.kind !== 'media') return;
         if (!Object.hasOwn(document.assets, clip.assetId)) fail('Recurso inexistente');
         if (clip.sourceOut <= clip.sourceIn) fail('Tramo de origen vacío');
-        end = clipEnd(clip);
+        if (clip.audio.fadeIn + clip.audio.fadeOut > clip.duration) fail('Fundidos solapados');
+      });
+      if (track.transitions.length === 0) return;
+      const pairs = new Map(contiguousPairs(track).map((pair) => [pair.from.id, pair]));
+      track.transitions.forEach((transition, index) => {
+        const pair = pairs.get(transition.from);
+        pairs.delete(transition.from);
+        if (
+          pair?.to.id !== transition.to ||
+          transition.duration > maxTransition(pair.from, pair.to)
+        ) {
+          context.addIssue({
+            code: 'custom',
+            message: 'Transición sin clips contiguos o demasiado larga',
+            path: ['tracks', trackIndex, 'transitions', index],
+          });
+        }
       });
     });
   });

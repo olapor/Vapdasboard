@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '../project/asset';
+import { createMediaClip, createTextClip } from '../project/clip';
 import { createProject } from '../project/create';
 import { FLICKS_PER_SECOND } from '../time';
 import {
@@ -24,15 +25,16 @@ const image = (id: string): Asset => ({
 
 const initial = () => {
   const project = createProject({ name: 'Corto' }, { createId: () => 'id', now: new Date(0) });
-  const clip = (id: string, start: number) => ({
-    id,
-    assetId: 'existente',
-    start,
-    duration: FLICKS_PER_SECOND,
-    sourceIn: 0,
-    sourceOut: FLICKS_PER_SECOND,
-    speed: 1,
-  });
+  const clip = (id: string, start: number) =>
+    createMediaClip({
+      id,
+      assetId: 'existente',
+      start,
+      duration: FLICKS_PER_SECOND,
+      sourceIn: 0,
+      sourceOut: FLICKS_PER_SECOND,
+      speed: 1,
+    });
   const tracks = project.tracks.map((track) => ({
     ...track,
     id: track.name,
@@ -51,7 +53,44 @@ const initial = () => {
     videoCodec: 'H.264',
     audio: null,
   };
-  tracks[1]?.clips.push({ ...clip('tres', 4 * FLICKS_PER_SECOND), assetId: 'video' });
+  tracks[1]?.clips.push(
+    { ...clip('tres', 4 * FLICKS_PER_SECOND), assetId: 'video' },
+    {
+      ...clip('cuatro', 5 * FLICKS_PER_SECOND),
+      keyframes: {
+        x: [
+          { time: 0, value: 0, curve: 'linear' },
+          { time: FLICKS_PER_SECOND / 5, value: 1, curve: 'linear' },
+        ],
+      },
+      effects: [{ type: 'blur', amount: 1 }],
+    },
+    clip('cinco', 6 * FLICKS_PER_SECOND),
+  );
+  tracks[1]?.transitions.push({
+    from: 'cuatro',
+    to: 'cinco',
+    type: 'dissolve',
+    duration: FLICKS_PER_SECOND / 5,
+  });
+  tracks.push({
+    id: 'T1',
+    kind: 'text',
+    name: 'T1',
+    muted: false,
+    hidden: false,
+    locked: false,
+    clips: [
+      createTextClip({
+        id: 'texto',
+        start: 0,
+        duration: FLICKS_PER_SECOND,
+        preset: 'title',
+        content: 'Hola',
+      }),
+    ],
+    transitions: [],
+  });
   return createEditState({
     ...project,
     assets: { existente: image('existente'), video },
@@ -74,7 +113,7 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
       items: [
         {
           trackId: 'V1',
-          clip: {
+          clip: createMediaClip({
             id: 'nuevo',
             assetId: 'existente',
             start: FLICKS_PER_SECOND / 5,
@@ -82,7 +121,7 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
             sourceIn: 0,
             sourceOut: FLICKS_PER_SECOND / 5,
             speed: 1,
-          },
+          }),
         },
       ],
     },
@@ -98,6 +137,48 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
   },
   'clips.remove': { type: 'clips.remove', payload: { clipIds: ['uno'], ripple: true } },
   'clips.setSpeed': { type: 'clips.setSpeed', payload: { clipId: 'tres', speed: 0.5 } },
+  'clips.setProperties': {
+    type: 'clips.setProperties',
+    payload: { clipId: 'cuatro', time: 5 * FLICKS_PER_SECOND, values: { x: 0.5, scale: 2 } },
+  },
+  'clips.setColor': {
+    type: 'clips.setColor',
+    payload: { clipId: 'uno', changes: { exposure: 0.5 } },
+  },
+  'clips.setEffect': {
+    type: 'clips.setEffect',
+    payload: { clipId: 'uno', effect: { type: 'grain', amount: 0.5 } },
+  },
+  'clips.removeEffect': {
+    type: 'clips.removeEffect',
+    payload: { clipId: 'cuatro', type: 'blur' },
+  },
+  'clips.setFade': {
+    type: 'clips.setFade',
+    payload: { clipId: 'tres', edge: 'fadeIn', duration: FLICKS_PER_SECOND / 5 },
+  },
+  'clips.setText': {
+    type: 'clips.setText',
+    payload: { clipId: 'texto', changes: { content: 'Adiós', box: '#112233' } },
+  },
+  'clips.reset': { type: 'clips.reset', payload: { clipId: 'cuatro', section: 'transform' } },
+  'keyframes.add': {
+    type: 'keyframes.add',
+    payload: { clipId: 'cuatro', property: 'x', time: (27 * FLICKS_PER_SECOND) / 5 },
+  },
+  'keyframes.remove': {
+    type: 'keyframes.remove',
+    payload: { clipId: 'cuatro', property: 'x', time: 5 * FLICKS_PER_SECOND },
+  },
+  'keyframes.setCurve': {
+    type: 'keyframes.setCurve',
+    payload: { clipId: 'cuatro', property: 'x', time: 5 * FLICKS_PER_SECOND, curve: 'smooth' },
+  },
+  'transitions.set': {
+    type: 'transitions.set',
+    payload: { from: 'tres', type: 'wipe-left', duration: FLICKS_PER_SECOND / 5 },
+  },
+  'transitions.remove': { type: 'transitions.remove', payload: { from: 'cuatro' } },
   'tracks.add': { type: 'tracks.add', payload: { id: 'nueva', kind: 'video' } },
   'tracks.remove': { type: 'tracks.remove', payload: { trackId: 'V1' } },
   'tracks.update': {

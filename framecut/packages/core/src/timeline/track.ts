@@ -2,12 +2,21 @@ import { clipEnd } from '../project/clip';
 import type { Clip } from '../project/clip';
 import type { AssetKind } from '../project/asset';
 import type { ProjectDocument, Track, TrackKind } from '../project/schema';
+import { contiguousPairs, fitTransition } from '../project/transition';
 import { frameDuration } from '../time';
 import type { FrameRate } from '../time';
-import { splitTiming } from './timing';
+import { fitFades, splitClip } from './edit';
 
-export function trackAccepts(track: TrackKind, asset: AssetKind): boolean {
-  return track === 'video' ? asset !== 'audio' : track === 'audio' && asset === 'audio';
+export type ClipContent = AssetKind | 'text';
+
+/** Qué contiene un clip. `undefined` si su recurso no existe. */
+export const clipContent = (
+  document: Pick<ProjectDocument, 'assets'>,
+  clip: Clip,
+): ClipContent | undefined => (clip.kind === 'text' ? 'text' : document.assets[clip.assetId]?.kind);
+
+export function trackAccepts(track: TrackKind, content: ClipContent): boolean {
+  return track === 'video' ? content === 'video' || content === 'image' : track === content;
 }
 
 export function findClip(
@@ -47,17 +56,46 @@ export function clearRange(
   to: number,
   createId: (clipId: string) => string,
 ): void {
+  const renamed = new Map<string, string>();
   track.clips = track.clips.flatMap((clip) => {
     const end = clipEnd(clip);
     if (end <= from || clip.start >= to) return [clip];
     const pieces: Clip[] = [];
-    if (clip.start < from) pieces.push({ ...clip, ...splitTiming(clip, from)[0] });
+    if (clip.start < from) pieces.push(splitClip(clip, from)[0]);
     if (end > to) {
       const id = pieces.length > 0 ? createId(clip.id) : clip.id;
-      pieces.push({ ...clip, ...splitTiming(clip, to)[1], id });
+      if (id !== clip.id) renamed.set(clip.id, id);
+      pieces.push({ ...splitClip(clip, to)[1], id });
     }
     return pieces;
   });
+  for (const [id, newId] of renamed) moveOutgoingTransition(track, id, newId);
+}
+
+/** Al partir un clip, la transición de su final pasa a la segunda mitad. */
+export function moveOutgoingTransition(track: Track, clipId: string, newId: string): void {
+  const transition = track.transitions.find(({ from }) => from === clipId);
+  if (transition) transition.from = newId;
+}
+
+/**
+ * Ajusta las transiciones a los clips que han quedado: retira las que ya no unen dos clips contiguos
+ * y acorta las que no caben. Se ejecuta tras cada comando, así que ninguno puede olvidarlo.
+ */
+export function settleTransitions(track: Track, rate: FrameRate): void {
+  if (track.transitions.length === 0) return;
+  const pairs = new Map(contiguousPairs(track).map((pair) => [pair.from.id, pair]));
+  const durations = track.transitions.map(({ from, to, duration }) => {
+    const pair = pairs.get(from);
+    return pair?.to.id === to ? fitTransition(pair, duration, rate) : undefined;
+  });
+  track.transitions.forEach((transition, index) => {
+    const duration = durations[index];
+    if (duration !== undefined) transition.duration = duration;
+  });
+  if (durations.includes(undefined)) {
+    track.transitions = track.transitions.filter((_, index) => durations[index] !== undefined);
+  }
 }
 
 /** Desplaza lo justo los clips que se solapan con el anterior. Requiere la pista ordenada. */
@@ -77,6 +115,7 @@ export function conformTrack(track: Track, rate: FrameRate): void {
     const end = Math.round(clipEnd(clip) / frame) * frame;
     clip.start = start;
     clip.duration = Math.max(frame, end - start);
+    if (clip.kind === 'media') clip.audio = fitFades(clip.audio, clip.duration);
   }
   pushOverlaps(track);
 }

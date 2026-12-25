@@ -1,13 +1,25 @@
 import {
   clipEnd,
+  createMediaClip,
+  createTextClip,
   FLICKS_PER_SECOND,
   findClip,
   frameDuration,
   initialTiming,
   projectDuration,
+  stillDuration,
   trackAccepts,
 } from '@framecut/core';
-import type { Asset, Clip, Command, ProjectDocument, TrackKind } from '@framecut/core';
+import type {
+  Asset,
+  Clip,
+  Command,
+  ProjectDocument,
+  TextPreset,
+  Track,
+  TrackKind,
+  TransitionType,
+} from '@framecut/core';
 import type { EditorSession } from '../session/editor-session';
 
 export const createId = () => crypto.randomUUID();
@@ -17,6 +29,16 @@ export function selectedClipIds(session: EditorSession): string[] {
   if (selection?.kind !== 'clips') return [];
   // Deshacer puede haber retirado alguno.
   return selection.ids.filter((id) => findClip(edit.document, id));
+}
+
+/** Clip del que sale la transición seleccionada, si sigue existiendo. */
+export function selectedTransition(session: EditorSession): string | undefined {
+  const { selection, edit } = session.store.getState();
+  if (selection?.kind !== 'transition') return undefined;
+  const { from } = selection;
+  return edit.document.tracks.some((track) => track.transitions.some((item) => item.from === from))
+    ? from
+    : undefined;
 }
 
 const documentOf = (session: EditorSession) => session.store.getState().edit.document;
@@ -39,7 +61,9 @@ export function addClipCommand(
   const timing = initialTiming(asset, start, document.settings.frameRate);
   return {
     type: 'clips.add',
-    payload: { items: [{ trackId, clip: { id: clipId, assetId: asset.id, ...timing } }] },
+    payload: {
+      items: [{ trackId, clip: createMediaClip({ id: clipId, assetId: asset.id, ...timing }) }],
+    },
   };
 }
 
@@ -60,6 +84,52 @@ export function appendAsset(session: EditorSession, asset: Asset): void {
   session.closeGesture();
   session.select({ kind: 'clips', ids: [clipId] });
   session.seek(start);
+}
+
+/** Un texto más corto que esto no daría tiempo a leerlo. */
+const MIN_TEXT_ROOM = FLICKS_PER_SECOND;
+
+/** Espacio libre de una pista a partir de un instante. */
+function roomAt(track: Track, time: number): number {
+  const next = track.clips.find((clip) => clipEnd(clip) > time);
+  return next ? Math.max(0, next.start - time) : Infinity;
+}
+
+/**
+ * Coloca un texto en el cabezal. Nunca sustituye a otro: si no hay sitio en ninguna pista de texto,
+ * crea una encima.
+ */
+export function addText(session: EditorSession, preset: TextPreset, content: string): void {
+  const { playhead: start } = session.store.getState();
+  const { tracks, settings } = documentOf(session);
+  const free = tracks.find(
+    (track) => track.kind === 'text' && !track.locked && roomAt(track, start) >= MIN_TEXT_ROOM,
+  );
+  const id = createId();
+  const trackId = free?.id ?? createId();
+  const mergeKey = `text-${id}`; // Pista y clip se deshacen a la vez.
+  if (!free) {
+    session.execute({ type: 'tracks.add', payload: { id: trackId, kind: 'text' } }, { mergeKey });
+  }
+  const room = free ? roomAt(free, start) : Infinity;
+  const duration = Math.min(stillDuration(settings.frameRate), room);
+  const clip = createTextClip({ id, start, duration, preset, content });
+  session.execute({ type: 'clips.add', payload: { items: [{ trackId, clip }] } }, { mergeKey });
+  session.closeGesture();
+  session.select({ kind: 'clips', ids: [id] });
+}
+
+export function addTransition(session: EditorSession, from: string, type: TransitionType): void {
+  session.execute({
+    type: 'transitions.set',
+    payload: { from, type, duration: FLICKS_PER_SECOND },
+  });
+  session.select({ kind: 'transition', from });
+}
+
+export function removeTransition(session: EditorSession, from: string): void {
+  session.execute({ type: 'transitions.remove', payload: { from } });
+  session.select(null);
 }
 
 /** Clips que se dividirían: los seleccionados o, si no hay selección, todos los que cruza el cabezal. */
@@ -87,6 +157,11 @@ export function splitAtPlayhead(session: EditorSession): void {
 }
 
 export function removeSelected(session: EditorSession, ripple: boolean): void {
+  const transition = selectedTransition(session);
+  if (transition) {
+    removeTransition(session, transition);
+    return;
+  }
   const clipIds = selectedClipIds(session);
   if (clipIds.length === 0) return;
   session.execute({ type: 'clips.remove', payload: { clipIds, ripple } });

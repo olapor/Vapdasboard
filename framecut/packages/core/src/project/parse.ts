@@ -1,3 +1,4 @@
+import { migrate } from './migrate';
 import { projectDocumentSchema, SCHEMA_VERSION } from './schema';
 import type { ProjectDocument } from './schema';
 
@@ -13,8 +14,7 @@ export function parseProjectDocument(input: unknown): ParseResult {
     // Abrirlo podría descartar datos que esta versión no conoce.
     return { ok: false, reason: 'newer-version', detail: `schemaVersion ${version}` };
   }
-  // Cuando exista la versión 2, las migraciones se aplican aquí antes de validar.
-  const result = projectDocumentSchema.safeParse(input);
+  const result = projectDocumentSchema.safeParse(migrate(input, version));
   if (result.success) return { ok: true, document: result.data };
   const detail = result.error.issues
     .map((issue) => `${issue.path.join('.') || '(raíz)'}: ${issue.message}`)

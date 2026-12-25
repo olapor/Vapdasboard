@@ -1,4 +1,4 @@
-import { clipEnd, findClip, trackAccepts } from '@framecut/core';
+import { clipContent, clipEnd, findClip, trackAccepts } from '@framecut/core';
 import type { Clip, Command, ProjectDocument } from '@framecut/core';
 import type { EditorSession } from '../session/editor-session';
 import { selectedClipIds } from './actions';
@@ -83,8 +83,8 @@ function trackOffset(
   const fits = (offset: number) =>
     moving.every(({ clip, track }) => {
       const target = document.tracks[document.tracks.indexOf(track) + offset];
-      const asset = document.assets[clip.assetId];
-      return target && asset && !target.locked && trackAccepts(target.kind, asset.kind);
+      const content = clipContent(document, clip);
+      return target && content && !target.locked && trackAccepts(target.kind, content);
     });
   let offset = wanted;
   while (offset !== 0 && !fits(offset)) offset -= Math.sign(offset);

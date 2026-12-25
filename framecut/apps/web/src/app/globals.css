@@ -34,6 +34,8 @@
 
   --color-clip-video: #2b3d52;
   --color-clip-audio: #1f3c31;
+  /* No «clip-text»: `bg-clip-text` ya significa otra cosa en Tailwind. */
+  --color-text-clip: #453050;
   --color-locked: #191512;
 
   --font-sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
@@ -82,4 +84,57 @@
   @apply h-9 w-full rounded-ctl border border-control bg-well px-2.5 text-sm text-ink;
   @apply pointer-coarse:h-11 pointer-coarse:text-base;
   @apply aria-invalid:border-danger;
+}
+
+/*
+ * Deslizador. `--from` y `--to` marcan el tramo relleno, que en los ajustes con signo parte del
+ * centro. La zona activa ocupa todo el alto: con el dedo no hay que acertar en la línea.
+ */
+@utility slider {
+  @apply h-7 w-full appearance-none bg-transparent pointer-coarse:h-11;
+  cursor: pointer;
+  /* Desplazar el panel con el dedo sobre un deslizador no debe moverlo. */
+  touch-action: pan-y;
+  --track: linear-gradient(
+    to right,
+    var(--color-line) var(--from),
+    var(--color-muted) var(--from) var(--to),
+    var(--color-line) var(--to)
+  );
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  @media (pointer: coarse) {
+    &::-webkit-slider-thumb {
+      width: 24px;
+      height: 24px;
+      margin-top: -10px;
+    }
+    &::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+    }
+  }
 }
