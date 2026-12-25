@@ -39,3 +39,15 @@ function fontFaces(sheet: CSSStyleSheet): CSSFontFaceRule[] {
     return []; // Una hoja de otro origen, p. ej. de una extensión del navegador.
   }
 }
+
+/** Carga las fuentes dentro de un Worker. Falla si falta alguna. */
+export async function loadFonts(fonts: readonly FontFile[]): Promise<void> {
+  const loading = fonts.map(({ family, source, descriptors }) => {
+    const face = new FontFace(family, source, descriptors);
+    (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
+    return face.load();
+  });
+  // Todas terminan antes de fallar: con las que sí hay se puede dibujar el resto del texto.
+  const failed = (await Promise.allSettled(loading)).find(({ status }) => status === 'rejected');
+  if (failed) throw new Error('No se ha podido cargar el tipo de letra');
+}

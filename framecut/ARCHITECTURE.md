@@ -3,7 +3,7 @@
 Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
 fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
 
-**Estado actual: fases 1 a 5 terminadas. Siguiente: fase 6.**
+**Estado actual: fases 1 a 5 terminadas, y de la 6, la exportación local.**
 
 ---
 
@@ -69,7 +69,7 @@ framecut/
 │  │     ├─ time.ts         Unidad de tiempo y frecuencias de imagen
 │  │     ├─ project/        Esquema validado, creación, migraciones de versión
 │  │     └─ commands/       Comandos e historial (deshacer/rehacer)
-│  └─ engine/               Lectura y análisis de medios sobre WebCodecs. Sin React
+│  └─ engine/               Leer, componer, mezclar y exportar sobre WebCodecs y WebGL2. Sin React
 ├─ apps/
 │  └─ web/                  Aplicación Next.js
 │     ├─ src/app/           Rutas (solo composición, sin lógica)
@@ -111,11 +111,13 @@ Regla de dependencias: `web → engine → core` y `render-worker → engine →
 | Vitest, Playwright, axe | Pruebas                      | 1    | Requisito; axe automatiza accesibilidad                                                                 |
 | Mediabunny (MPL-2.0)    | Leer y escribir MP4/MOV/WebM | 2    | TypeScript puro sobre WebCodecs; lee por fragmentos sin cargar el archivo entero                        |
 | Vite (solo desarrollo)  | Banco de pruebas             | 4    | Compila el motor en una página vacía para comprobar píxeles; no llega a producción. Ya venía con Vitest |
+| @mediabunny/aac-encoder | AAC al exportar              | 6    | Chrome de Linux y Firefox no codifican AAC. MPL-2.0; lleva dentro el codificador de FFmpeg (LGPL-2.1)   |
 | Supabase, SDK S3        | Cuentas, R2                  | 7    | Requisito                                                                                               |
 | Stripe                  | Pagos                        | 8    | Requisito                                                                                               |
 
 **FFmpeg.wasm no está en la lista.** Es lento, está limitado por la memoria de la pestaña y distribuir x264
-al navegador implica obligaciones GPL. Solo se reconsiderará para formatos que nada más pueda leer.
+al navegador implica obligaciones GPL. Solo se reconsiderará para formatos que nada más pueda leer. Del paquete de AAC
+solo llega el codificador de sonido, en un archivo de 1,5 MB que se descarga al exportar y únicamente si hace falta.
 
 ## 6. Modelo de datos
 
@@ -272,7 +274,7 @@ Los efectos se aplican a la capa antes de colocarla, y los textos se maquetan si
 salto de línea no cambia con el tamaño del monitor. Todas las cachés tienen límite y cada fotograma se cierra.
 
 **Sonido.** `createAudioMixer` mezcla `audioSegments(doc)` con aritmética propia, en vez de con nodos de Web Audio: la
-exportación usará la misma mezcla y sonará igual. Cambiar la velocidad de un clip **cambia también su tono**. No hay
+exportación usa la misma mezcla y suena igual. Cambiar la velocidad de un clip **cambia también su tono**. No hay
 limitador: si la suma pasa del máximo, se recorta.
 
 **Reproducción.**
@@ -300,6 +302,36 @@ menos de 30 ms. Se repite con `E2E_PERF=1 pnpm exec playwright test fluidez`. Fa
 | Codificador         | WebCodecs, si el dispositivo admite H.264 | FFmpeg nativo (libx264) |
 | Coste para FRAMECUT | Ninguno                                   | CPU por minuto          |
 | Límite              | Memoria, batería, pestaña abierta         | Cuota del plan          |
+
+### Local
+
+El motor expone `exportMp4({ document, settings, load, writable, onProgress })`; la interfaz está en
+`apps/web/src/features/editor/export`. Todo ocurre en un Worker que recibe una copia del documento: se puede seguir
+editando, y cancelar es terminarlo. La reproducción queda en pausa, para no competir por el decodificador.
+
+- **Imagen.** El mismo compositor que el monitor, fotograma a fotograma con `renderNext`. La conversión a NV12, BT.709 y
+  rango limitado, la hace un shader propio: si se deja al navegador, Chromium etiqueta el archivo como rango completo y
+  los colores cambian según el reproductor. Perfil High si el dispositivo lo admite, y fotograma clave cada 2 s.
+- **Tiempo.** Cada marca sale del número de fotograma, nunca de sumar duraciones. A 29,97 la pista usa 1/30000 s.
+- **Sonido.** La mezcla de §8, recortada a ±1, en AAC estéreo de 48 kHz. Todo codificador AAC añade un silencio al
+  principio y no todos lo declaran: se mide con una señal conocida antes de empezar y se descuenta. Si el navegador no
+  codifica AAC, o su retardo no se puede medir, se usa `@mediabunny/aac-encoder`.
+- **Archivo.** MP4 con el índice delante, cuyo hueco se reserva al empezar. Se escribe por trozos de 4 MB: en el archivo
+  que elija el usuario si el navegador lo permite; si no, en uno temporal del almacén privado (OPFS) que después se
+  descarga; y si tampoco, en memoria, con un máximo de 256 MB. Los temporales de una pestaña que se cerró a mitad se
+  borran al volver a abrir el editor.
+- **Fallos.** Antes de empezar se comprueba el códec con esos ajustes, el espacio y que no falte ningún archivo. Una capa
+  ilegible detiene la exportación: nunca se deja fuera en silencio. Si se pierde la tarjeta gráfica se espera hasta 10 s
+  y se repite ese fotograma. Cada causa tiene su código y su texto.
+- **Compilación.** Turbopack repite mediabunny en varios trozos al fundir módulos, y entonces deja de funcionar. Por eso
+  `next.config.ts` desactiva `turbopackScopeHoisting`.
+
+**Medido** en un equipo de 4 núcleos compartidos, **sin GPU** y con el codificador por software: @@PERF@@
+Frente al monitor, la diferencia media es de 1 a 2,5 niveles de 255, casi toda del codificador. Imagen y sonido
+difieren menos de 0,1 ms cuando los fps coinciden con los del original. Falta probarlo en Safari, en Firefox, con
+codificadores de hardware y en teléfonos reales.
+
+### Servidor
 
 **Coherencia visual.** Reescribir cada efecto como filtro de FFmpeg haría que lo exportado no coincidiera con lo
 previsualizado. Propuesta: FFmpeg decodifica, codifica y mezcla audio; la imagen se compone con el mismo
@@ -383,7 +415,7 @@ navegador. El núcleo no contiene textos de interfaz: devuelve identificadores q
 | Accesibilidad            | axe en Playwright         | Cada pantalla y diálogo, más recorridos solo con teclado                                               |
 | Motor (F2–F6)            | Vitest + Playwright       | Archivos generados con FFmpeg: códec, FPS variable, rotación, sin audio, corruptos                     |
 | Previsualización (F4–F5) | Playwright                | Píxeles de cada ajuste, efecto y transición; volumen, cortes y sincronía medidos en la salida de audio |
-| Exportación (F6)         | `ffprobe` + SSIM          | Duración, FPS y códec exactos; fotogramas comparados con la previsualización                           |
+| Exportación (F6)         | Playwright + `ffprobe`    | Duración, FPS y códec exactos; fotogramas comparados con la previsualización                           |
 | Servidor (F7–F8)         | pgTAP, Stripe CLI         | Usuario A no accede a nada de B; webhooks repetidos, desordenados o falsos                             |
 
 `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.

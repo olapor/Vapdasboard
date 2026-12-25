@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createProject, expectAccessible, importFiles, openTab, saved } from './helpers';
+import {
+  createProject,
+  deleteStoredMedia,
+  expectAccessible,
+  importFiles,
+  openTab,
+  saved,
+} from './helpers';
 import { control, monitor, pixel, position, seek, timecode, withClips } from './monitor-helpers';
 import type { Rgb } from './monitor-helpers';
 
@@ -268,29 +275,7 @@ test.describe('cuando algo falla', () => {
   test('un archivo que ya no está se nombra, y lo demás se ve', async ({ page }) => {
     await withClips(page, 'rgb.mp4', 'naranja.png');
     await saved(page);
-    await page.evaluate(
-      () =>
-        new Promise<void>((resolve, reject) => {
-          const open = indexedDB.open('framecut');
-          open.onerror = () => reject(open.error ?? new Error());
-          open.onsuccess = () => {
-            const tx = open.result.transaction(['media', 'documents'], 'readwrite');
-            const documents = tx.objectStore('documents').getAll();
-            documents.onsuccess = () => {
-              const [record] = documents.result as [
-                { document: { assets: Record<string, { name: string }> } },
-              ];
-              for (const [id, asset] of Object.entries(record.document.assets)) {
-                if (asset.name === 'rgb.mp4') tx.objectStore('media').delete(id);
-              }
-            };
-            tx.oncomplete = () => {
-              open.result.close();
-              resolve();
-            };
-          };
-        }),
-    );
+    await deleteStoredMedia(page, 'rgb.mp4');
     await page.reload();
     await expect(page.getByText('Falta el archivo «rgb.mp4» en este navegador.')).toBeVisible();
     await expectAccessible(page);

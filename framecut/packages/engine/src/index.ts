@@ -9,3 +9,9 @@ export type { LoadMedia, SourceProblem, SourceProblemReason } from './frames/med
 export * from './render/compositor';
 export { createSceneRenderer } from './render/scene-renderer';
 export type { SceneRenderer, SceneRendererOptions } from './render/scene-renderer';
+export { exportMp4 } from './export/export-mp4';
+export type { ExportMp4Options, StreamTargetChunk } from './export/export-mp4';
+export { ExportError } from './export/export-error';
+export type { ExportErrorCode } from './export/export-error';
+export { findVideoEncoding } from './export/video-encoding';
+export type { VideoEncoding } from './export/video-encoding';
