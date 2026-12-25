@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isSupportedFrameRate } from '../time';
 import { assetSchema } from './asset';
+import { clipEnd, clipSchema } from './clip';
 
 export const SCHEMA_VERSION = 1;
 
@@ -32,21 +33,38 @@ export const trackSchema = z.strictObject({
   muted: z.boolean(),
   hidden: z.boolean(),
   locked: z.boolean(),
-  // El esquema de clip se define en la Fase 3 junto al motor de timeline. Hasta entonces solo se
-  // aceptan pistas vacías, para que no existan documentos con un formato sin definir.
-  clips: z.array(z.never()),
+  /** Ordenados por posición y sin solaparse. */
+  clips: z.array(clipSchema),
 });
 
-export const projectDocumentSchema = z.strictObject({
-  schemaVersion: z.literal(SCHEMA_VERSION),
-  id: z.string().min(1),
-  name: projectNameSchema,
-  createdAt: z.iso.datetime(),
-  settings: projectSettingsSchema,
-  assets: z.record(z.string(), assetSchema),
-  /** De abajo arriba en el orden de composición. */
-  tracks: z.array(trackSchema),
-});
+export const projectDocumentSchema = z
+  .strictObject({
+    schemaVersion: z.literal(SCHEMA_VERSION),
+    id: z.string().min(1),
+    name: projectNameSchema,
+    createdAt: z.iso.datetime(),
+    settings: projectSettingsSchema,
+    assets: z.record(z.string(), assetSchema),
+    /** De abajo arriba en el orden de composición. */
+    tracks: z.array(trackSchema),
+  })
+  .superRefine((document, context) => {
+    document.tracks.forEach((track, trackIndex) => {
+      let end = 0;
+      track.clips.forEach((clip, index) => {
+        const fail = (message: string) =>
+          context.addIssue({
+            code: 'custom',
+            message,
+            path: ['tracks', trackIndex, 'clips', index],
+          });
+        if (clip.start < end) fail('Clip solapado o desordenado');
+        if (!Object.hasOwn(document.assets, clip.assetId)) fail('Recurso inexistente');
+        if (clip.sourceOut <= clip.sourceIn) fail('Tramo de origen vacío');
+        end = clipEnd(clip);
+      });
+    });
+  });
 
 export type ProjectSettings = z.infer<typeof projectSettingsSchema>;
 export type TrackKind = z.infer<typeof trackKindSchema>;

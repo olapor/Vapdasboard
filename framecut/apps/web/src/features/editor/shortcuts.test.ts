@@ -34,6 +34,8 @@ describe('matchShortcut', () => {
 });
 
 it('no hay dos atajos con la misma combinación', () => {
-  const combos = SHORTCUTS.flatMap((s) => s.combos.map((c) => formatCombo(c, false, 'Shift')));
+  const combos = SHORTCUTS.flatMap((s) =>
+    s.combos.map((c) => formatCombo(c, false, { shiftKey: 'Shift', keys: {} })),
+  );
   expect(new Set(combos).size).toBe(combos.length);
 });

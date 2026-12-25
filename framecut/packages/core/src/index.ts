@@ -1,6 +1,13 @@
 export * from './time';
 export * from './project/asset';
+export * from './project/clip';
 export * from './project/schema';
 export * from './project/create';
 export * from './project/parse';
 export * from './commands/history';
+export * from './frame/audio';
+export * from './frame/evaluate';
+export * from './frame/graph';
+export * from './timeline/timecode';
+export * from './timeline/timing';
+export { findClip, projectDuration, trackAccepts } from './timeline/track';

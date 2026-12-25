@@ -16,6 +16,11 @@ export function useEditor<T>(selector: (state: EditorState) => T): T {
   return useStore(useSession().store, selector);
 }
 
+/** Como `useDocument`, pero refleja el arrastre en curso. */
+export function useVisibleDocument<T>(selector: (document: ProjectDocument) => T): T {
+  return useEditor((state) => selector(state.preview ?? state.edit.document));
+}
+
 export function useDocument<T>(selector: (document: ProjectDocument) => T): T {
   return useEditor((state) => selector(state.edit.document));
 }

@@ -1,14 +1,20 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createProject, expectAccessible, openInspector, saved } from './helpers';
+import {
+  createProject,
+  expectAccessible,
+  fixture,
+  importFiles,
+  openInspector,
+  saved,
+} from './helpers';
 
-const fixture = (name: string) => `${import.meta.dirname}/fixtures/${name}`;
-const importFiles = (page: Page, ...names: string[]) =>
-  page.locator('input[type="file"]').setInputFiles(names.map(fixture));
 // Acotado a la biblioteca: mientras se importa, el botón de cancelar también contiene el nombre.
 const tile = (page: Page, name: string) =>
-  page.getByRole('list', { name: 'Archivos del proyecto' }).getByRole('button', { name });
+  page
+    .getByRole('list', { name: 'Archivos del proyecto' })
+    .getByRole('button', { name: new RegExp(`^(?!Añadir).*${name}`) });
 
 /** Valor de una fila de detalles del inspector. */
 const detail = (page: Page, label: string) =>

@@ -114,7 +114,7 @@ export function TabletLayout({ dragging }: LayoutProps) {
 
 export function PhoneLayout({ dragging }: LayoutProps) {
   return (
-    <div className="grid h-full grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-1 landscape:grid-cols-2 landscape:grid-rows-1">
+    <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-1 landscape:grid-cols-2 landscape:grid-rows-1">
       <MonitorPanel />
       <PanelTabs dragging={dragging} tabs={['media', 'timeline', 'inspector']} bottom />
     </div>

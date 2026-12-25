@@ -3,7 +3,7 @@
 Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
 fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
 
-**Estado actual: fases 1 y 2 terminadas. Siguiente: Fase 3.**
+**Estado actual: fases 1 a 3 terminadas. Siguientes: fases 4 y 5.**
 
 ---
 
@@ -156,8 +156,17 @@ Invariantes: los clips de una pista van ordenados y no se solapan; `sourceOut > 
 constante, `duration = (sourceOut − sourceIn) / speed` redondeado. Las transiciones (Fase 5) se guardarán en la pista y
 referenciarán a los dos clips contiguos, sin necesidad de solaparlos.
 
-El esquema de clip se programa junto al código que lo usa (Fase 3); hasta entonces el validador solo acepta pistas
-vacías, de modo que no puede haber documentos con formatos sin definir.
+Hoy existen los clips `media` con posición, tramo de origen y velocidad. Transformación, audio, efectos, keyframes y
+texto se añaden al esquema junto al código que los usa (Fase 5).
+
+**Reglas de edición** (Fase 3), en `packages/core/src/timeline`:
+
+- Colocar o mover un clip **sustituye** lo que haya debajo: lo recorta, lo parte o lo quita. Arrastrar enseña el
+  resultado real antes de soltar, porque la vista previa ejecuta el mismo comando sin guardarlo.
+- Recortar no invade a los vecinos ni pide más material del que tiene el original.
+- Cambiar la velocidad conserva el tramo de origen y ajusta la duración. Si crece, empuja lo justo a los siguientes.
+- Un comando que no cabe entero (pista bloqueada o de otro tipo) no hace nada; nunca se aplica a medias.
+- Cambiar los fps del proyecto recoloca los clips en la nueva rejilla.
 
 `schemaVersion` permite migrar documentos antiguos al abrirlos. Un documento de una versión **posterior** a
 la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
@@ -317,8 +326,8 @@ navegador. El núcleo no contiene textos de interfaz: devuelve identificadores q
 | Servidor (F7–F8) | pgTAP, Stripe CLI | Usuario A no accede a nada de B; webhooks repetidos, desordenados o falsos |
 
 `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.
-Chromium es el único navegador probado hasta ahora; Safari y Firefox entran con la Fase 2, porque ahí empiezan
-las diferencias de códecs.
+Chromium es el único navegador probado hasta ahora; Safari y Firefox están pendientes y son
+imprescindibles antes del lanzamiento, porque sus códecs difieren.
 
 ## 14. Fases y decisiones
 
@@ -339,7 +348,7 @@ Decisiones que necesitan respuesta del propietario:
 
 | # | Decisión | Recomendación | Antes de |
 |---|---|---|---|
-| D1 | Dónde vive el código: el repositorio actual es **público** y compartido con otra app | Repositorio privado propio | Fase 2 |
+| D1 | Dónde vive el código: el repositorio actual es **público** y compartido con otra app | Repositorio privado propio | Fase 7 |
 | D3 | Composición en servidor: mismos shaders, o filtros de FFmpeg | Mismos shaders: algo más de CPU, resultado fiel | Fase 6 |
 | D4 | Alojamiento del render: contenedores bajo demanda o servidor fijo | Bajo demanda: coste cero sin trabajos | Fase 6 |
 | D5 | Precios y límites de los cuatro planes | Con costes medidos en la Fase 6 | Fase 8 |

@@ -3,6 +3,8 @@
 import { useId, useState } from 'react';
 import type { ComponentProps } from 'react';
 
+import { cx } from './cx';
+
 interface CommitInputProps extends Omit<
   ComponentProps<'input'>,
   'value' | 'defaultValue' | 'onChange' | 'onBlur' | 'onKeyDown'
@@ -10,10 +12,11 @@ interface CommitInputProps extends Omit<
   value: string;
   /** Aplica el valor. Devuelve un mensaje si no es válido; en ese caso no se aplica. */
   onCommit: (value: string) => string | undefined;
+  errorClassName?: string;
 }
 
 /** Campo que se aplica con Intro o al salir, y se descarta con Escape. */
-export function CommitInput({ value, onCommit, ...props }: CommitInputProps) {
+export function CommitInput({ value, onCommit, errorClassName, ...props }: CommitInputProps) {
   const errorId = useId();
   const [draft, setDraft] = useState<string | null>(null);
   const [error, setError] = useState<string>();
@@ -47,7 +50,7 @@ export function CommitInput({ value, onCommit, ...props }: CommitInputProps) {
         }}
       />
       {error && (
-        <p id={errorId} role="alert" className="mt-1 text-xs text-danger">
+        <p id={errorId} role="alert" className={cx('mt-1 text-xs text-danger', errorClassName)}>
           {error}
         </p>
       )}

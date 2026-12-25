@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Asset } from '../project/asset';
 import { createProject } from '../project/create';
+import { FLICKS_PER_SECOND } from '../time';
 import {
   closeGesture,
   createEditState,
@@ -23,7 +24,39 @@ const image = (id: string): Asset => ({
 
 const initial = () => {
   const project = createProject({ name: 'Corto' }, { createId: () => 'id', now: new Date(0) });
-  return createEditState({ ...project, assets: { existente: image('existente') } });
+  const clip = (id: string, start: number) => ({
+    id,
+    assetId: 'existente',
+    start,
+    duration: FLICKS_PER_SECOND,
+    sourceIn: 0,
+    sourceOut: FLICKS_PER_SECOND,
+    speed: 1,
+  });
+  const tracks = project.tracks.map((track) => ({
+    ...track,
+    id: track.name,
+    clips:
+      track.kind === 'video' ? [clip('uno', 0), clip('dos', 2 * FLICKS_PER_SECOND)] : track.clips,
+  }));
+  const video: Asset = {
+    kind: 'video',
+    id: 'video',
+    name: 'v.mp4',
+    bytes: 10,
+    width: 40,
+    height: 30,
+    duration: 9 * FLICKS_PER_SECOND,
+    averageFrameRate: 25,
+    videoCodec: 'H.264',
+    audio: null,
+  };
+  tracks[1]?.clips.push({ ...clip('tres', 4 * FLICKS_PER_SECOND), assetId: 'video' });
+  return createEditState({
+    ...project,
+    assets: { existente: image('existente'), video },
+    tracks,
+  });
 };
 
 /** Un ejemplo por comando. Al ser un Record, añadir un comando sin ejemplo no compila. */
@@ -35,12 +68,51 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
   },
   'assets.add': { type: 'assets.add', payload: { assets: [image('nuevo')] } },
   'assets.remove': { type: 'assets.remove', payload: { ids: ['existente'] } },
+  'clips.add': {
+    type: 'clips.add',
+    payload: {
+      items: [
+        {
+          trackId: 'V1',
+          clip: {
+            id: 'nuevo',
+            assetId: 'existente',
+            start: FLICKS_PER_SECOND / 5,
+            duration: FLICKS_PER_SECOND / 5,
+            sourceIn: 0,
+            sourceOut: FLICKS_PER_SECOND / 5,
+            speed: 1,
+          },
+        },
+      ],
+    },
+  },
+  'clips.move': {
+    type: 'clips.move',
+    payload: { moves: [{ clipId: 'uno', trackId: 'V1', start: FLICKS_PER_SECOND * 2 }] },
+  },
+  'clips.trim': { type: 'clips.trim', payload: { clipId: 'uno', edge: 'end', time: 0 } },
+  'clips.split': {
+    type: 'clips.split',
+    payload: { time: FLICKS_PER_SECOND / 5, splits: [{ clipId: 'uno', newId: 'mitad' }] },
+  },
+  'clips.remove': { type: 'clips.remove', payload: { clipIds: ['uno'], ripple: true } },
+  'clips.setSpeed': { type: 'clips.setSpeed', payload: { clipId: 'tres', speed: 0.5 } },
+  'tracks.add': { type: 'tracks.add', payload: { id: 'nueva', kind: 'video' } },
+  'tracks.remove': { type: 'tracks.remove', payload: { trackId: 'V1' } },
+  'tracks.update': {
+    type: 'tracks.update',
+    payload: { trackId: 'V1', changes: { muted: true } },
+  },
 };
 
 const background = (value: string): Command => ({
   type: 'project.updateSettings',
   payload: { background: value },
 });
+
+/** Crean algo nuevo cada vez: repetirlos sí es un cambio. */
+const ALWAYS_CHANGES = new Set<CommandType>(['clips.add', 'tracks.add']);
 
 describe.each(Object.values(samples))('$type', (command) => {
   it('es reversible y repetible', () => {
@@ -51,10 +123,13 @@ describe.each(Object.values(samples))('$type', (command) => {
     expect(redo(undo(after)).document).toEqual(after.document);
   });
 
-  it('repetirlo sin cambios no ensucia el historial', () => {
-    const once = execute(initial(), command);
-    expect(execute(once, command)).toBe(once);
-  });
+  it.skipIf(ALWAYS_CHANGES.has(command.type))(
+    'repetirlo sin cambios no ensucia el historial',
+    () => {
+      const once = execute(initial(), command);
+      expect(execute(once, command)).toBe(once);
+    },
+  );
 });
 
 describe('historial', () => {

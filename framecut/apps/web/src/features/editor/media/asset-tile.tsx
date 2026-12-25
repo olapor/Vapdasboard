@@ -1,39 +1,37 @@
-import { useEffect, useState } from 'react';
-import { AudioLines, FileX } from 'lucide-react';
+import { AudioLines, FileX, Plus } from 'lucide-react';
 import type { Asset } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
+import { IconButton } from '@/ui/icon-button';
 import { useEditor, useSession } from '../session/session-context';
 import { formatDuration } from './format';
-import type { Thumbnail } from './thumbnails';
+import { appendAsset } from '../timeline/actions';
+import { useLoaded } from './use-loaded';
 
-export function useThumbnail(assetId: string): Thumbnail | undefined {
-  const { thumbnails } = useSession();
-  const [thumbnail, setThumbnail] = useState<Thumbnail>();
-  useEffect(() => {
-    let current = true;
-    thumbnails.load(assetId).then((loaded) => {
-      if (current) setThumbnail(loaded);
-    }, console.error);
-    return () => {
-      current = false;
-    };
-  }, [thumbnails, assetId]);
-  return thumbnail;
-}
+export const ASSET_DRAG_TYPE = 'application/x-framecut-asset';
 
 export function AssetTile({ asset }: { asset: Asset }) {
   const session = useSession();
   const t = useMessages();
-  const thumbnail = useThumbnail(asset.id);
+  const thumbnail = useLoaded(session.media.thumbnail, asset.id);
   const selected = useEditor(
     ({ selection }) => selection?.kind === 'asset' && selection.id === asset.id,
   );
   return (
-    <li>
+    <li className="relative">
       <button
         type="button"
         aria-pressed={selected}
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.effectAllowed = 'copy';
+          event.dataTransfer.setData(ASSET_DRAG_TYPE, asset.id);
+          session.setDraggedAsset(asset.id);
+        }}
+        onDragEnd={() => {
+          session.setDraggedAsset(null);
+          session.preview(null);
+        }}
         onClick={() => session.select(selected ? null : { kind: 'asset', id: asset.id })}
         className="group block w-full text-left"
       >
@@ -48,7 +46,7 @@ export function AssetTile({ asset }: { asset: Asset }) {
           ) : thumbnail?.url ? (
             // Es un blob local: el optimizador de imágenes de Next no puede ni debe tratarlo.
             // eslint-disable-next-line @next/next/no-img-element
-            <img src={thumbnail.url} alt="" className="size-full object-contain" />
+            <img src={thumbnail.url} alt="" className="absolute inset-0 size-full object-contain" />
           ) : (
             asset.kind === 'audio' && (
               <AudioLines className="size-7 text-track-audio" aria-hidden="true" />
@@ -65,6 +63,13 @@ export function AssetTile({ asset }: { asset: Asset }) {
           <span className="block text-xs text-danger">{t.media.missing}</span>
         )}
       </button>
+      <IconButton
+        label={t.media.append(asset.name)}
+        onClick={() => appendAsset(session, asset)}
+        className="absolute top-1 left-1 bg-well/85"
+      >
+        <Plus className="size-4" aria-hidden="true" />
+      </IconButton>
     </li>
   );
 }

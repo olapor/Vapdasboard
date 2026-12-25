@@ -32,6 +32,10 @@
   --color-track-audio: #74c3a0;
   --color-track-text: #cda3dc;
 
+  --color-clip-video: #2b3d52;
+  --color-clip-audio: #1f3c31;
+  --color-locked: #191512;
+
   --font-sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
   --radius-ctl: 4px;
   --radius-box: 8px;

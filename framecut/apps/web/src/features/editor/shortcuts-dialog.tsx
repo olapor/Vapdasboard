@@ -18,7 +18,7 @@ export function ShortcutsDialog({ open, onOpenChange }: ShortcutsDialogProps) {
             <dt>{t.shortcuts.labels[shortcut.id]}</dt>
             <dd className="text-right text-muted">
               {shortcut.combos
-                .map((combo) => formatCombo(combo, isMac(), t.shortcuts.shiftKey))
+                .map((combo) => formatCombo(combo, isMac(), t.shortcuts))
                 .join(t.shortcuts.or)}
             </dd>
           </div>

@@ -1,7 +1,7 @@
-import { useEffect, useId, useRef } from 'react';
-import type { ReactNode } from 'react';
+import { useEffect, useRef } from 'react';
 import {
   dimensionSchema,
+  findClip,
   frameRateKey,
   MAX_DIMENSION,
   MIN_DIMENSION,
@@ -10,29 +10,53 @@ import {
 import { FORMATS, frameRateOptions } from '@/features/projects/formats';
 import { useLocale, useMessages } from '@/i18n';
 import { CommitInput } from '@/ui/commit-input';
+import { Field } from '@/ui/field';
 import { AssetInspector } from '../media/asset-inspector';
 import { useDocument, useEditor, useSession } from '../session/session-context';
+import { ClipInspector, MultiClipInspector } from '../timeline/clip-inspector';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
 export function InspectorPanel(props: PanelProps) {
   const t = useMessages();
-  const selection = useEditor((state) => state.selection);
-  // Deshacer una importación puede retirar el recurso seleccionado.
-  const asset = useDocument((document) => selection && document.assets[selection.id]);
   return (
     <PanelFrame id="inspector" title={t.inspector.title} {...props}>
       <div className="min-h-0 grow overflow-y-auto p-3">
-        {asset ? (
-          <AssetInspector asset={asset} />
-        ) : (
-          <>
-            <h3 className="mb-3 text-base font-semibold">{t.inspector.projectSettings}</h3>
-            <ProjectSettingsForm />
-          </>
-        )}
+        <SelectionInspector />
       </div>
     </PanelFrame>
+  );
+}
+
+/** Deshacer puede retirar lo seleccionado; en ese caso se muestran los ajustes del proyecto. */
+function SelectionInspector() {
+  const t = useMessages();
+  const selection = useEditor((state) => state.selection);
+  const document = useDocument((current) => current);
+
+  if (selection?.kind === 'asset') {
+    const asset = document.assets[selection.id];
+    if (asset) return <AssetInspector asset={asset} />;
+  }
+  if (selection?.kind === 'clips') {
+    const found = selection.ids
+      .map((id) => findClip(document, id))
+      .filter((item) => item !== undefined);
+    const [first] = found;
+    const asset = first && document.assets[first.clip.assetId];
+    if (found.length > 1) return <MultiClipInspector count={found.length} />;
+    if (asset) {
+      return (
+        // La clave descarta lo que se estuviera escribiendo al pasar a otro clip.
+        <ClipInspector key={first.clip.id} clip={first.clip} track={first.track} asset={asset} />
+      );
+    }
+  }
+  return (
+    <>
+      <h3 className="mb-3 text-base font-semibold">{t.inspector.projectSettings}</h3>
+      <ProjectSettingsForm />
+    </>
   );
 }
 
@@ -155,23 +179,5 @@ function BackgroundInput({ id, value }: { id: string; value: string }) {
       }
       onChange={() => undefined}
     />
-  );
-}
-
-interface FieldProps {
-  label: string;
-  children: (id: string) => ReactNode;
-}
-
-/** La etiqueta no envuelve al control: si lo hiciera, el mensaje de error pasaría a ser su nombre. */
-function Field({ label, children }: FieldProps) {
-  const id = useId();
-  return (
-    <div>
-      <label htmlFor={id} className="mb-1.5 block text-muted">
-        {label}
-      </label>
-      {children(id)}
-    </div>
   );
 }

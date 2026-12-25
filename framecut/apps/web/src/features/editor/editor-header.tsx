@@ -49,7 +49,7 @@ export function EditorHeader({ desktop, onOpenHelp }: EditorHeaderProps) {
         {desktop && <PanelsMenu />}
         <IconButton
           label={t.shortcuts.title}
-          hint={shortcutHint('help', isMac(), t.shortcuts.shiftKey)}
+          hint={shortcutHint('help', isMac(), t.shortcuts)}
           onClick={onOpenHelp}
           // Sin teclado físico no aportan nada, y en un teléfono falta sitio.
           className="max-sm:hidden"
@@ -98,7 +98,7 @@ function HistoryButtons() {
             ? t.editor.historyAction(t.editor.undo, t.editor.commands[undoType])
             : t.editor.undo
         }
-        hint={shortcutHint('undo', isMac(), t.shortcuts.shiftKey)}
+        hint={shortcutHint('undo', isMac(), t.shortcuts)}
         aria-disabled={!undoType}
         onClick={session.undo}
       >
@@ -110,7 +110,7 @@ function HistoryButtons() {
             ? t.editor.historyAction(t.editor.redo, t.editor.commands[redoType])
             : t.editor.redo
         }
-        hint={shortcutHint('redo', isMac(), t.shortcuts.shiftKey)}
+        hint={shortcutHint('redo', isMac(), t.shortcuts)}
         aria-disabled={!redoType}
         onClick={session.redo}
       >
@@ -136,7 +136,7 @@ function PanelsMenu() {
             key={panel}
             checked={visible[panel]}
             onCheckedChange={() => toggle(panel)}
-            hint={shortcutHint(`toggle-${panel}`, isMac(), t.shortcuts.shiftKey)}
+            hint={shortcutHint(`toggle-${panel}`, isMac(), t.shortcuts)}
           >
             {t[panel].title}
           </MenuCheckItem>

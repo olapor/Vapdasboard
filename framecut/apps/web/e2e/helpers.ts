@@ -12,16 +12,25 @@ export async function createProject(page: Page, name: string, format = 'Horizont
   await expect(page.getByLabel('Nombre del proyecto')).toHaveValue(name);
 }
 
-/** El inspector está siempre a la vista en escritorio; en el resto, tras una pestaña. */
-export async function openInspector(page: Page) {
+/** En escritorio todos los paneles están a la vista; en el resto, algunos van tras una pestaña. */
+export async function openTab(page: Page, name: string) {
   await expect(page.getByLabel('Nombre del proyecto')).toBeVisible();
-  const tab = page.getByRole('tab', { name: 'Inspector' });
+  const tab = page.getByRole('tab', { name });
   if (await tab.isVisible()) await tab.click();
 }
+
+export const openInspector = (page: Page) => openTab(page, 'Inspector');
+
+export const fixture = (name: string) => `${import.meta.dirname}/fixtures/${name}`;
+
+export const importFiles = (page: Page, ...names: string[]) =>
+  page.locator('input[type="file"]').setInputFiles(names.map(fixture));
 
 export const saved = (page: Page) => expect(page.getByRole('status')).toHaveText('Guardado');
 
 export async function expectAccessible(page: Page) {
+  // Nada debe ensanchar la página: en un teléfono, los controles quedarían fuera de la vista.
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const { violations } = await new AxeBuilder({ page })
     .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])
     .analyze();
