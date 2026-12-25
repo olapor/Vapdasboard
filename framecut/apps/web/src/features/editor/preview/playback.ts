@@ -30,6 +30,8 @@ export interface MonitorState {
   muted: boolean;
   /** El dispositivo no ha dejado abrir la salida de sonido, sin la que no hay reproducción. */
   soundBlocked: boolean;
+  /** No se puede reproducir porque se está exportando. Buscar y editar sí. */
+  held: boolean;
 }
 
 /** Imagen y sonido del proyecto abierto. El estado `playing` y el cabezal están en la sesión. */
@@ -45,6 +47,8 @@ export interface Playback {
   /** El cabezal ha saltado. Si se estaba reproduciendo, sigue desde el sitio nuevo. */
   relocate: () => void;
   setMuted: (muted: boolean) => void;
+  /** Pausa e impide reproducir: la exportación necesita el decodificador para ella. */
+  setHeld: (held: boolean) => void;
   dispose: () => void;
 }
 
@@ -70,6 +74,7 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
     problems: [],
     muted: false,
     soundBlocked: false,
+    held: false,
   }));
   const canvas = document.createElement('canvas');
   canvas.className = 'block size-full';
@@ -219,7 +224,8 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
   const play = () => {
     const state = editor.getState();
     const duration = projectDuration(state.edit.document);
-    if (state.playing || duration === 0 || store.getState().engine !== 'ready') return;
+    const { engine, held } = store.getState();
+    if (state.playing || duration === 0 || engine !== 'ready' || held) return;
     const playhead = state.playhead >= duration ? 0 : state.playhead;
     editor.setState({ playing: true, playhead });
     void begin();
@@ -326,6 +332,10 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
     setMuted(muted) {
       audio.setMuted(muted);
       store.setState({ muted });
+    },
+    setHeld(held) {
+      if (held) pause();
+      store.setState({ held });
     },
     dispose() {
       halt();

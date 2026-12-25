@@ -13,6 +13,7 @@
   },
   "dependencies": {
     "@framecut/core": "workspace:*",
+    "@mediabunny/aac-encoder": "1.66.8",
     "mediabunny": "^1.66.8"
   },
   "devDependencies": {
