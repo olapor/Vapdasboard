@@ -421,6 +421,8 @@ describe('código de tiempo', () => {
     expect(at(1799, rate)).toBe('00:00:59;29');
     expect(at(1800, rate)).toBe('00:01:00;02');
     expect(at(17982, rate)).toBe('00:10:00;00');
+    // Ese número no existe: vale por el siguiente.
+    expect(parseTimecode('1:00:00', rate)).toBe(parseTimecode('1:00:02', rate));
     expect(at(107892, rate)).toBe('01:00:00;00');
   });
 

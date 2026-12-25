@@ -17,6 +17,8 @@ export interface AudioSegment {
   duration: number;
   sourceIn: number;
   speed: number;
+  /** El tono no cambia con la velocidad. */
+  keepPitch: boolean;
   /** Volumen a lo largo del tramo, con tiempos relativos a su inicio. Se interpola en línea recta. */
   gain: readonly GainPoint[];
 }
@@ -76,6 +78,7 @@ const isSeamless = (from: Clip, to: Clip) =>
   to.kind === 'media' &&
   from.assetId === to.assetId &&
   from.speed === to.speed &&
+  from.audio.keepPitch === to.audio.keepPitch &&
   Math.abs(sourceTime(from, to.start) - to.sourceIn) <= ONE_SAMPLE;
 
 const ONE_SAMPLE = FLICKS_PER_SECOND / 48_000;
@@ -119,6 +122,7 @@ function clipSegment(clip: MediaClip, sourceDuration: number, fades: Crossfades)
     duration: to - from,
     sourceIn: Math.max(0, clip.sourceIn - Math.round((clip.start - from) * speed)),
     speed,
+    keepPitch: clip.audio.keepPitch !== false,
     gain: sampleCurve(gainAt, from, to, corners).map(({ time, value }) => ({
       time: time - from,
       value,

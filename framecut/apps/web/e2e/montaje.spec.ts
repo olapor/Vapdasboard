@@ -194,3 +194,13 @@ test.describe('con teclado y ratón', () => {
     await expect(page.getByRole('button', { name: /Añadir naranja.png/ })).toHaveCount(1);
   });
 });
+
+test('los clips de vídeo enseñan sus fotogramas', async ({ page }) => {
+  await withClips(page, 'claqueta.mp4');
+  await expect(page.locator('[data-filmstrip]')).not.toHaveAttribute('data-frames', '0');
+  const colors = await page.locator('[data-filmstrip]').evaluate((canvas: HTMLCanvasElement) => {
+    const { data } = canvas.getContext('2d')!.getImageData(0, 0, canvas.width, canvas.height);
+    return new Set(data.filter((_, index) => index % 4 === 3)).size;
+  });
+  expect(colors).toBeGreaterThan(0);
+});

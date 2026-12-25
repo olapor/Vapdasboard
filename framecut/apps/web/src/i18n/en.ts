@@ -149,6 +149,7 @@ export const en: Messages = {
       'clips.detachAudio': 'detach audio',
       'clips.closeGaps': 'close gaps',
       'clips.applyLook': 'paste look',
+      'clips.setKeepPitch': 'keep pitch',
       'clips.setVolumeCurve': 'duck under voice',
       'tracks.move': 'reorder tracks',
       'tracks.add': 'add track',
@@ -219,7 +220,7 @@ export const en: Messages = {
     errors: {
       'unsupported-file': () => 'This isn’t a supported video, audio or image file.',
       'unsupported-codec': (codec) =>
-        `This browser can’t read ${codec}. Convert it to H.264 or try another browser.`,
+        `This browser can’t read ${codec}. Convert it (video to H.264, photo to JPG) or try another browser.`,
       damaged: () => 'The file is damaged or incomplete.',
       'too-large': () => 'It’s too large: the maximum is 4 GB, or 16,384 pixels per side.',
       'too-long': () => 'It’s too long: the maximum is 6 hours.',
@@ -314,6 +315,19 @@ export const en: Messages = {
     clip: (name, track, from, to) => `${name}, track ${track}, from ${from} to ${to}`,
   },
 
+  sample: {
+    open: 'Try a sample',
+    preparing: 'Preparing the sample…',
+    failed: 'The sample couldn’t be prepared. Check your connection and try again.',
+    name: 'Sample project',
+    titles: {
+      intro: 'Your story',
+      cut: 'Cut to the beat',
+      color: 'Add color and movement',
+      outro: 'Now it’s your turn',
+    },
+  },
+
   sound: {
     silences: 'Silences',
     silencesTitle: 'Remove silences',
@@ -340,6 +354,7 @@ export const en: Messages = {
     start: 'Start',
     duration: 'Duration',
     speed: 'Speed (%)',
+    keepPitch: 'Keep pitch',
     speedError: (min, max) => `Use a number between ${min} and ${max}.`,
     locked: 'This track is locked. Unlock it to edit this clip.',
     emptyText: 'Empty text',

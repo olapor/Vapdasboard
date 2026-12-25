@@ -212,6 +212,10 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.setVolumeCurve',
     payload: { clipId: 'tres', curve: [{ time: 0, value: 0.5, curve: 'smooth' }] },
   },
+  'clips.setKeepPitch': {
+    type: 'clips.setKeepPitch',
+    payload: { clipId: 'tres', keepPitch: false },
+  },
   'tracks.move': { type: 'tracks.move', payload: { trackId: 'V1', offset: 1 } },
   'tracks.add': { type: 'tracks.add', payload: { id: 'nueva', kind: 'video' } },
   'tracks.remove': { type: 'tracks.remove', payload: { trackId: 'V1' } },

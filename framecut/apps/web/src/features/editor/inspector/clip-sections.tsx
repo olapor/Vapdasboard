@@ -15,6 +15,7 @@ import {
 import type { AnimatableProperty, Clip, ClipSection, MediaClip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
+import { Checkbox } from '@/ui/checkbox';
 import { CommitInput } from '@/ui/commit-input';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
@@ -54,6 +55,10 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
   const t = useMessages();
   const session = useSession();
   const frameRate = useDocument((document) => document.settings.frameRate);
+  const audible = useDocument((document) => {
+    const asset = clip.kind === 'media' ? document.assets[clip.assetId] : undefined;
+    return !!asset && asset.kind !== 'image' && asset.audio !== null;
+  });
   const speed = clip.kind === 'media' && hasSpeed ? clip.speed : undefined;
 
   const commitTime = (apply: (time: number) => void) => (text: string) => {
@@ -125,6 +130,15 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
             />
           )}
         </Field>
+      )}
+      {clip.kind === 'media' && speed !== undefined && speed !== 1 && audible && (
+        <Checkbox
+          label={t.clip.keepPitch}
+          checked={clip.audio.keepPitch !== false}
+          onChange={(keepPitch) =>
+            session.execute({ type: 'clips.setKeepPitch', payload: { clipId: clip.id, keepPitch } })
+          }
+        />
       )}
     </Section>
   );

@@ -146,6 +146,15 @@ export const arrangeCommands = {
       }
     },
   }),
+  'clips.setKeepPitch': define({
+    payload: z.strictObject({ clipId: z.string(), keepPitch: z.boolean() }),
+    apply(document, { clipId, keepPitch }) {
+      const clip = editableClip(document, clipId)?.clip;
+      if (clip?.kind !== 'media') return;
+      if (keepPitch) delete clip.audio.keepPitch;
+      else clip.audio.keepPitch = false;
+    },
+  }),
   /** Sustituye el volumen de un clip por una curva, con tiempos relativos a su inicio. */
   'clips.setVolumeCurve': define({
     payload: z.strictObject({

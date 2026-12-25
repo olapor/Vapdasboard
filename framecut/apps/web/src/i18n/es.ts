@@ -150,6 +150,7 @@ export const es = {
       'clips.detachAudio': 'separar audio',
       'clips.closeGaps': 'cerrar huecos',
       'clips.applyLook': 'pegar aspecto',
+      'clips.setKeepPitch': 'conservar el tono',
       'clips.setVolumeCurve': 'bajar la música con la voz',
       'tracks.move': 'ordenar pistas',
       'tracks.add': 'añadir pista',
@@ -227,7 +228,7 @@ export const es = {
     errors: {
       'unsupported-file': () => 'No es un archivo de vídeo, audio o imagen compatible.',
       'unsupported-codec': (codec: string) =>
-        `Este navegador no puede leer ${codec}. Conviértelo a H.264 o prueba con otro navegador.`,
+        `Este navegador no puede leer ${codec}. Conviértelo (vídeo a H.264, foto a JPG) o prueba con otro navegador.`,
       damaged: () => 'El archivo está dañado o incompleto.',
       'too-large': () => 'Es demasiado grande: el máximo son 4 GB, o 16 384 píxeles por lado.',
       'too-long': () => 'Dura demasiado: el máximo son 6 horas.',
@@ -323,6 +324,19 @@ export const es = {
       `${name}, pista ${track}, de ${from} a ${to}`,
   },
 
+  sample: {
+    open: 'Probar con un ejemplo',
+    preparing: 'Preparando el ejemplo…',
+    failed: 'No se ha podido preparar el ejemplo. Comprueba la conexión y vuelve a intentarlo.',
+    name: 'Proyecto de ejemplo',
+    titles: {
+      intro: 'Tu historia',
+      cut: 'Corta al ritmo de la música',
+      color: 'Dale color y movimiento',
+      outro: 'Ahora te toca a ti',
+    },
+  },
+
   sound: {
     silences: 'Silencios',
     silencesTitle: 'Quitar silencios',
@@ -349,6 +363,7 @@ export const es = {
     start: 'Inicio',
     duration: 'Duración',
     speed: 'Velocidad (%)',
+    keepPitch: 'Conservar el tono',
     speedError: (min: number, max: number) => `Usa un número entre ${min} y ${max}.`,
     locked: 'La pista está bloqueada. Desbloquéala para editar este clip.',
     emptyText: 'Texto vacío',

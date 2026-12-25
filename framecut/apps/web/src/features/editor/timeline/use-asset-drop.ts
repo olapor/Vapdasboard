@@ -16,7 +16,7 @@ export function useAssetDrop(headerWidth: number) {
   return {
     onDragOver: (event: DragEvent<HTMLElement>) => {
       const command = commandAt(session, event, headerWidth, PREVIEW_ID);
-      if (!command) return;
+      if (!session.store.getState().draggedAssetId) return;
       event.preventDefault();
       event.dataTransfer.dropEffect = 'copy';
       session.preview(command);
@@ -25,6 +25,8 @@ export function useAssetDrop(headerWidth: number) {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) session.preview(null);
     },
     onDrop: (event: DragEvent<HTMLElement>) => {
+      const { draggedAssetId, edit } = session.store.getState();
+      const asset = draggedAssetId ? edit.document.assets[draggedAssetId] : undefined;
       if (event.dataTransfer.files.length > 0) {
         // Archivos del dispositivo: van a donde se sueltan, además de a la biblioteca.
         event.preventDefault();
@@ -36,8 +38,13 @@ export function useAssetDrop(headerWidth: number) {
       const command = commandAt(session, event, headerWidth, id);
       session.preview(null);
       session.setDraggedAsset(null);
-      if (!command) return;
+      if (!asset) return;
       event.preventDefault();
+      if (!command) {
+        // Ninguna pista lo admite: se crea una.
+        insertAsset(session, asset, pointAt(session, event, headerWidth).time);
+        return;
+      }
       session.execute(command);
       session.select({ kind: 'clips', ids: [id] });
     },

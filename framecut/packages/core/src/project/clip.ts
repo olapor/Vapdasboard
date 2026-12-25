@@ -74,6 +74,8 @@ export const clipAudioSchema = z.strictObject({
   /** En flicks de la timeline: no cambian con la velocidad. */
   fadeIn: z.int().nonnegative(),
   fadeOut: z.int().nonnegative(),
+  /** `false`: al cambiar la velocidad cambia también el tono, como en una cinta. */
+  keepPitch: z.boolean().optional(),
 });
 export type ClipAudio = z.infer<typeof clipAudioSchema>;
 

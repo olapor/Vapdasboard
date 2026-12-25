@@ -23,6 +23,8 @@ import { createMediaCache } from '../media/media-cache';
 import type { MediaCache } from '../media/media-cache';
 import { createPlayback } from '../preview/playback';
 import type { Playback } from '../preview/playback';
+import { createFilmstripStore } from '../timeline/filmstrip-store';
+import type { FilmstripStore } from '../timeline/filmstrip-store';
 import { DEFAULT_ZOOM, maxZoom, MIN_ZOOM } from '../timeline/scale';
 import { createAutosaver } from './autosaver';
 import type { SaveStatus } from './autosaver';
@@ -57,6 +59,7 @@ export interface EditorSession {
   store: StoreApi<EditorState>;
   importer: Importer;
   media: MediaCache;
+  filmstrip: FilmstripStore;
   playback: Playback;
   exporter: Exporter;
   /** Parte visible de la timeline. En un teléfono desaparece al cambiar de pestaña. */
@@ -127,6 +130,10 @@ export function createEditorSession(
     onImported: (asset) => run({ type: 'assets.add', payload: { assets: [asset] } }),
   });
   const media = createMediaCache(mediaStore);
+  const filmstrip = createFilmstripStore(mediaStore);
+  store.subscribe((state, previous) => {
+    if (state.playing !== previous.playing) filmstrip.setPaused(state.playing);
+  });
   const playback = createPlayback(store);
   const exporter = createExporter(playback.setHeld);
   const frameRate = () => store.getState().edit.document.settings.frameRate;
@@ -164,6 +171,7 @@ export function createEditorSession(
     store,
     importer,
     media,
+    filmstrip,
     playback,
     exporter,
     timelineScroll,
@@ -203,6 +211,7 @@ export function createEditorSession(
       releaseProjectLock();
       importer.dispose();
       media.dispose();
+      filmstrip.dispose();
       exporter.dispose();
       playback.dispose();
       // Los archivos siguen protegidos hasta que el documento que los menciona está guardado.

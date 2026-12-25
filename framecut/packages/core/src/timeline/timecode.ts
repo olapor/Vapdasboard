@@ -41,8 +41,12 @@ export function parseTimecode(text: string, rate: FrameRate): number | undefined
   const [frames = 0, seconds = 0, minutes = 0, hours = 0] = parts.reverse().map(Number);
   const fps = nominalRate(rate);
   const totalMinutes = hours * 60 + minutes;
-  const skipped = droppedPerMinute(rate) * (totalMinutes - Math.floor(totalMinutes / 10));
-  const frame = (totalMinutes * 60 + seconds) * fps + frames - skipped;
+  const drop = droppedPerMinute(rate);
+  const skipped = drop * (totalMinutes - Math.floor(totalMinutes / 10));
+  // Un número omitido no existe: vale por el primero que sí.
+  const missing = seconds === 0 && totalMinutes % 10 !== 0;
+  const valid = missing ? Math.max(drop, frames) : frames;
+  const frame = (totalMinutes * 60 + seconds) * fps + valid - skipped;
   const flicks = framesToFlicks(frame, rate);
   return Number.isSafeInteger(flicks) ? Math.max(0, flicks) : undefined;
 }
