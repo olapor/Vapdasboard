@@ -22,6 +22,7 @@ import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/ui/menu';
 import { useDocument, useSession } from '../session/session-context';
 import { PropertyRow } from './property-row';
 import { Section } from './section';
+import { SoundTools } from './sound-tools';
 import { ValueRow } from './value-row';
 
 interface SectionProps<T extends Clip = Clip> {
@@ -249,6 +250,7 @@ export function AudioSection({ clip, track }: SectionProps<MediaClip>) {
       <PropertyRow clip={clip} property="volume" />
       <FadeRow clip={clip} edge="fadeIn" />
       <FadeRow clip={clip} edge="fadeOut" />
+      <SoundTools clip={clip} />
     </Section>
   );
 }

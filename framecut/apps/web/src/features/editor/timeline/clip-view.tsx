@@ -84,7 +84,9 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
           selected && !track.locked && 'cursor-grab touch-none',
         )}
       >
-        {asset && asset.kind !== 'audio' && <ClipThumbnail assetId={asset.id} />}
+        {asset && asset.kind !== 'audio' && track.kind !== 'audio' && (
+          <ClipThumbnail assetId={asset.id} />
+        )}
         {clip.kind === 'media' && asset && asset.kind !== 'image' && asset.audio && (
           <>
             <Waveform

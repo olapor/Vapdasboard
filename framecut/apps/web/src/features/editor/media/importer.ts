@@ -27,7 +27,8 @@ interface ImporterOptions {
 export interface Importer {
   /** En curso o con algo que contar. Los que terminan bien desaparecen de aquí. */
   store: StoreApi<{ entries: readonly ImportEntry[] }>;
-  add: (files: Iterable<File>) => void;
+  /** `onReady` recibe cada recurso cuando ya forma parte del proyecto. */
+  add: (files: Iterable<File>, onReady?: (asset: Asset) => void) => void;
   /** Cancela una importación en curso o retira un aviso. */
   dismiss: (id: string) => void;
   dispose: () => void;
@@ -38,7 +39,12 @@ const CONCURRENCY = 2;
 
 export function createImporter({ analyze, mediaStore, onImported }: ImporterOptions): Importer {
   const store = createStore<{ entries: readonly ImportEntry[] }>(() => ({ entries: [] }));
-  const queue: { id: string; file: File; controller: AbortController }[] = [];
+  const queue: {
+    id: string;
+    file: File;
+    controller: AbortController;
+    onReady: ((asset: Asset) => void) | undefined;
+  }[] = [];
   const active = new Map<string, AbortController>();
 
   const update = (id: string, change: (entry: ImportEntry) => ImportEntry) =>
@@ -48,7 +54,7 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
   const removeEntry = (id: string) =>
     store.setState(({ entries }) => ({ entries: entries.filter((entry) => entry.id !== id) }));
 
-  const run = async ({ id, file, controller }: (typeof queue)[number]) => {
+  const run = async ({ id, file, controller, onReady }: (typeof queue)[number]) => {
     const { signal } = controller;
     try {
       const { asset, thumbnail, peaks, droppedAudioCodec } = await analyze(
@@ -61,6 +67,7 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
       await mediaStore.put({ id, file, thumbnail, peaks });
       signal.throwIfAborted();
       onImported({ ...asset, id });
+      onReady?.({ ...asset, id });
       if (droppedAudioCodec) {
         update(id, ({ name }) => ({ id, name, status: 'no-audio', codec: droppedAudioCodec }));
       } else {
@@ -88,11 +95,12 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
 
   return {
     store,
-    add(files) {
+    add(files, onReady) {
       const jobs = [...files].map((file) => ({
         id: crypto.randomUUID(),
         file,
         controller: new AbortController(),
+        onReady,
       }));
       store.setState(({ entries }) => ({
         entries: [

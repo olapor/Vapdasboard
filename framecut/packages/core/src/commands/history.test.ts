@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../project/asset';
 import { createMediaClip, createTextClip } from '../project/clip';
 import { createProject } from '../project/create';
+import { IDENTITY_TRANSFORM, NEUTRAL_COLOR } from '../frame/graph';
 import { FLICKS_PER_SECOND } from '../time';
 import {
   closeGesture,
@@ -51,7 +52,7 @@ const initial = () => {
     duration: 9 * FLICKS_PER_SECOND,
     averageFrameRate: 25,
     videoCodec: 'H.264',
-    audio: null,
+    audio: { codec: 'AAC', channels: 2, sampleRate: 48000 },
   };
   tracks[1]?.clips.push(
     { ...clip('tres', 4 * FLICKS_PER_SECOND), assetId: 'video' },
@@ -179,6 +180,39 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     payload: { from: 'tres', type: 'wipe-left', duration: FLICKS_PER_SECOND / 5 },
   },
   'transitions.remove': { type: 'transitions.remove', payload: { from: 'cuatro' } },
+  'clips.trimRipple': {
+    type: 'clips.trimRipple',
+    payload: { clipId: 'tres', edge: 'end', time: 0 },
+  },
+  'clips.removeRanges': {
+    type: 'clips.removeRanges',
+    payload: {
+      clipId: 'uno',
+      ranges: [{ start: 0, end: FLICKS_PER_SECOND / 5 }],
+      newIds: ['trozo'],
+    },
+  },
+  'clips.detachAudio': {
+    type: 'clips.detachAudio',
+    payload: { clipId: 'tres', trackId: 'A1', newId: 'sonido' },
+  },
+  'clips.closeGaps': { type: 'clips.closeGaps', payload: { trackId: 'V1' } },
+  'clips.applyLook': {
+    type: 'clips.applyLook',
+    payload: {
+      clipIds: ['uno'],
+      look: {
+        transform: { ...IDENTITY_TRANSFORM, x: 1 },
+        color: NEUTRAL_COLOR,
+        effects: [{ type: 'grain', amount: 1 }],
+      },
+    },
+  },
+  'clips.setVolumeCurve': {
+    type: 'clips.setVolumeCurve',
+    payload: { clipId: 'tres', curve: [{ time: 0, value: 0.5, curve: 'smooth' }] },
+  },
+  'tracks.move': { type: 'tracks.move', payload: { trackId: 'V1', offset: 1 } },
   'tracks.add': { type: 'tracks.add', payload: { id: 'nueva', kind: 'video' } },
   'tracks.remove': { type: 'tracks.remove', payload: { trackId: 'V1' } },
   'tracks.update': {
@@ -193,7 +227,12 @@ const background = (value: string): Command => ({
 });
 
 /** Crean algo nuevo cada vez: repetirlos sí es un cambio. */
-const ALWAYS_CHANGES = new Set<CommandType>(['clips.add', 'tracks.add']);
+const ALWAYS_CHANGES = new Set<CommandType>([
+  'clips.add',
+  'tracks.add',
+  'tracks.move',
+  'clips.removeRanges',
+]);
 
 describe.each(Object.values(samples))('$type', (command) => {
   it('es reversible y repetible', () => {
