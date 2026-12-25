@@ -1,5 +1,6 @@
 import { MediaError } from '@framecut/engine';
 import type { Connect } from './database';
+import { holdLock } from './locks';
 
 export interface MediaRecord {
   /** La misma clave que el recurso en el documento del proyecto. */
@@ -23,14 +24,7 @@ const EDITING_LOCK = 'framecut-edicion';
  * Señala que hay un editor abierto. Mientras tanto no se borra ningún archivo, porque «deshacer»
  * puede devolver al proyecto un recurso que el documento guardado ya no menciona.
  */
-export function holdEditingLock(): () => void {
-  let release = () => undefined as void;
-  const held = new Promise<void>((resolve) => {
-    release = resolve;
-  });
-  void navigator.locks.request(EDITING_LOCK, { mode: 'shared' }, () => held);
-  return () => release();
-}
+export const holdEditingLock = () => holdLock(EDITING_LOCK);
 
 export function createMediaStore(connect: Connect): MediaStore {
   return {

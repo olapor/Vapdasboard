@@ -2,6 +2,7 @@ import { createSceneRenderer, RenderError } from '@framecut/engine';
 import type { SceneRenderer, SourceProblem } from '@framecut/engine';
 import type { ProjectDocument } from '@framecut/core';
 import { mediaStore } from '@/data';
+import { loadFonts } from './fonts';
 import type { FontFile } from './fonts';
 
 export type RenderRequest =
@@ -70,13 +71,8 @@ function init(canvas: OffscreenCanvas, fonts: FontFile[]) {
     post({ type: 'unsupported' });
     return;
   }
-  fontsReady = Promise.allSettled(
-    fonts.map(({ family, source, descriptors }) => {
-      const face = new FontFace(family, source, descriptors);
-      (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
-      return face.load();
-    }),
-  );
+  // Sin su letra se usa otra del sistema: es mejor que no ver nada.
+  fontsReady = loadFonts(fonts).catch(() => undefined);
   post({ type: 'ready' });
 }
 

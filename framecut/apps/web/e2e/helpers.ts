@@ -36,3 +36,30 @@ export async function expectAccessible(page: Page) {
     .analyze();
   expect(violations.map((v) => `${v.id}: ${v.nodes.map((n) => n.html).join(' | ')}`)).toEqual([]);
 }
+
+/** Quita un archivo del almacén del navegador sin tocar el proyecto, como haría una limpieza. */
+export const deleteStoredMedia = (page: Page, name: string) =>
+  page.evaluate(
+    (wanted) =>
+      new Promise<void>((resolve, reject) => {
+        const open = indexedDB.open('framecut');
+        open.onerror = () => reject(open.error ?? new Error());
+        open.onsuccess = () => {
+          const tx = open.result.transaction(['media', 'documents'], 'readwrite');
+          const documents = tx.objectStore('documents').getAll();
+          documents.onsuccess = () => {
+            const [record] = documents.result as [
+              { document: { assets: Record<string, { name: string }> } },
+            ];
+            for (const [id, asset] of Object.entries(record.document.assets)) {
+              if (asset.name === wanted) tx.objectStore('media').delete(id);
+            }
+          };
+          tx.oncomplete = () => {
+            open.result.close();
+            resolve();
+          };
+        };
+      }),
+    name,
+  );

@@ -4,6 +4,8 @@ import { closeGesture, createEditState, execute, redo, snapToFrame, undo } from 
 import type { Command, EditState, ExecuteOptions, ProjectDocument } from '@framecut/core';
 import type { MediaStore, ProjectRepository } from '@/data';
 import { holdEditingLock } from '@/data/media-store';
+import { createExporter } from '../export/exporter';
+import type { Exporter } from '../export/exporter';
 import { analyzeInWorker } from '../media/analyze-in-worker';
 import { createImporter } from '../media/importer';
 import type { Importer } from '../media/importer';
@@ -44,6 +46,7 @@ export interface EditorSession {
   importer: Importer;
   media: MediaCache;
   playback: Playback;
+  exporter: Exporter;
   select: (selection: Selection | null) => void;
   seek: (time: number) => void;
   setZoom: (zoom: number) => void;
@@ -103,6 +106,7 @@ export function createEditorSession(
   });
   const media = createMediaCache(mediaStore);
   const playback = createPlayback(store);
+  const exporter = createExporter(playback.setHeld);
   const frameRate = () => store.getState().edit.document.settings.frameRate;
 
   const onVisibilityChange = () => {
@@ -120,6 +124,7 @@ export function createEditorSession(
     importer,
     media,
     playback,
+    exporter,
     select: (selection) => store.setState({ selection }),
     seek(time) {
       store.setState({ playhead: Math.max(0, snapToFrame(time, frameRate())) });
@@ -143,6 +148,7 @@ export function createEditorSession(
       window.removeEventListener('beforeunload', onBeforeUnload);
       importer.dispose();
       media.dispose();
+      exporter.dispose();
       playback.dispose();
       // Los archivos siguen protegidos hasta que el documento que los menciona está guardado.
       void autosaver.flush().finally(releaseEditingLock);

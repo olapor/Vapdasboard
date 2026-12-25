@@ -1,0 +1,4648 @@
+diff --git a/framecut/.gitignore b/framecut/.gitignore
+index e743079..6bd65f2 100644
+--- a/framecut/.gitignore
++++ b/framecut/.gitignore
+@@ -7,3 +7,4 @@ playwright-report/
+ .env
+ .env.*
+ !.env.example
++dist/
+diff --git a/framecut/.prettierignore b/framecut/.prettierignore
+index c55c979..36340df 100644
+--- a/framecut/.prettierignore
++++ b/framecut/.prettierignore
+@@ -2,3 +2,4 @@ pnpm-lock.yaml
+ .next
+ *.md
+ next-env.d.ts
++dist
+diff --git a/framecut/apps/render/eslint.config.mjs b/framecut/apps/render/eslint.config.mjs
+new file mode 100644
+index 0000000..7eff439
+--- /dev/null
++++ b/framecut/apps/render/eslint.config.mjs
+@@ -0,0 +1,3 @@
++import tseslint from 'typescript-eslint';
++
++export default tseslint.config({ ignores: ['dist'] }, ...tseslint.configs.strict);
+diff --git a/framecut/apps/render/package.json b/framecut/apps/render/package.json
+new file mode 100644
+index 0000000..be3c737
+--- /dev/null
++++ b/framecut/apps/render/package.json
+@@ -0,0 +1,31 @@
++{
++  "name": "@framecut/render",
++  "version": "0.1.0",
++  "private": true,
++  "type": "module",
++  "scripts": {
++    "build": "vite build --config vite.server.config.ts && vite build --config vite.page.config.ts",
++    "start": "node dist/worker.js",
++    "render": "vite build --config vite.server.config.ts --logLevel error && vite build --config vite.page.config.ts --logLevel error && node dist/cli.js",
++    "typecheck": "tsc -p . && tsc -p src/page",
++    "lint": "eslint . --max-warnings 0",
++    "test": "vitest run"
++  },
++  "dependencies": {
++    "pg": "^8.23.1",
++    "playwright-core": "1.63.0"
++  },
++  "devDependencies": {
++    "@fontsource-variable/archivo": "^6.0.0",
++    "@framecut/core": "workspace:*",
++    "@framecut/engine": "workspace:*",
++    "@types/node": "^22.20.8",
++    "@types/pg": "^8.23.1",
++    "eslint": "^9.39.5",
++    "typescript": "~6.0.3",
++    "typescript-eslint": "^8.77.0",
++    "vite": "^8.4.6",
++    "vitest": "^5.1.2",
++    "zod": "^4.6.7"
++  }
++}
+diff --git a/framecut/apps/render/src/abort.ts b/framecut/apps/render/src/abort.ts
+new file mode 100644
+index 0000000..fd06033
+--- /dev/null
++++ b/framecut/apps/render/src/abort.ts
+@@ -0,0 +1,23 @@
++/** Espera a `promise`, pero deja de hacerlo si se cancela. No detiene lo que haya en marcha. */
++export function abortable<T>(promise: Promise<T>, signal: AbortSignal): Promise<T> {
++  return new Promise((resolve, reject) => {
++    const abort = () => reject(signal.reason);
++    if (signal.aborted) abort();
++    signal.addEventListener('abort', abort, { once: true });
++    promise.then(resolve, reject).finally(() => signal.removeEventListener('abort', abort));
++  });
++}
++
++/** Pausa que termina antes, sin error, si se cancela. */
++export function pause(milliseconds: number, signal: AbortSignal): Promise<void> {
++  return new Promise((resolve) => {
++    if (signal.aborted) return resolve();
++    const finish = () => {
++      clearTimeout(timer);
++      signal.removeEventListener('abort', finish);
++      resolve();
++    };
++    const timer = setTimeout(finish, milliseconds);
++    signal.addEventListener('abort', finish, { once: true });
++  });
++}
+diff --git a/framecut/apps/render/src/cli.ts b/framecut/apps/render/src/cli.ts
+new file mode 100644
+index 0000000..a93c74b
+--- /dev/null
++++ b/framecut/apps/render/src/cli.ts
+@@ -0,0 +1,82 @@
++import { mkdir, readFile, rm } from 'node:fs/promises';
++import { join, resolve } from 'node:path';
++import { readRenderConfig } from './config';
++import { asFailure } from './failure';
++import { createLogger } from './log';
++import { planRender } from './render/plan';
++import { renderProject } from './render/render-project';
++import { readPage } from './render/stage';
++import { folderSource, moveAtomically } from './storage/local-storage';
++import { createWorkDirectory } from './work-directory';
++
++const USAGE = `Uso: pnpm --filter @framecut/render render <documento.json> <carpeta-medios> <salida.mp4> [ajustes.json]
++
++Cada archivo de la carpeta se llama como la clave de su recurso en el documento, con o sin extensión.
++Sin ajustes, se exporta con el tamaño y la frecuencia del proyecto a 8 Mb/s.`;
++
++/** pnpm cambia a la carpeta del paquete: las rutas son relativas a donde se escribió la orden. */
++const fromCaller = (path: string) => resolve(process.env.INIT_CWD ?? process.cwd(), path);
++
++const readJson = async (path: string): Promise<unknown> =>
++  JSON.parse(await readFile(fromCaller(path), 'utf8'));
++
++function defaultSettings(document: unknown): unknown {
++  const { settings } = document as { settings?: Record<string, unknown> };
++  return {
++    width: settings?.width,
++    height: settings?.height,
++    frameRate: settings?.frameRate,
++    videoBitrate: 8_000_000,
++    audioBitrate: 192_000,
++  };
++}
++
++async function main(args: string[]): Promise<void> {
++  const [documentPath, mediaFolder, outputPath, settingsPath] = args;
++  if (!documentPath || !mediaFolder || !outputPath) {
++    console.error(USAGE);
++    process.exitCode = 2;
++    return;
++  }
++  const { tools, limits, workDirectory } = readRenderConfig(process.env);
++  const document = await readJson(documentPath);
++  const settings = settingsPath ? await readJson(settingsPath) : defaultSettings(document);
++  const plan = planRender(document, settings, limits);
++  const interrupt = new AbortController();
++  for (const name of ['SIGINT', 'SIGTERM'] as const) {
++    process.once(name, () => interrupt.abort(new Error(`Interrumpido (${name})`)));
++  }
++  const temporary = await createWorkDirectory(workDirectory);
++  // También la carpeta de perfil de Chromium, que elige Playwright.
++  process.env.TMPDIR = temporary;
++  const started = performance.now();
++  try {
++    const directory = join(temporary, 'trabajo');
++    await mkdir(directory);
++    const { path, ...result } = await renderProject({
++      plan,
++      directory,
++      limits,
++      media: folderSource(fromCaller(mediaFolder)),
++      tools: { ...tools, page: await readPage(join(import.meta.dirname, 'page')) },
++      signal: interrupt.signal,
++      logger: createLogger((line) => process.stderr.write(line)),
++      onProgress: showProgress,
++    });
++    await moveAtomically(path, fromCaller(outputPath));
++    const renderSeconds = Math.round(performance.now() - started) / 1000;
++    console.log(JSON.stringify({ ...result, frames: plan.frames, renderSeconds }));
++  } finally {
++    await rm(temporary, { recursive: true, force: true });
++  }
++}
++
++function showProgress(progress: number): void {
++  if (process.stderr.isTTY) process.stderr.write(`\r${Math.floor(progress * 100)} %`);
++}
++
++main(process.argv.slice(2)).catch((error: unknown) => {
++  const logger = createLogger((line) => process.stderr.write(line));
++  logger.error('render-failed', error, { code: asFailure(error).code });
++  process.exitCode = 1;
++});
+diff --git a/framecut/apps/render/src/config.ts b/framecut/apps/render/src/config.ts
+new file mode 100644
+index 0000000..02a60a8
+--- /dev/null
++++ b/framecut/apps/render/src/config.ts
+@@ -0,0 +1,101 @@
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { z } from 'zod';
++
++const positive = z.coerce.number().positive();
++const integer = z.coerce.number().int().positive();
++const MIB = 1024 ** 2;
++
++const PRESETS = ['ultrafast', 'superfast', 'veryfast', 'faster', 'fast', 'medium', 'slow'] as const;
++
++/** Lo que comparten el worker y la herramienta local. */
++const renderFields = {
++  RENDER_WORK_DIR: z.string().min(1).default(join(tmpdir(), 'framecut-render')),
++  RENDER_FFMPEG_PATH: z.string().min(1).default('ffmpeg'),
++  RENDER_FFPROBE_PATH: z.string().min(1).default('ffprobe'),
++  RENDER_CHROMIUM_PATH: z.string().min(1).optional(),
++  /** Solo se debe quitar en desarrollo: es lo que contiene un archivo que explote un fallo. */
++  RENDER_CHROMIUM_SANDBOX: z.stringbool().default(true),
++  RENDER_X264_PRESET: z.enum(PRESETS).default('veryfast'),
++  /** Hilos de cada FFmpeg. Cero, los que decida x264. */
++  RENDER_X264_THREADS: z.coerce.number().int().min(0).default(0),
++  RENDER_MAX_DURATION_SECONDS: positive.default(3600),
++  RENDER_MAX_PIXELS: integer.default(3840 * 2160),
++  RENDER_MAX_CLIPS: integer.default(5000),
++  RENDER_MAX_OUTPUT_MB: integer.default(8192),
++  RENDER_MAX_SOURCE_MB: integer.default(4096),
++  RENDER_MAX_MEMORY_MB: integer.default(6144),
++  RENDER_JOB_TIMEOUT_SECONDS: positive.default(4 * 3600),
++  RENDER_STALL_TIMEOUT_SECONDS: positive.default(180),
++};
++
++const workerFields = {
++  DATABASE_URL: z.string().regex(/^postgres(ql)?:\/\//, 'Se espera postgres://…'),
++  RENDER_STORAGE_DIR: z.string().min(1),
++  RENDER_CONCURRENCY: integer.max(64).default(1),
++  RENDER_POLL_SECONDS: positive.default(2),
++  /** Si en este tiempo no da señales, otro worker recoge el trabajo. */
++  RENDER_LEASE_SECONDS: positive.default(45),
++  /** Cada cuánto renueva la reserva y guarda el progreso, todo en una sola escritura. */
++  RENDER_HEARTBEAT_SECONDS: positive.default(5),
++  RENDER_RETRY_BASE_SECONDS: positive.default(30),
++};
++
++const renderSchema = z.object(renderFields).transform(toRenderConfig);
++const workerSchema = z
++  .object({ ...renderFields, ...workerFields })
++  .refine((env) => env.RENDER_LEASE_SECONDS >= 3 * env.RENDER_HEARTBEAT_SECONDS, {
++    path: ['RENDER_LEASE_SECONDS'],
++    message: 'Debe ser al menos el triple de RENDER_HEARTBEAT_SECONDS',
++  })
++  .transform((env) => ({
++    ...toRenderConfig(env),
++    databaseUrl: env.DATABASE_URL,
++    storageDirectory: env.RENDER_STORAGE_DIR,
++    worker: {
++      concurrency: env.RENDER_CONCURRENCY,
++      pollSeconds: env.RENDER_POLL_SECONDS,
++      leaseSeconds: env.RENDER_LEASE_SECONDS,
++      heartbeatSeconds: env.RENDER_HEARTBEAT_SECONDS,
++      retryBaseSeconds: env.RENDER_RETRY_BASE_SECONDS,
++    },
++  }));
++
++function toRenderConfig(env: z.infer<z.ZodObject<typeof renderFields>>) {
++  return {
++    workDirectory: env.RENDER_WORK_DIR,
++    tools: {
++      ffmpeg: env.RENDER_FFMPEG_PATH,
++      ffprobe: env.RENDER_FFPROBE_PATH,
++      chromium: env.RENDER_CHROMIUM_PATH,
++      sandbox: env.RENDER_CHROMIUM_SANDBOX,
++      preset: env.RENDER_X264_PRESET,
++      threads: env.RENDER_X264_THREADS,
++    },
++    limits: {
++      maxDurationSeconds: env.RENDER_MAX_DURATION_SECONDS,
++      maxPixels: env.RENDER_MAX_PIXELS,
++      maxClips: env.RENDER_MAX_CLIPS,
++      maxOutputBytes: env.RENDER_MAX_OUTPUT_MB * MIB,
++      maxSourceBytes: env.RENDER_MAX_SOURCE_MB * MIB,
++      maxMemoryBytes: env.RENDER_MAX_MEMORY_MB * MIB,
++      jobTimeoutSeconds: env.RENDER_JOB_TIMEOUT_SECONDS,
++      stallTimeoutSeconds: env.RENDER_STALL_TIMEOUT_SECONDS,
++    },
++  };
++}
++
++export type RenderConfig = ReturnType<typeof toRenderConfig>;
++export type WorkerConfig = z.infer<typeof workerSchema>;
++export type WorkerSettings = WorkerConfig['worker'];
++
++export const readRenderConfig = (env: NodeJS.ProcessEnv): RenderConfig => read(renderSchema, env);
++export const readWorkerConfig = (env: NodeJS.ProcessEnv): WorkerConfig => read(workerSchema, env);
++
++function read<T>(schema: z.ZodType<T>, env: NodeJS.ProcessEnv): T {
++  const result = schema.safeParse(env);
++  if (result.success) return result.data;
++  // Sin los valores: entre ellos puede estar la contraseña de la base de datos.
++  const issues = result.error.issues.map(({ path, message }) => `  ${path.join('.')}: ${message}`);
++  throw new Error(`Configuración no válida:\n${issues.join('\n')}`);
++}
+diff --git a/framecut/apps/render/src/failure.ts b/framecut/apps/render/src/failure.ts
+new file mode 100644
+index 0000000..76fb1e6
+--- /dev/null
++++ b/framecut/apps/render/src/failure.ts
+@@ -0,0 +1,47 @@
++/**
++ * Lo único que se cuenta de un fallo fuera de los registros. Un fallo permanente se repetiría igual
++ * en cada intento; uno transitorio depende de la máquina o del momento.
++ */
++export const FAILURES = {
++  'invalid-document': 'permanent',
++  /** Lo guardó una versión posterior de la aplicación. */
++  'newer-document': 'permanent',
++  'invalid-settings': 'permanent',
++  'empty-project': 'permanent',
++  /** Pasa de la duración, el tamaño o la complejidad que admite este servidor. */
++  'limit-exceeded': 'permanent',
++  'media-missing': 'permanent',
++  'media-unreadable': 'permanent',
++  'time-exceeded': 'permanent',
++  'memory-exceeded': 'permanent',
++  /** La imagen o el sonido han dejado de avanzar. */
++  stalled: 'transient',
++  'browser-failed': 'transient',
++  'encoder-failed': 'transient',
++  'output-invalid': 'transient',
++  'storage-failed': 'transient',
++  /** El worker que lo tenía ha desaparecido. */
++  'worker-lost': 'transient',
++  internal: 'transient',
++} as const satisfies Record<string, 'permanent' | 'transient'>;
++
++export type FailureCode = keyof typeof FAILURES;
++
++export class RenderFailure extends Error {
++  /** `detail` es para los registros: nunca se guarda en el trabajo. */
++  constructor(
++    readonly code: FailureCode,
++    detail?: string,
++    options?: ErrorOptions,
++  ) {
++    super(detail ? `${code}: ${detail}` : code, options);
++    this.name = 'RenderFailure';
++  }
++
++  get transient(): boolean {
++    return FAILURES[this.code] === 'transient';
++  }
++}
++
++export const asFailure = (error: unknown, code: FailureCode = 'internal'): RenderFailure =>
++  error instanceof RenderFailure ? error : new RenderFailure(code, undefined, { cause: error });
+diff --git a/framecut/apps/render/src/log.ts b/framecut/apps/render/src/log.ts
+new file mode 100644
+index 0000000..efb605d
+--- /dev/null
++++ b/framecut/apps/render/src/log.ts
+@@ -0,0 +1,39 @@
++export type LogFields = Record<string, string | number | boolean | undefined>;
++
++export interface Logger {
++  info: (event: string, fields?: LogFields) => void;
++  warn: (event: string, fields?: LogFields) => void;
++  error: (event: string, error: unknown, fields?: LogFields) => void;
++  /** Añade los mismos campos a todo lo que se registre. */
++  with: (fields: LogFields) => Logger;
++}
++
++const MAX_TEXT = 4000;
++
++/**
++ * Una línea de JSON por suceso. No hay que pasarle nada que identifique a una persona: ni el dueño del
++ * trabajo, ni nombres de proyectos o archivos, ni textos del documento.
++ */
++export function createLogger(
++  write: (line: string) => void = (line) => process.stdout.write(line),
++  common: LogFields = {},
++): Logger {
++  const log = (level: string, event: string, fields: LogFields = {}) => {
++    const entry = { time: new Date().toISOString(), level, event, ...common, ...fields };
++    write(`${JSON.stringify(entry)}\n`);
++  };
++  return {
++    info: (event, fields) => log('info', event, fields),
++    warn: (event, fields) => log('warn', event, fields),
++    error: (event, error, fields) => log('error', event, { ...fields, error: describe(error) }),
++    with: (fields) => createLogger(write, { ...common, ...fields }),
++  };
++}
++
++export const silentLogger: Logger = createLogger(() => undefined);
++
++export function describe(error: unknown): string {
++  if (!(error instanceof Error)) return String(error).slice(0, MAX_TEXT);
++  const cause = error.cause === undefined ? '' : `\ncausa: ${describe(error.cause)}`;
++  return `${error.stack ?? error.message}${cause}`.slice(0, MAX_TEXT);
++}
+diff --git a/framecut/apps/render/src/page/index.html b/framecut/apps/render/src/page/index.html
+new file mode 100644
+index 0000000..ebc9fd7
+--- /dev/null
++++ b/framecut/apps/render/src/page/index.html
+@@ -0,0 +1,11 @@
++<!doctype html>
++<html lang="es">
++  <head>
++    <meta charset="utf-8" />
++    <title>FRAMECUT · render</title>
++    <script type="module" src="./main.ts"></script>
++  </head>
++  <body>
++    <input id="media" type="file" multiple />
++  </body>
++</html>
+diff --git a/framecut/apps/render/src/page/main.ts b/framecut/apps/render/src/page/main.ts
+new file mode 100644
+index 0000000..76e24ba
+--- /dev/null
++++ b/framecut/apps/render/src/page/main.ts
+@@ -0,0 +1,143 @@
++import '@fontsource-variable/archivo/wdth.css';
++import { audioSegments, frameDuration } from '@framecut/core';
++import { createAudioMixer, createSceneRenderer, RenderError } from '@framecut/engine';
++import type { LoadMedia, SourceProblem } from '@framecut/engine';
++import { frameBytes } from '../protocol';
++import type { PageApi, PageJob, PageOutcome, TrackName } from '../protocol';
++
++/** Existe porque Chromium se abre con `--expose-gc`. */
++declare const gc: (() => void) | undefined;
++
++/** Bloques de sonido por segundo. */
++const BLOCKS_PER_SECOND = 2;
++
++class MediaProblem extends Error {
++  constructor(readonly problem: SourceProblem) {
++    super(problem.reason);
++  }
++}
++
++async function renderJob(job: PageJob): Promise<PageOutcome> {
++  const load = importedFiles(job.assetIds);
++  // Sin sus fuentes, los textos saldrían con otra letra: mejor fallar que exportarlos así.
++  await Promise.all([...document.fonts].map((font) => font.load()));
++  try {
++    await Promise.all([renderVideo(job, load), job.samples > 0 && renderAudio(job, load)]);
++    return { ok: true };
++  } catch (error) {
++    if (error instanceof MediaProblem) {
++      const { assetId, reason } = error.problem;
++      return { ok: false, reason: 'media', assetId, problem: reason };
++    }
++    if (error instanceof RenderError) return { ok: false, reason: 'graphics' };
++    throw error;
++  }
++}
++
++/** Los archivos llegan por un control de la página: Chromium los lee del disco por fragmentos. */
++function importedFiles(assetIds: readonly string[]): LoadMedia {
++  const input = document.querySelector<HTMLInputElement>('#media');
++  const files = new Map(assetIds.map((id, index) => [id, input?.files?.[index]]));
++  return (assetId) => Promise.resolve(files.get(assetId));
++}
++
++async function renderVideo(
++  { document: project, settings, frames }: PageJob,
++  load: LoadMedia,
++): Promise<void> {
++  const { width, height, frameRate } = settings;
++  const canvas = new OffscreenCanvas(width, height);
++  const renderer = createSceneRenderer({ canvas, load });
++  const pixels = new Uint8Array(frameBytes(settings));
++  const step = frameDuration(frameRate);
++  const send = sender('video');
++  for (let index = 0; index < frames; index++) {
++    assertReadable(await renderer.renderNext(project, index * step));
++    readPixels(canvas, pixels);
++    await send(pixels);
++  }
++  await send.flush();
++  renderer.dispose();
++}
++
++/** Hay que llamarla justo después de dibujar: el lienzo no conserva su contenido. */
++function readPixels(canvas: OffscreenCanvas, pixels: Uint8Array): void {
++  const gl = canvas.getContext('webgl2');
++  if (!gl) throw new RenderError('webgl-unavailable');
++  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
++  gl.readPixels(0, 0, canvas.width, canvas.height, gl.RGBA, gl.UNSIGNED_BYTE, pixels);
++  if (gl.isContextLost()) throw new RenderError('context-lost');
++}
++
++async function renderAudio(
++  { document: project, samples }: PageJob,
++  load: LoadMedia,
++): Promise<void> {
++  const { sampleRate } = project.settings;
++  const segments = audioSegments(project);
++  const mixer = createAudioMixer(load);
++  const send = sender('audio');
++  const blockSize = sampleRate / BLOCKS_PER_SECOND;
++  for (let start = 0; start < samples; start += blockSize) {
++    const count = Math.min(blockSize, samples - start);
++    const { left, right, problems } = await mixer.mix(segments, sampleRate, start, count);
++    assertReadable(problems);
++    const block = new Float32Array(count * 2);
++    for (let i = 0; i < count; i++) {
++      block[i * 2] = clip(left[i]);
++      block[i * 2 + 1] = clip(right[i]);
++    }
++    await send(new Uint8Array(block.buffer));
++  }
++  await send.flush();
++  mixer.dispose();
++}
++
++/** El mezclador no limita: se recorta igual que hace el navegador al reproducir. */
++const clip = (value = 0) => Math.min(1, Math.max(-1, value));
++
++function assertReadable([problem]: readonly SourceProblem[]): void {
++  if (problem) throw new MediaProblem(problem);
++}
++
++/**
++ * Envía bloques en orden. Mientras viaja uno se prepara el siguiente, pero nunca más: el servidor
++ * responde cuando FFmpeg lo ha aceptado, y eso frena a la página si codificar es más lento.
++ */
++function sender(track: TrackName) {
++  let index = 0;
++  let sending: Promise<void> = Promise.resolve();
++  const post = async (bytes: Uint8Array<ArrayBuffer>, position: number) => {
++    // Con un `Blob`, Playwright no recibe también una copia del contenido: es diez veces más rápido.
++    const body = new Blob([bytes]);
++    const response = await fetch(`./${track}/${position}`, { method: 'POST', body });
++    if (!response.ok) throw new Error(`${track} ${position}: ${response.status}`);
++    releaseSent(bytes.length);
++  };
++  const send = async (bytes: Uint8Array<ArrayBuffer>) => {
++    await sending;
++    sending = post(bytes, index++);
++    // El fallo se atiende en la siguiente espera; sin esto, constaría además como no controlado.
++    sending.catch(() => undefined);
++  };
++  return Object.assign(send, { flush: () => sending });
++}
++
++/** Bytes enviados que pueden seguir ocupando memoria. */
++const MAX_UNRELEASED = 64 * 1024 ** 2;
++let unreleased = 0;
++
++/**
++ * El contenido de un `Blob` vive en otro proceso, así que V8 no lo tiene en cuenta y puede tardar
++ * cientos de fotogramas en soltarlo: Chromium se queda antes sin sitio y la película se interrumpe.
++ */
++function releaseSent(bytes: number): void {
++  unreleased += bytes;
++  if (unreleased < MAX_UNRELEASED) return;
++  unreleased = 0;
++  if (typeof gc !== 'function') throw new Error('Falta --expose-gc');
++  gc();
++}
++
++const api: PageApi = { renderJob };
++Object.assign(window, api);
+diff --git a/framecut/apps/render/src/page/tsconfig.json b/framecut/apps/render/src/page/tsconfig.json
+new file mode 100644
+index 0000000..92f1f18
+--- /dev/null
++++ b/framecut/apps/render/src/page/tsconfig.json
+@@ -0,0 +1,8 @@
++{
++  "extends": "../../../../tsconfig.base.json",
++  "compilerOptions": {
++    "lib": ["ES2023", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
++    "types": ["vite/client"]
++  },
++  "include": ["."]
++}
+diff --git a/framecut/apps/render/src/protocol.ts b/framecut/apps/render/src/protocol.ts
+new file mode 100644
+index 0000000..39c05c3
+--- /dev/null
++++ b/framecut/apps/render/src/protocol.ts
+@@ -0,0 +1,30 @@
++import type { ExportSettings, ProjectDocument } from '@framecut/core';
++
++/** Lo que el servidor pide a la página que compone. */
++export interface PageJob {
++  document: ProjectDocument;
++  settings: ExportSettings;
++  frames: number;
++  /** Muestras por canal, o cero si el proyecto no tiene sonido. */
++  samples: number;
++  /** Recurso de cada archivo entregado a la página, en el mismo orden. */
++  assetIds: string[];
++}
++
++export type PageOutcome =
++  | { ok: true }
++  | { ok: false; reason: 'media'; assetId: string; problem: 'missing' | 'unreadable' }
++  | { ok: false; reason: 'graphics' };
++
++export interface PageApi {
++  renderJob: (job: PageJob) => Promise<PageOutcome>;
++}
++
++export type TrackName = 'video' | 'audio';
++
++/** RGBA, con la primera fila abajo, como lo entrega WebGL. */
++export const frameBytes = ({ width, height }: Pick<ExportSettings, 'width' | 'height'>) =>
++  width * height * 4;
++
++/** Dos canales intercalados en coma flotante de 32 bits. */
++export const SAMPLE_BYTES = 8;
+diff --git a/framecut/apps/render/src/queue/lease.ts b/framecut/apps/render/src/queue/lease.ts
+new file mode 100644
+index 0000000..e15278b
+--- /dev/null
++++ b/framecut/apps/render/src/queue/lease.ts
+@@ -0,0 +1,69 @@
++import type { Logger } from '../log';
++import type { ClaimedJob, RenderQueue } from './render-queue';
++
++/** Ya no es nuestro: se ha cancelado, borrado o lo tiene otro worker. No hay nada que escribir en él. */
++export class LeaseLost extends Error {
++  constructor() {
++    super('Reserva perdida');
++    this.name = 'LeaseLost';
++  }
++}
++
++export interface Lease {
++  /** Se cancela con `LeaseLost` en cuanto se sabe que el trabajo ya no es nuestro. */
++  signal: AbortSignal;
++  report: (progress: number) => void;
++  stop: () => Promise<void>;
++}
++
++export interface LeaseOptions {
++  leaseSeconds: number;
++  heartbeatSeconds: number;
++}
++
++/**
++ * Mantiene la reserva mientras se trabaja. El progreso viaja en la misma escritura: por muchos
++ * fotogramas que avance, la base de datos recibe una por latido.
++ */
++export function holdLease(
++  queue: Pick<RenderQueue, 'heartbeat'>,
++  job: ClaimedJob,
++  { leaseSeconds, heartbeatSeconds }: LeaseOptions,
++  logger: Logger,
++): Lease {
++  const lost = new AbortController();
++  let progress = 0;
++  let renewed = performance.now();
++  let stopped = false;
++  let beating: Promise<void> = Promise.resolve();
++
++  const beat = async () => {
++    const asked = performance.now();
++    try {
++      if (await queue.heartbeat(job, progress)) renewed = asked;
++      else lost.abort(new LeaseLost());
++    } catch (error) {
++      logger.error('heartbeat-failed', error);
++    }
++  };
++  // Aparte del latido: si la base de datos no responde, tampoco vuelve la consulta. Pasado el plazo,
++  // otro worker puede haberlo recogido ya.
++  const expiry = setInterval(() => {
++    if (performance.now() - renewed > leaseSeconds * 1000) lost.abort(new LeaseLost());
++  }, 500);
++  const timer = setInterval(() => {
++    // Un latido lento no acumula otros detrás.
++    beating = beating.then(() => (stopped || lost.signal.aborted ? undefined : beat()));
++  }, heartbeatSeconds * 1000);
++
++  return {
++    signal: lost.signal,
++    report: (value) => (progress = value),
++    async stop() {
++      stopped = true;
++      clearInterval(timer);
++      clearInterval(expiry);
++      await beating;
++    },
++  };
++}
+diff --git a/framecut/apps/render/src/queue/render-queue.ts b/framecut/apps/render/src/queue/render-queue.ts
+new file mode 100644
+index 0000000..dd44b03
+--- /dev/null
++++ b/framecut/apps/render/src/queue/render-queue.ts
+@@ -0,0 +1,198 @@
++import type { Pool, PoolClient } from 'pg';
++import type { FailureCode } from '../failure';
++
++/** Un trabajo que este worker tiene reservado. */
++export interface ClaimedJob {
++  id: string;
++  ownerId: string;
++  document: unknown;
++  settings: unknown;
++  attempt: number;
++  maxAttempts: number;
++  /** Clave de la reserva: todo lo que se escriba después la exige. */
++  lease: string;
++}
++
++export interface NewJob {
++  ownerId: string;
++  document: unknown;
++  settings: unknown;
++  maxAttempts?: number;
++}
++
++export interface QueueOptions {
++  leaseSeconds: number;
++  retryBaseSeconds: number;
++}
++
++type LeaseRef = Pick<ClaimedJob, 'id' | 'lease'>;
++export type JobStatus = 'queued' | 'running' | 'succeeded' | 'failed' | 'canceled';
++
++/** Cada espera es cuatro veces la anterior, con un tope de una hora. */
++const RETRY_FACTOR = 4;
++const MAX_RETRY_SECONDS = 3600;
++
++export type RenderQueue = ReturnType<typeof createRenderQueue>;
++
++/**
++ * Cola sobre `render_jobs`. La hora es siempre la de la base de datos. Cada cambio de estado es una
++ * sola sentencia que comprueba el estado anterior: si devuelve `false`, el trabajo ya no era de quien
++ * lo pide y no ha cambiado nada.
++ */
++export function createRenderQueue(pool: Pool, { leaseSeconds, retryBaseSeconds }: QueueOptions) {
++  const change = async (sql: string, values: unknown[]): Promise<boolean> => {
++    const { rowCount } = await pool.query(sql, values);
++    return rowCount === 1;
++  };
++
++  return {
++    /** Quien la llama ya ha comprobado los permisos y la cuota, y ha validado el documento. */
++    async enqueue({ ownerId, document, settings, maxAttempts = 3 }: NewJob): Promise<string> {
++      const { rows } = await pool.query<{ id: string }>(
++        `insert into public.render_jobs (owner_id, document, settings, max_attempts)
++         values ($1, $2, $3, $4) returning id`,
++        [ownerId, JSON.stringify(document), JSON.stringify(settings), maxAttempts],
++      );
++      if (!rows[0]) throw new Error('No se ha creado el trabajo');
++      return rows[0].id;
++    },
++
++    /** Toma el siguiente trabajo. Dos workers a la vez nunca reciben el mismo. */
++    async claim(): Promise<ClaimedJob | undefined> {
++      return inTransaction(pool, async (client) => {
++        await recoverExpired(client, retryBaseSeconds);
++        const { rows } = await client.query<ClaimedJob>(
++          `with next as materialized (
++             select id from public.render_jobs
++             where status = 'queued' and run_after <= now()
++             order by run_after, created_at
++             limit 1
++             for update skip locked
++           )
++           update public.render_jobs job
++           set status = 'running',
++               attempts = job.attempts + 1,
++               progress = 0,
++               started_at = coalesce(job.started_at, now()),
++               lease_token = gen_random_uuid(),
++               lease_expires_at = now() + make_interval(secs => $1)
++           from next
++           where job.id = next.id
++           returning job.id, job.owner_id as "ownerId", job.document, job.settings,
++             job.attempts as attempt, job.max_attempts as "maxAttempts", job.lease_token as lease`,
++          [leaseSeconds],
++        );
++        return rows[0];
++      });
++    },
++
++    /** Renueva la reserva y guarda el progreso. `false`: cancelado, borrado o en manos de otro. */
++    heartbeat: ({ id, lease }: LeaseRef, progress: number) =>
++      change(
++        `update public.render_jobs
++         set lease_expires_at = now() + make_interval(secs => $3), progress = greatest(progress, $4)
++         where id = $1 and lease_token = $2 and status = 'running'`,
++        [id, lease, leaseSeconds, progress],
++      ),
++
++    succeed: ({ id, lease }: LeaseRef, output: { key: string; bytes: number }) =>
++      change(
++        `update public.render_jobs
++         set status = 'succeeded', progress = 1, output_key = $3, output_bytes = $4,
++             finished_at = now(), lease_token = null, lease_expires_at = null
++         where id = $1 and lease_token = $2 and status = 'running'`,
++        [id, lease, output.key, output.bytes],
++      ),
++
++    fail: ({ id, lease }: LeaseRef, code: FailureCode) =>
++      change(
++        `update public.render_jobs
++         set status = 'failed', error_code = $3, finished_at = now(),
++             lease_token = null, lease_expires_at = null
++         where id = $1 and lease_token = $2 and status = 'running'`,
++        [id, lease, code],
++      ),
++
++    /** Lo devuelve para otro intento, después de una espera. */
++    retry: ({ id, lease }: LeaseRef) =>
++      change(
++        `update public.render_jobs
++         set status = 'queued', progress = 0, lease_token = null, lease_expires_at = null,
++             run_after = now() + ${retryDelay('$3')}
++         where id = $1 and lease_token = $2 and status = 'running'`,
++        [id, lease, retryBaseSeconds],
++      ),
++
++    /** Lo devuelve como si no se hubiera empezado: el worker se apaga. */
++    release: ({ id, lease }: LeaseRef) =>
++      change(
++        `update public.render_jobs
++         set status = 'queued', progress = 0, attempts = attempts - 1, run_after = now(),
++             lease_token = null, lease_expires_at = null
++         where id = $1 and lease_token = $2 and status = 'running'`,
++        [id, lease],
++      ),
++
++    /**
++     * Cancela un trabajo de ese dueño. Si está en marcha, al worker le falla la siguiente renovación
++     * y lo detiene.
++     */
++    cancel: (id: string, ownerId: string) =>
++      change(
++        `update public.render_jobs
++         set status = 'canceled', finished_at = now(), lease_token = null, lease_expires_at = null
++         where id = $1 and owner_id = $2 and status in ('queued', 'running')`,
++        [id, ownerId],
++      ),
++
++    async status(id: string): Promise<JobStatus | undefined> {
++      const { rows } = await pool.query<{ status: JobStatus }>(
++        'select status from public.render_jobs where id = $1',
++        [id],
++      );
++      return rows[0]?.status;
++    },
++  };
++}
++
++const retryDelay = (base: string) =>
++  `make_interval(secs => least(${MAX_RETRY_SECONDS}, ${base}::float8 * ${RETRY_FACTOR} ^ (attempts - 1)))`;
++
++/**
++ * Recoge los trabajos cuyo worker ha dejado de dar señales. Los que ya han agotado sus intentos fallan:
++ * un documento capaz de tumbar al worker no puede hacerlo para siempre.
++ */
++async function recoverExpired(client: PoolClient, retryBaseSeconds: number): Promise<void> {
++  await client.query(
++    `with expired as materialized (
++       select id from public.render_jobs
++       where status = 'running' and lease_expires_at < now()
++       for update skip locked
++     )
++     update public.render_jobs
++     set status = case when attempts < max_attempts then 'queued' else 'failed' end,
++         error_code = case when attempts < max_attempts then null else 'worker-lost' end,
++         finished_at = case when attempts < max_attempts then null else now() end,
++         run_after = now() + ${retryDelay('$1')},
++         progress = 0, lease_token = null, lease_expires_at = null
++     where id in (select id from expired)`,
++    [retryBaseSeconds],
++  );
++}
++
++async function inTransaction<T>(pool: Pool, work: (client: PoolClient) => Promise<T>): Promise<T> {
++  const client = await pool.connect();
++  let failure: Error | undefined;
++  try {
++    await client.query('begin');
++    const result = await work(client);
++    await client.query('commit');
++    return result;
++  } catch (error) {
++    failure = error instanceof Error ? error : new Error(String(error));
++    throw error;
++  } finally {
++    // Una conexión con la transacción a medias no se reutiliza: se cierra, y eso la deshace.
++    client.release(failure);
++  }
++}
+diff --git a/framecut/apps/render/src/render-worker.ts b/framecut/apps/render/src/render-worker.ts
+new file mode 100644
+index 0000000..995cb1d
+--- /dev/null
++++ b/framecut/apps/render/src/render-worker.ts
+@@ -0,0 +1,153 @@
++import { mkdir, rm } from 'node:fs/promises';
++import { join } from 'node:path';
++import { pause } from './abort';
++import type { RenderConfig, WorkerSettings } from './config';
++import { asFailure } from './failure';
++import type { Logger } from './log';
++import { holdLease, LeaseLost } from './queue/lease';
++import type { ClaimedJob, RenderQueue } from './queue/render-queue';
++import { planRender } from './render/plan';
++import { renderProject } from './render/render-project';
++import type { RenderResult, RenderTools } from './render/render-project';
++import type { MediaStorage } from './storage/storage';
++
++export interface WorkerOptions {
++  queue: RenderQueue;
++  storage: MediaStorage;
++  tools: RenderTools;
++  limits: RenderConfig['limits'];
++  settings: WorkerSettings;
++  /** Temporal y exclusiva de este proceso. */
++  directory: string;
++  logger: Logger;
++}
++
++/** El worker se apaga: el trabajo vuelve a la cola como si no se hubiera empezado. */
++class Shutdown extends Error {}
++
++const MAX_ERROR_PAUSE = 60;
++
++/** Atiende la cola hasta que se cancele `signal`. Al volver, todos los trabajos están devueltos. */
++export async function runWorker(options: WorkerOptions, signal: AbortSignal): Promise<void> {
++  const slots = Array.from({ length: options.settings.concurrency }, () => serve(options, signal));
++  await Promise.all(slots);
++}
++
++/** Un hueco: hace un trabajo detrás de otro. */
++async function serve(options: WorkerOptions, signal: AbortSignal): Promise<void> {
++  const { queue, settings, logger } = options;
++  let failures = 0;
++  while (!signal.aborted) {
++    let job: ClaimedJob | undefined;
++    try {
++      job = await queue.claim();
++      failures = 0;
++    } catch (error) {
++      logger.error('claim-failed', error);
++      failures++;
++    }
++    if (job) {
++      await attend(job, options, signal);
++      continue;
++    }
++    // Con la base de datos caída se insiste cada vez menos. El azar reparte a los workers.
++    const seconds = Math.min(MAX_ERROR_PAUSE, settings.pollSeconds * 2 ** failures);
++    await pause(seconds * 1000 * (0.75 + Math.random() / 2), signal);
++  }
++}
++
++async function attend(
++  job: ClaimedJob,
++  options: WorkerOptions,
++  stopping: AbortSignal,
++): Promise<void> {
++  const { queue, settings, directory } = options;
++  const logger = options.logger.with({ job: job.id, attempt: job.attempt });
++  logger.info('job-started');
++  const started = performance.now();
++  const seconds = () => Math.round((performance.now() - started) / 100) / 10;
++  const lease = holdLease(queue, job, settings, logger);
++  const workspace = join(directory, job.lease);
++  const shutdown = new AbortController();
++  const stop = () => shutdown.abort(new Shutdown());
++  if (stopping.aborted) stop();
++  stopping.addEventListener('abort', stop, { once: true });
++  try {
++    await mkdir(workspace);
++    const signal = AbortSignal.any([lease.signal, shutdown.signal]);
++    const result = await produce(job, workspace, options, signal, lease.report, logger);
++    const { peakMemory, bytes, seconds: videoSeconds } = result;
++    logger.info('job-succeeded', { seconds: seconds(), videoSeconds, bytes, peakMemory });
++  } catch (error) {
++    await settleFailure(job, error, queue, logger.with({ seconds: seconds() }));
++  } finally {
++    stopping.removeEventListener('abort', stop);
++    await lease.stop();
++    await rm(workspace, { recursive: true, force: true }).catch((error: unknown) => {
++      logger.error('cleanup-failed', error);
++    });
++  }
++}
++
++async function produce(
++  job: ClaimedJob,
++  workspace: string,
++  { queue, storage, tools, limits }: WorkerOptions,
++  signal: AbortSignal,
++  onProgress: (progress: number) => void,
++  logger: Logger,
++): Promise<RenderResult> {
++  const result = await renderProject({
++    plan: planRender(job.document, job.settings, limits),
++    media: storage.sources(job.ownerId),
++    directory: workspace,
++    limits,
++    tools,
++    signal,
++    logger,
++    onProgress,
++  });
++  // La reserva forma parte de la clave: un worker rezagado nunca escribe sobre el resultado de otro.
++  const key = `${job.ownerId}/${job.id}/${job.lease}.mp4`;
++  const discard = () =>
++    storage.remove(key).catch((error: unknown) => logger.error('cleanup-failed', error));
++  try {
++    await storage.publish(result.path, key, signal);
++  } catch (error) {
++    await discard();
++    signal.throwIfAborted();
++    throw asFailure(error, 'storage-failed');
++  }
++  // Si la consulta falla no se sabe si llegó a guardarse: el archivo se deja, por si es el bueno.
++  if (!(await queue.succeed(job, { key, bytes: result.bytes }))) {
++    await discard();
++    throw new LeaseLost();
++  }
++  return result;
++}
++
++/** Decide qué pasa con un trabajo que no ha terminado. */
++async function settleFailure(
++  job: ClaimedJob,
++  error: unknown,
++  queue: RenderQueue,
++  logger: Logger,
++): Promise<void> {
++  try {
++    if (error instanceof LeaseLost) {
++      logger.info('job-abandoned', { status: (await queue.status(job.id)) ?? 'deleted' });
++      return;
++    }
++    if (error instanceof Shutdown) {
++      logger.info('job-released', { accepted: await queue.release(job) });
++      return;
++    }
++    const failure = asFailure(error);
++    const again = failure.transient && job.attempt < job.maxAttempts;
++    const accepted = await (again ? queue.retry(job) : queue.fail(job, failure.code));
++    logger.error('job-failed', error, { code: failure.code, again, accepted });
++  } catch (cause) {
++    // Sin base de datos no se puede anotar: la reserva caduca y otro worker lo recoge.
++    logger.error('settle-failed', cause);
++  }
++}
+diff --git a/framecut/apps/render/src/render/browser.ts b/framecut/apps/render/src/render/browser.ts
+new file mode 100644
+index 0000000..39b1561
+--- /dev/null
++++ b/framecut/apps/render/src/render/browser.ts
+@@ -0,0 +1,109 @@
++import { chromium } from 'playwright-core';
++import type { Page } from 'playwright-core';
++import { abortable } from '../abort';
++import { RenderFailure } from '../failure';
++import type { PageApi, PageJob, PageOutcome } from '../protocol';
++import { childEnvironment } from './environment';
++
++export interface BrowserOptions {
++  /** Sin él se usa el Chromium que instala Playwright. */
++  chromium: string | undefined;
++  sandbox: boolean;
++}
++
++export interface StageBrowser {
++  pid: number;
++  /** Abre la página, le entrega los archivos y espera a que termine. */
++  run: (url: string, job: PageJob, files: string[]) => Promise<PageOutcome>;
++  kill: () => Promise<void>;
++}
++
++const START_TIMEOUT = 60_000;
++
++/**
++ * Chromium propio de un trabajo: dos usuarios nunca comparten proceso ni perfil. `host` es la única
++ * dirección que alcanza.
++ */
++export async function launchBrowser(
++  host: string,
++  { chromium: executablePath, sandbox }: BrowserOptions,
++  onMessage: (text: string) => void,
++): Promise<StageBrowser> {
++  const server = await chromium
++    .launchServer({
++      ...(executablePath !== undefined && { executablePath }),
++      headless: true,
++      chromiumSandbox: sandbox,
++      env: childEnvironment(),
++      timeout: START_TIMEOUT,
++      // El worker decide qué hacer con cada señal.
++      handleSIGINT: false,
++      handleSIGTERM: false,
++      handleSIGHUP: false,
++      // La página libera a mano la memoria de los fotogramas ya enviados.
++      args: [...isolation(host), '--js-flags=--expose-gc'],
++    })
++    .catch((error: unknown) => {
++      throw new RenderFailure('browser-failed', undefined, { cause: error });
++    });
++  return {
++    pid: server.process().pid ?? -1,
++    async run(url, job, files) {
++      try {
++        const browser = await chromium.connect(server.wsEndpoint());
++        const page = await browser.newPage({ serviceWorkers: 'block', acceptDownloads: false });
++        page.on('console', (message) => {
++          if (message.type() === 'error') onMessage(message.text());
++        });
++        const crash = new Promise<never>((_, reject) => {
++          page.on('crash', () => reject(new Error('La página se ha caído')));
++        });
++        crash.catch(() => undefined); // Puede caerse antes de que nadie espere.
++        await page.goto(url);
++        await importFiles(page, files);
++        const result = page.evaluate(
++          (value) => (globalThis as unknown as PageApi).renderJob(value),
++          job,
++        );
++        return await Promise.race([result, crash]);
++      } catch (error) {
++        throw new RenderFailure('browser-failed', undefined, { cause: error });
++      }
++    },
++    kill: () => server.kill(),
++  };
++}
++
++/**
++ * Todo lo que no sea `host` pasa por el proxy, que es el propio servidor local y lo rechaza. Se aplica
++ * en el proceso de red de Chromium, así que alcanza también a lo que no controla la página.
++ */
++const isolation = (host: string): string[] => [
++  `--proxy-server=http://${host}`,
++  `--proxy-bypass-list=<-loopback>;${host}`,
++  '--host-resolver-rules=MAP * ~NOTFOUND , EXCLUDE 127.0.0.1',
++  '--force-webrtc-ip-handling-policy=disable_non_proxied_udp',
++  '--disable-background-networking',
++];
++
++/**
++ * `setInputFiles` copiaría cada archivo a otra carpeta. Con el protocolo, Chromium abre el original y
++ * lee solo los fragmentos que hacen falta.
++ */
++async function importFiles(page: Page, files: string[]): Promise<void> {
++  if (files.length === 0) return;
++  const session = await page.context().newCDPSession(page);
++  const { root } = await session.send('DOM.getDocument');
++  const { nodeId } = await session.send('DOM.querySelector', {
++    nodeId: root.nodeId,
++    selector: '#media',
++  });
++  await session.send('DOM.setFileInputFiles', { nodeId, files });
++  await session.detach();
++}
++
++export const runInBrowser = (
++  browser: StageBrowser,
++  signal: AbortSignal,
++  ...request: Parameters<StageBrowser['run']>
++): Promise<PageOutcome> => abortable(browser.run(...request), signal);
+diff --git a/framecut/apps/render/src/render/encoder.ts b/framecut/apps/render/src/render/encoder.ts
+new file mode 100644
+index 0000000..47f57ea
+--- /dev/null
++++ b/framecut/apps/render/src/render/encoder.ts
+@@ -0,0 +1,108 @@
++import { spawn } from 'node:child_process';
++import type { Writable } from 'node:stream';
++import type { ExportSettings } from '@framecut/core';
++import { RenderFailure } from '../failure';
++import { childEnvironment } from './environment';
++import type { RenderPlan } from './plan';
++
++export interface EncoderOptions {
++  ffmpeg: string;
++  preset: string;
++  /** Cero deja que lo decida x264. */
++  threads: number;
++}
++
++export interface Encoder {
++  pid: number;
++  video: Writable;
++  /** `undefined` si el proyecto no suena. */
++  audio: Writable | undefined;
++  /** Se resuelve cuando el archivo está completo. */
++  finished: Promise<void>;
++  kill: () => void;
++}
++
++const MAX_LOG = 4000;
++/** Segundos entre fotogramas clave: permite saltar por el vídeo sin gastar demasiado en ellos. */
++const KEYFRAME_SECONDS = 2;
++
++/**
++ * Lanza FFmpeg sin intérprete de órdenes. Nunca abre archivos de usuarios: solo recibe por tuberías
++ * píxeles y muestras ya decodificados.
++ */
++export function startEncoder(plan: RenderPlan, output: string, options: EncoderOptions): Encoder {
++  const sound = plan.samples > 0;
++  const child = spawn(options.ffmpeg, encoderArguments(plan, output, options), {
++    env: childEnvironment(),
++    stdio: ['pipe', 'ignore', 'pipe', sound ? 'pipe' : 'ignore'],
++  });
++  let log = '';
++  child.stderr?.setEncoding('utf8').on('data', (text: string) => {
++    log = (log + text).slice(-MAX_LOG);
++  });
++  const finished = new Promise<void>((resolve, reject) => {
++    child.on('error', (error) => {
++      reject(new RenderFailure('encoder-failed', undefined, { cause: error }));
++    });
++    child.on('close', (code, signal) => {
++      if (code === 0) resolve();
++      else reject(new RenderFailure('encoder-failed', `${signal ?? code}: ${log}`));
++    });
++  });
++  finished.catch(() => undefined); // Lo atiende quien espera; puede no estar esperando todavía.
++  const video = child.stdin as Writable;
++  const audio = sound ? (child.stdio[3] as Writable) : undefined;
++  // Si FFmpeg muere, la tubería se rompe. La causa la da `finished`.
++  for (const pipe of [video, audio]) pipe?.on('error', () => undefined);
++  return {
++    pid: child.pid ?? -1,
++    video,
++    audio,
++    finished,
++    kill: () => void child.kill('SIGKILL'),
++  };
++}
++
++function encoderArguments(
++  { settings, document, samples }: RenderPlan,
++  output: string,
++  { preset, threads }: EncoderOptions,
++): string[] {
++  const { width, height, frameRate } = settings;
++  const rate = `${frameRate.num}/${frameRate.den}`;
++  const video = ['-f', 'rawvideo', '-pixel_format', 'rgba', '-video_size', `${width}x${height}`];
++  const audio = ['-f', 'f32le', '-ar', `${document.settings.sampleRate}`, '-ac', '2'];
++  return [
++    ...['-hide_banner', '-nostdin', '-nostats', '-loglevel', 'error', '-n'],
++    ...video,
++    ...['-framerate', rate, '-thread_queue_size', '2', '-i', 'pipe:0'],
++    ...(samples > 0 ? [...audio, '-i', 'pipe:3', '-map', '0:v:0', '-map', '1:a:0'] : []),
++    ...['-vf', VIDEO_FILTER],
++    ...videoArguments(settings, preset, threads),
++    ...['-c:a', 'aac', '-b:a', `${settings.audioBitrate}`],
++    ...['-map_metadata', '-1', '-movflags', '+faststart', '-f', 'mp4', output],
++  ];
++}
++
++/** Del RGB completo del lienzo al rango limitado de BT.709, dando la vuelta a las filas. */
++const VIDEO_FILTER = [
++  'vflip',
++  'scale=in_range=pc:out_range=tv:out_color_matrix=bt709:flags=bicubic+accurate_rnd+full_chroma_inp',
++  'format=yuv420p',
++  'setparams=range=tv:color_primaries=bt709:color_trc=bt709:colorspace=bt709',
++].join(',');
++
++function videoArguments(
++  { videoBitrate, frameRate }: ExportSettings,
++  preset: string,
++  threads: number,
++): string[] {
++  const keyframes = Math.round((KEYFRAME_SECONDS * frameRate.num) / frameRate.den);
++  return [
++    ...['-c:v', 'libx264', '-preset', preset, '-profile:v', 'high', '-threads', `${threads}`],
++    ...['-b:v', `${videoBitrate}`, '-maxrate', `${Math.round(videoBitrate * 1.5)}`],
++    ...['-bufsize', `${videoBitrate * 2}`, '-g', `${keyframes}`],
++    ...['-color_range', 'tv', '-colorspace', 'bt709'],
++    ...['-color_primaries', 'bt709', '-color_trc', 'bt709'],
++  ];
++}
+diff --git a/framecut/apps/render/src/render/environment.ts b/framecut/apps/render/src/render/environment.ts
+new file mode 100644
+index 0000000..f2bfbfe
+--- /dev/null
++++ b/framecut/apps/render/src/render/environment.ts
+@@ -0,0 +1,23 @@
++/**
++ * Los procesos hijos leen datos de otros: no deben ver las claves del worker. Solo reciben lo
++ * imprescindible para encontrar programas, bibliotecas y fuentes.
++ */
++const PASSED = [
++  'PATH',
++  'LANG',
++  'LC_ALL',
++  'LD_LIBRARY_PATH',
++  'FONTCONFIG_PATH',
++  'FONTCONFIG_FILE',
++  'TMPDIR',
++  'HOME',
++];
++
++export function childEnvironment(source: NodeJS.ProcessEnv = process.env): Record<string, string> {
++  return Object.fromEntries(
++    PASSED.flatMap((name) => {
++      const value = source[name];
++      return value === undefined ? [] : [[name, value]];
++    }),
++  );
++}
+diff --git a/framecut/apps/render/src/render/memory.ts b/framecut/apps/render/src/render/memory.ts
+new file mode 100644
+index 0000000..9fbc123
+--- /dev/null
++++ b/framecut/apps/render/src/render/memory.ts
+@@ -0,0 +1,42 @@
++import { readdir, readFile } from 'node:fs/promises';
++
++const KIB = 1024;
++
++interface ProcessEntry {
++  pid: number;
++  parent: number;
++  bytes: number;
++}
++
++/**
++ * Memoria propia de unos procesos y de todos sus descendientes. No cuenta los archivos que el sistema
++ * tiene en caché, y sí la compartida, una vez por proceso: puede dar de más, nunca de menos.
++ * Devuelve `undefined` si el sistema no tiene `/proc`.
++ */
++export async function treeMemory(roots: readonly number[]): Promise<number | undefined> {
++  const names = await readdir('/proc').catch(() => undefined);
++  if (!names) return undefined;
++  const pids = names.filter((name) => /^\d+$/.test(name));
++  const entries = (await Promise.all(pids.map(readEntry))).filter((entry) => entry !== undefined);
++  const children = Map.groupBy(entries, ({ parent }) => parent);
++  const pending = entries.filter(({ pid }) => roots.includes(pid));
++  let total = 0;
++  for (let entry = pending.pop(); entry; entry = pending.pop()) {
++    total += entry.bytes;
++    pending.push(...(children.get(entry.pid) ?? []));
++  }
++  return total;
++}
++
++async function readEntry(name: string): Promise<ProcessEntry | undefined> {
++  // El proceso puede acabar entre la lista y la lectura.
++  const status = await readFile(`/proc/${name}/status`, 'utf8').catch(() => undefined);
++  if (status === undefined) return undefined;
++  const read = (field: string) =>
++    Number(new RegExp(`^${field}:\\s+(\\d+)`, 'm').exec(status)?.[1] ?? 0);
++  return {
++    pid: Number(name),
++    parent: read('PPid'),
++    bytes: (read('RssAnon') + read('RssShmem')) * KIB,
++  };
++}
+diff --git a/framecut/apps/render/src/render/plan.ts b/framecut/apps/render/src/render/plan.ts
+new file mode 100644
+index 0000000..759c85c
+--- /dev/null
++++ b/framecut/apps/render/src/render/plan.ts
+@@ -0,0 +1,99 @@
++import {
++  exportFrameCount,
++  exportSettingsSchema,
++  FLICKS_PER_SECOND,
++  frameDuration,
++  audioSegments,
++  parseProjectDocument,
++} from '@framecut/core';
++import type { Asset, ExportSettings, ProjectDocument } from '@framecut/core';
++import { RenderFailure } from '../failure';
++
++export interface RenderLimits {
++  maxDurationSeconds: number;
++  /** Ancho por alto del archivo de salida. */
++  maxPixels: number;
++  maxClips: number;
++  maxOutputBytes: number;
++  maxSourceBytes: number;
++}
++
++/** Todo lo que hay que saber antes de empezar, ya validado. */
++export interface RenderPlan {
++  document: ProjectDocument;
++  settings: ExportSettings;
++  frames: number;
++  /** Muestras por canal. Cero si nada suena: el archivo sale sin pista de sonido. */
++  samples: number;
++  /** Recursos que se van a ver o a oír. */
++  assets: Asset[];
++}
++
++/** Las claves acaban siendo nombres de archivo: nada que pueda salir de su carpeta. */
++const ASSET_ID = /^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/;
++
++/** Valida la petición. Tanto el documento como los ajustes son entrada no fiable. */
++export function planRender(input: unknown, options: unknown, limits: RenderLimits): RenderPlan {
++  const document = parseDocument(input);
++  const parsed = exportSettingsSchema.safeParse(options);
++  if (!parsed.success) throw new RenderFailure('invalid-settings', parsed.error.message);
++  const settings = parsed.data;
++  const frames = exportFrameCount(document, settings);
++  if (frames === 0) throw new RenderFailure('empty-project');
++  const duration = frames * frameDuration(settings.frameRate);
++  assertWithin(document, settings, duration / FLICKS_PER_SECOND, limits);
++  const sampleFlicks = FLICKS_PER_SECOND / document.settings.sampleRate;
++  return {
++    document,
++    settings,
++    frames,
++    samples: audioSegments(document).length > 0 ? Math.ceil(duration / sampleFlicks) : 0,
++    assets: usedAssets(document),
++  };
++}
++
++function parseDocument(input: unknown): ProjectDocument {
++  const result = parseProjectDocument(input);
++  if (!result.ok) {
++    const code = result.reason === 'newer-version' ? 'newer-document' : 'invalid-document';
++    throw new RenderFailure(code, result.detail);
++  }
++  for (const [id, asset] of Object.entries(result.document.assets)) {
++    if (asset.id !== id || !ASSET_ID.test(id)) {
++      throw new RenderFailure('invalid-document', 'clave de recurso no válida');
++    }
++  }
++  return result.document;
++}
++
++function assertWithin(
++  document: ProjectDocument,
++  { width, height, videoBitrate, audioBitrate }: ExportSettings,
++  seconds: number,
++  limits: RenderLimits,
++): void {
++  const clips = document.tracks.reduce((total, track) => total + track.clips.length, 0);
++  const measured = [
++    ['duración', seconds, limits.maxDurationSeconds],
++    ['píxeles', width * height, limits.maxPixels],
++    ['clips', clips, limits.maxClips],
++    ['tamaño', ((videoBitrate + audioBitrate) / 8) * seconds, limits.maxOutputBytes],
++  ] as const;
++  for (const [what, value, max] of measured) {
++    if (value > max) throw new RenderFailure('limit-exceeded', `${what}: ${value} > ${max}`);
++  }
++}
++
++function usedAssets(document: ProjectDocument): Asset[] {
++  const used = new Set<Asset>();
++  for (const track of document.tracks) {
++    const seen = track.kind !== 'audio' && !track.hidden;
++    for (const clip of track.clips) {
++      const asset = clip.kind === 'media' ? document.assets[clip.assetId] : undefined;
++      if (!asset) continue;
++      const heard = !track.muted && asset.kind !== 'image' && asset.audio !== null;
++      if (heard || (seen && asset.kind !== 'audio')) used.add(asset);
++    }
++  }
++  return [...used];
++}
+diff --git a/framecut/apps/render/src/render/render-project.ts b/framecut/apps/render/src/render/render-project.ts
+new file mode 100644
+index 0000000..ad04835
+--- /dev/null
++++ b/framecut/apps/render/src/render/render-project.ts
+@@ -0,0 +1,167 @@
++import { join } from 'node:path';
++import { abortable } from '../abort';
++import { asFailure, RenderFailure } from '../failure';
++import type { Logger } from '../log';
++import type { PageJob, PageOutcome } from '../protocol';
++import type { MediaSource } from '../storage/storage';
++import { launchBrowser, runInBrowser } from './browser';
++import type { BrowserOptions } from './browser';
++import { startEncoder } from './encoder';
++import type { EncoderOptions } from './encoder';
++import type { RenderLimits, RenderPlan } from './plan';
++import { openStage } from './stage';
++import type { PageFiles } from './stage';
++import { supervise } from './supervisor';
++import type { ProcessLimits, Supervisor } from './supervisor';
++import { verifyOutput } from './verify';
++
++export interface RenderTools extends BrowserOptions, EncoderOptions {
++  ffprobe: string;
++  page: PageFiles;
++}
++
++export interface RenderRequest {
++  plan: RenderPlan;
++  media: MediaSource;
++  /** Carpeta vacía y exclusiva de este render. La borra quien la creó. */
++  directory: string;
++  limits: RenderLimits & ProcessLimits;
++  tools: RenderTools;
++  signal: AbortSignal;
++  logger: Logger;
++  /** De 0 a 1. */
++  onProgress?: (progress: number) => void;
++}
++
++export interface RenderResult {
++  path: string;
++  bytes: number;
++  seconds: number;
++  /** Mayor memoria observada de Chromium y FFmpeg. */
++  peakMemory: number;
++}
++
++/** Produce el MP4 en `directory`. Al volver, bien o mal, no queda ningún proceso en marcha. */
++export async function renderProject(request: RenderRequest): Promise<RenderResult> {
++  const supervisor = supervise(request.signal, request.limits);
++  try {
++    const files = await collectMedia(request, supervisor.signal);
++    const path = join(request.directory, 'salida.mp4');
++    await produce(request, supervisor, files, path);
++    const { ffprobe } = request.tools;
++    const verified = await verifyOutput(path, request.plan, ffprobe, supervisor.signal);
++    return { path, ...verified, peakMemory: supervisor.peakMemory() };
++  } catch (error) {
++    // Al cancelar, lo que falle después es consecuencia: la causa es la primera.
++    supervisor.signal.throwIfAborted();
++    throw asFailure(error);
++  } finally {
++    supervisor.stop();
++  }
++}
++
++async function collectMedia(
++  { plan, media, directory, limits }: RenderRequest,
++  signal: AbortSignal,
++): Promise<string[]> {
++  const files: string[] = [];
++  for (const { id, bytes } of plan.assets) {
++    signal.throwIfAborted();
++    const file = await media.fetch(id, directory, signal).catch((error: unknown) => {
++      signal.throwIfAborted();
++      throw asFailure(error, 'storage-failed');
++    });
++    if (!file) throw new RenderFailure('media-missing', id);
++    if (file.bytes > limits.maxSourceBytes) {
++      throw new RenderFailure('limit-exceeded', `${id}: ${file.bytes} B`);
++    }
++    // Un archivo a medias se vería congelado desde el corte, sin ningún error.
++    if (file.bytes !== bytes) {
++      throw new RenderFailure('media-unreadable', `${id}: ${file.bytes} B en vez de ${bytes} B`);
++    }
++    files.push(file.path);
++  }
++  return files;
++}
++
++type Cleanup = () => Promise<unknown>;
++
++async function produce(
++  request: RenderRequest,
++  supervisor: Supervisor,
++  files: string[],
++  path: string,
++): Promise<void> {
++  const cleanups: Cleanup[] = [];
++  try {
++    await compose(request, supervisor, files, path, (cleanup) => cleanups.push(cleanup));
++  } catch (error) {
++    // Antes de limpiar: matar a FFmpeg también es un fallo suyo, y taparía el primero.
++    supervisor.abort(error);
++    throw error;
++  } finally {
++    for (const cleanup of cleanups.reverse()) {
++      await cleanup().catch((error: unknown) => {
++        request.logger.error('cleanup-failed', error);
++      });
++    }
++  }
++}
++
++async function compose(
++  { plan, tools, logger, onProgress }: RenderRequest,
++  supervisor: Supervisor,
++  files: string[],
++  path: string,
++  defer: (cleanup: Cleanup) => void,
++): Promise<void> {
++  const { signal } = supervisor;
++  signal.throwIfAborted();
++  const encoder = startEncoder(plan, path, tools);
++  defer(async () => {
++    encoder.kill();
++    await encoder.finished.catch(() => undefined);
++  });
++  supervisor.watch(encoder.pid);
++  // Si FFmpeg muere, la página se queda esperando respuesta: es esto lo que la interrumpe.
++  encoder.finished.catch(supervisor.abort);
++
++  const stage = await openStage({
++    plan,
++    page: tools.page,
++    video: encoder.video,
++    audio: encoder.audio,
++    onFrame(sent) {
++      supervisor.progress();
++      onProgress?.(sent / plan.frames);
++    },
++    onBlocked: () => logger.warn('external-request-blocked'),
++  });
++  defer(() => stage.close());
++
++  const browser = await launchBrowser(stage.host, tools, (text) => {
++    logger.warn('page-error', { text: text.slice(0, 500) });
++  });
++  defer(() => browser.kill());
++  supervisor.watch(browser.pid);
++
++  const outcome = await runInBrowser(browser, signal, stage.url, pageJob(plan), files);
++  assertComposed(outcome);
++  supervisor.progress();
++  await abortable(encoder.finished, signal);
++}
++
++const pageJob = ({ document, settings, frames, samples, assets }: RenderPlan): PageJob => ({
++  document,
++  settings,
++  frames,
++  samples,
++  assetIds: assets.map(({ id }) => id),
++});
++
++function assertComposed(outcome: PageOutcome): void {
++  if (outcome.ok) return;
++  if (outcome.reason === 'graphics') throw new RenderFailure('browser-failed', 'sin WebGL2');
++  const { problem, assetId } = outcome;
++  throw new RenderFailure(problem === 'missing' ? 'media-missing' : 'media-unreadable', assetId);
++}
+diff --git a/framecut/apps/render/src/render/stage.ts b/framecut/apps/render/src/render/stage.ts
+new file mode 100644
+index 0000000..4e66069
+--- /dev/null
++++ b/framecut/apps/render/src/render/stage.ts
+@@ -0,0 +1,176 @@
++import { randomBytes } from 'node:crypto';
++import { once } from 'node:events';
++import { readdir, readFile } from 'node:fs/promises';
++import { createServer } from 'node:http';
++import type { IncomingMessage, ServerResponse } from 'node:http';
++import { extname, join } from 'node:path';
++import type { Writable } from 'node:stream';
++import { frameBytes, SAMPLE_BYTES } from '../protocol';
++import type { TrackName } from '../protocol';
++import type { RenderPlan } from './plan';
++
++/** Archivos de la página que compone, por su ruta. */
++export type PageFiles = ReadonlyMap<string, { type: string; body: Buffer }>;
++
++export interface StageOptions {
++  page: PageFiles;
++  plan: RenderPlan;
++  video: Writable;
++  audio: Writable | undefined;
++  onFrame: (sent: number) => void;
++  /** Chromium ha intentado salir de este servidor. */
++  onBlocked: () => void;
++}
++
++export interface Stage {
++  /** Dirección y puerto, sin protocolo. */
++  host: string;
++  url: string;
++  close: () => Promise<void>;
++}
++
++const TYPES: Record<string, string> = {
++  '.html': 'text/html; charset=utf-8',
++  '.js': 'text/javascript',
++  '.css': 'text/css',
++  '.woff2': 'font/woff2',
++};
++
++const HEADERS = {
++  'content-security-policy':
++    "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; connect-src 'self'; " +
++    "base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
++  'cross-origin-resource-policy': 'same-origin',
++  'referrer-policy': 'no-referrer',
++  'x-content-type-options': 'nosniff',
++  'cache-control': 'no-store',
++};
++
++export async function readPage(directory: string): Promise<PageFiles> {
++  const entries = await readdir(directory, { recursive: true, withFileTypes: true });
++  const files = entries.filter((entry) => entry.isFile());
++  return new Map(
++    await Promise.all(
++      files.map(async ({ parentPath, name }) => {
++        const path = join(parentPath, name);
++        const type = TYPES[extname(name)] ?? 'application/octet-stream';
++        const key = path.slice(directory.length + 1);
++        return [key, { type, body: await readFile(path) }] as const;
++      }),
++    ),
++  );
++}
++
++/**
++ * Servidor local de un solo trabajo. Entrega la página y recibe de ella la película, que pasa a
++ * FFmpeg sin guardarla. Hace también de proxy de Chromium: así, todo lo que intente pedir a otra
++ * dirección llega aquí y se rechaza.
++ */
++export async function openStage(options: StageOptions): Promise<Stage> {
++  const prefix = `/${randomBytes(24).toString('hex')}/`;
++  const { plan, page, onFrame, onBlocked } = options;
++  const receivers: Record<TrackName, Receive> = {
++    video: receiver(options.video, plan.frames, () => frameBytes(plan.settings), onFrame),
++    audio: receiver(options.audio, plan.samples * SAMPLE_BYTES),
++  };
++  let host = '';
++
++  const handle = async (request: IncomingMessage, response: ServerResponse) => {
++    const url = request.url ?? '';
++    // Una dirección completa es una petición para el proxy, no para este servidor.
++    if (!url.startsWith('/')) {
++      onBlocked();
++      return void response.writeHead(403).end();
++    }
++    if (request.headers.host !== host || !url.startsWith(prefix)) {
++      return void response.writeHead(404).end();
++    }
++    const path = url.slice(prefix.length);
++    if (request.method === 'POST') {
++      const [track, index] = path.split('/');
++      const receive = track === 'video' || track === 'audio' ? receivers[track] : undefined;
++      const accepted = await receive?.(request, Number(index));
++      return void response.writeHead(accepted ? 204 : 400).end();
++    }
++    const file = request.method === 'GET' ? page.get(path) : undefined;
++    if (!file) return void response.writeHead(404).end();
++    response.writeHead(200, { ...HEADERS, 'content-type': file.type }).end(file.body);
++  };
++
++  const server = createServer((request, response) => {
++    handle(request, response).catch((error: unknown) => {
++      // Con la tubería rota no se responde: la causa la da el final de FFmpeg, que llega enseguida.
++      if (!(error instanceof PipeClosed)) response.destroy();
++    });
++  });
++  server.on('connect', (_request, socket) => {
++    onBlocked();
++    socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
++  });
++  server.listen(0, '127.0.0.1');
++  await once(server, 'listening');
++  const address = server.address();
++  if (address === null || typeof address === 'string') throw new Error('Sin puerto local');
++  host = `127.0.0.1:${address.port}`;
++  return {
++    host,
++    url: `http://${host}${prefix}index.html`,
++    async close() {
++      server.closeAllConnections();
++      server.close();
++      await once(server, 'close');
++    },
++  };
++}
++
++type Receive = (request: IncomingMessage, index: number) => Promise<boolean>;
++
++/**
++ * Acepta los bloques de una pista en orden y sin pasarse del total. No responde hasta que la tubería
++ * los ha admitido: es lo que frena a la página.
++ */
++function receiver(
++  pipe: Writable | undefined,
++  total: number,
++  blockBytes?: () => number,
++  onBlock?: (received: number) => void,
++): Receive {
++  let next = 0;
++  let received = 0;
++  return async (request, index) => {
++    const bytes = Number(request.headers['content-length']);
++    if (!pipe || index !== next || !(bytes > 0)) return false;
++    if (blockBytes && bytes !== blockBytes()) return false;
++    const units = blockBytes ? 1 : bytes;
++    if (received + units > total) return false;
++    next++;
++    for await (const chunk of request) {
++      if (!pipe.write(chunk)) await drained(pipe);
++    }
++    received += units;
++    onBlock?.(received);
++    if (received === total) pipe.end();
++    return true;
++  };
++}
++
++class PipeClosed extends Error {}
++
++async function drained(pipe: Writable): Promise<void> {
++  // Una tubería rota nunca se vacía.
++  if (pipe.destroyed) throw new PipeClosed();
++  const settled = new AbortController();
++  const { signal } = settled;
++  try {
++    await Promise.race([
++      once(pipe, 'drain', { signal }),
++      once(pipe, 'close', { signal }).then(() => {
++        throw new PipeClosed();
++      }),
++    ]);
++  } catch (error) {
++    throw pipe.destroyed ? new PipeClosed() : error;
++  } finally {
++    settled.abort();
++  }
++}
+diff --git a/framecut/apps/render/src/render/supervisor.ts b/framecut/apps/render/src/render/supervisor.ts
+new file mode 100644
+index 0000000..7cc98da
+--- /dev/null
++++ b/framecut/apps/render/src/render/supervisor.ts
+@@ -0,0 +1,63 @@
++import { RenderFailure } from '../failure';
++import { treeMemory } from './memory';
++
++export interface ProcessLimits {
++  jobTimeoutSeconds: number;
++  /** Tiempo máximo sin que llegue un fotograma ni avance el archivo. */
++  stallTimeoutSeconds: number;
++  /** Suma de Chromium y FFmpeg. */
++  maxMemoryBytes: number;
++}
++
++export interface Supervisor {
++  /** Se cancela desde fuera, o al pasarse de un límite. */
++  signal: AbortSignal;
++  abort: (reason: unknown) => void;
++  watch: (pid: number) => void;
++  progress: () => void;
++  /** Mayor memoria observada, en bytes. */
++  peakMemory: () => number;
++  stop: () => void;
++}
++
++const CHECK_INTERVAL = 1000;
++
++/** Vigila tiempo y memoria. En el contenedor hay además un límite de verdad; este da la causa. */
++export function supervise(outer: AbortSignal, limits: ProcessLimits): Supervisor {
++  const controller = new AbortController();
++  const abort = (reason: unknown) => controller.abort(reason);
++  const forward = () => abort(outer.reason);
++  if (outer.aborted) forward();
++  outer.addEventListener('abort', forward, { once: true });
++
++  const pids: number[] = [];
++  const started = performance.now();
++  let advanced = started;
++  let peak = 0;
++  let measuring = false;
++
++  const check = async () => {
++    const now = performance.now();
++    if (now - started > limits.jobTimeoutSeconds * 1000) abort(new RenderFailure('time-exceeded'));
++    if (now - advanced > limits.stallTimeoutSeconds * 1000) abort(new RenderFailure('stalled'));
++    if (measuring || pids.length === 0) return;
++    measuring = true;
++    const bytes = await treeMemory(pids).finally(() => (measuring = false));
++    if (bytes === undefined) return;
++    peak = Math.max(peak, bytes);
++    if (bytes > limits.maxMemoryBytes) abort(new RenderFailure('memory-exceeded', `${bytes} B`));
++  };
++  const timer = setInterval(() => void check().catch(abort), CHECK_INTERVAL);
++
++  return {
++    signal: controller.signal,
++    abort,
++    watch: (pid) => void pids.push(pid),
++    progress: () => (advanced = performance.now()),
++    peakMemory: () => peak,
++    stop() {
++      clearInterval(timer);
++      outer.removeEventListener('abort', forward);
++    },
++  };
++}
+diff --git a/framecut/apps/render/src/render/verify.ts b/framecut/apps/render/src/render/verify.ts
+new file mode 100644
+index 0000000..810bb5e
+--- /dev/null
++++ b/framecut/apps/render/src/render/verify.ts
+@@ -0,0 +1,146 @@
++import { execFile } from 'node:child_process';
++import { open } from 'node:fs/promises';
++import { promisify } from 'node:util';
++import { FLICKS_PER_SECOND, frameDuration } from '@framecut/core';
++import { z } from 'zod';
++import { RenderFailure } from '../failure';
++import { childEnvironment } from './environment';
++import type { RenderPlan } from './plan';
++
++const run = promisify(execFile);
++/** El sonido va en bloques de 1024 muestras: puede sobrar parte del último. */
++const AUDIO_BLOCK = 1024;
++
++const count = z.coerce.number().int();
++const videoSchema = z.object({
++  codec_type: z.literal('video'),
++  codec_name: z.string(),
++  profile: z.string(),
++  pix_fmt: z.string(),
++  width: z.number(),
++  height: z.number(),
++  r_frame_rate: z.string(),
++  avg_frame_rate: z.string(),
++  nb_read_packets: count,
++  duration: z.coerce.number(),
++  color_range: z.string(),
++  color_space: z.string(),
++  color_transfer: z.string(),
++  color_primaries: z.string(),
++});
++const audioSchema = z.object({
++  codec_type: z.literal('audio'),
++  codec_name: z.string(),
++  sample_rate: count,
++  channels: z.number(),
++  duration: z.coerce.number(),
++});
++const probeSchema = z.object({
++  streams: z.array(z.discriminatedUnion('codec_type', [videoSchema, audioSchema])),
++  format: z.object({ size: count, duration: z.coerce.number() }),
++});
++
++export interface VerifiedOutput {
++  bytes: number;
++  seconds: number;
++}
++
++/** Comprueba que el archivo es exactamente lo que se pidió antes de darlo por bueno. */
++export async function verifyOutput(
++  path: string,
++  plan: RenderPlan,
++  ffprobe: string,
++  signal: AbortSignal,
++): Promise<VerifiedOutput> {
++  try {
++    const { format, streams } = await probe(path, ffprobe, signal);
++    const actual = Object.fromEntries(streams.map((stream) => [stream.codec_type, stream]));
++    const problems = [
++      ...mismatches(actual.video, expectedVideo(plan)),
++      ...mismatches(actual.audio, expectedAudio(plan)),
++    ];
++    const seconds = videoSeconds(plan);
++    const tolerance = (1.5 * AUDIO_BLOCK) / plan.document.settings.sampleRate;
++    for (const { codec_type: type, duration } of streams) {
++      if (Math.abs(duration - seconds) > (type === 'video' ? 0.001 : tolerance)) {
++        problems.push(`${type} dura ${duration} en vez de ${seconds}`);
++      }
++    }
++    if (!(await isFastStart(path))) problems.push('índice al final');
++    if (problems.length > 0) throw new RenderFailure('output-invalid', problems.join('; '));
++    return { bytes: format.size, seconds };
++  } catch (error) {
++    signal.throwIfAborted();
++    if (error instanceof RenderFailure) throw error;
++    throw new RenderFailure('output-invalid', undefined, { cause: error });
++  }
++}
++
++const videoSeconds = ({ frames, settings }: RenderPlan) =>
++  (frames * frameDuration(settings.frameRate)) / FLICKS_PER_SECOND;
++
++async function probe(path: string, ffprobe: string, signal: AbortSignal) {
++  const { stdout } = await run(
++    ffprobe,
++    [
++      ...['-v', 'error', '-protocol_whitelist', 'file', '-count_packets'],
++      ...['-show_streams', '-show_format', '-of', 'json', path],
++    ],
++    { env: childEnvironment(), signal, timeout: 120_000, killSignal: 'SIGKILL' },
++  );
++  return probeSchema.parse(JSON.parse(stdout));
++}
++
++function expectedVideo({ settings, frames }: RenderPlan) {
++  const rate = `${settings.frameRate.num}/${settings.frameRate.den}`;
++  return {
++    codec_name: 'h264',
++    profile: 'High',
++    pix_fmt: 'yuv420p',
++    width: settings.width,
++    height: settings.height,
++    r_frame_rate: rate,
++    avg_frame_rate: rate,
++    nb_read_packets: frames,
++    color_range: 'tv',
++    color_space: 'bt709',
++    color_transfer: 'bt709',
++    color_primaries: 'bt709',
++  };
++}
++
++const expectedAudio = ({ samples, document }: RenderPlan) =>
++  samples > 0
++    ? { codec_name: 'aac', sample_rate: document.settings.sampleRate, channels: 2 }
++    : undefined;
++
++function mismatches(
++  actual: Record<string, unknown> | undefined,
++  expected: Record<string, string | number> | undefined,
++): string[] {
++  if (!actual || !expected) return actual === expected ? [] : ['pista de más o de menos'];
++  return Object.entries(expected).flatMap(([field, value]) =>
++    actual[field] === value ? [] : [`${field}: ${String(actual[field])} en vez de ${value}`],
++  );
++}
++
++/** El índice (`moov`) va antes que los datos (`mdat`): el vídeo empieza a verse sin bajarlo entero. */
++export async function isFastStart(path: string): Promise<boolean> {
++  const file = await open(path);
++  try {
++    const header = Buffer.alloc(16);
++    for (let position = 0; ;) {
++      const { bytesRead } = await file.read(header, 0, 16, position);
++      if (bytesRead < 8) return false;
++      const type = header.toString('latin1', 4, 8);
++      if (type === 'moov') return true;
++      if (type === 'mdat') return false;
++      const short = header.readUInt32BE(0);
++      const size = short === 1 ? Number(header.readBigUInt64BE(8)) : short;
++      if (size < 8) return false;
++      position += size;
++    }
++  } finally {
++    await file.close();
++  }
++}
+diff --git a/framecut/apps/render/src/storage/local-storage.ts b/framecut/apps/render/src/storage/local-storage.ts
+new file mode 100644
+index 0000000..1f2d7c8
+--- /dev/null
++++ b/framecut/apps/render/src/storage/local-storage.ts
+@@ -0,0 +1,75 @@
++import { randomUUID } from 'node:crypto';
++import { constants } from 'node:fs';
++import { copyFile, lstat, mkdir, open, readdir, rename, rm } from 'node:fs/promises';
++import { basename, dirname, join, resolve, sep } from 'node:path';
++import type { LocalFile, MediaSource, MediaStorage } from './storage';
++
++/**
++ * Archivos en disco: `originales/<dueño>/<recurso>` y `salidas/<clave>`. Para desarrollo y para un
++ * servidor propio.
++ */
++export function createLocalStorage(root: string): MediaStorage {
++  const outputs = resolve(root, 'salidas');
++  return {
++    sources: (ownerId) => folderSource(inside(resolve(root, 'originales'), ownerId)),
++    publish: async (path, key) => moveAtomically(path, inside(outputs, key)),
++    remove: async (key) => rm(inside(outputs, key), { force: true }),
++  };
++}
++
++/** Originales sueltos en una carpeta. El nombre es la clave del recurso, con o sin extensión. */
++export function folderSource(folder: string): MediaSource {
++  return {
++    async fetch(assetId) {
++      const exact = await regularFile(inside(folder, assetId));
++      if (exact) return exact;
++      const names = await readdir(folder).catch(() => []);
++      const name = names.find((entry) => entry.replace(/\.[^.]+$/, '') === assetId);
++      return name === undefined ? undefined : regularFile(inside(folder, name));
++    },
++  };
++}
++
++/** Las claves llegan ya validadas; esto es una segunda barrera por si alguna no lo está. */
++function inside(folder: string, name: string): string {
++  const path = resolve(folder, name);
++  if (!path.startsWith(folder + sep)) throw new Error('Ruta fuera de su carpeta');
++  return path;
++}
++
++async function regularFile(path: string): Promise<LocalFile | undefined> {
++  // `lstat` y no `stat`: un enlace podría llevar a cualquier archivo del servidor.
++  const info = await lstat(path).catch((error: NodeJS.ErrnoException) => {
++    if (error.code === 'ENOENT' || error.code === 'ENOTDIR') return undefined;
++    throw error;
++  });
++  return info?.isFile() ? { path, bytes: info.size } : undefined;
++}
++
++/** Con el nombre definitivo solo aparece el archivo entero, también entre discos distintos. */
++export async function moveAtomically(from: string, to: string): Promise<void> {
++  const folder = dirname(to);
++  await mkdir(folder, { recursive: true });
++  const partial = join(folder, `.${basename(to)}.${randomUUID()}`);
++  try {
++    await rename(from, partial).catch(async (error: NodeJS.ErrnoException) => {
++      if (error.code !== 'EXDEV') throw error;
++      await copyFile(from, partial, constants.COPYFILE_EXCL);
++      await rm(from, { force: true });
++    });
++    await syncToDisk(partial);
++    await rename(partial, to);
++  } finally {
++    await rm(partial, { force: true });
++  }
++}
++
++/** Sin esto, un corte de corriente podría dejar el nombre puesto y el contenido sin escribir. */
++async function syncToDisk(path: string): Promise<void> {
++  const file = await open(path, 'r+');
++  try {
++    await file.sync();
++  } finally {
++    await file.close();
++  }
++}
+diff --git a/framecut/apps/render/src/storage/storage.ts b/framecut/apps/render/src/storage/storage.ts
+new file mode 100644
+index 0000000..3a8cb74
+--- /dev/null
++++ b/framecut/apps/render/src/storage/storage.ts
+@@ -0,0 +1,34 @@
++/** Un original accesible como archivo local. */
++export interface LocalFile {
++  path: string;
++  bytes: number;
++}
++
++/**
++ * De dónde salen los originales de un trabajo. Quien la crea ya la ha limitado a un dueño: `assetId`
++ * viene del documento y no basta para saber de quién es el archivo.
++ */
++export interface MediaSource {
++  /**
++   * Deja el original en disco y dice dónde. `directory` es la carpeta temporal del trabajo: un almacén
++   * remoto lo descarga ahí con su URL firmada; uno local devuelve la ruta que ya tiene. `undefined` si
++   * no existe. Cualquier otro fallo se considera pasajero, salvo que sea un `RenderFailure` permanente.
++   */
++  fetch: (
++    assetId: string,
++    directory: string,
++    signal: AbortSignal,
++  ) => Promise<LocalFile | undefined>;
++}
++
++export interface MediaStorage {
++  /** Originales de un usuario. */
++  sources: (ownerId: string) => MediaSource;
++  /**
++   * Publica un archivo terminado. Debe ser atómico: con esa clave hay un archivo entero o no hay nada.
++   * El original deja de hacer falta al volver.
++   */
++  publish: (path: string, key: string, signal: AbortSignal) => Promise<void>;
++  /** Borra una salida. No falla si no existe. */
++  remove: (key: string) => Promise<void>;
++}
+diff --git a/framecut/apps/render/src/work-directory.ts b/framecut/apps/render/src/work-directory.ts
+new file mode 100644
+index 0000000..7c679be
+--- /dev/null
++++ b/framecut/apps/render/src/work-directory.ts
+@@ -0,0 +1,31 @@
++import { randomUUID } from 'node:crypto';
++import { mkdir, readdir, rm } from 'node:fs/promises';
++import { join } from 'node:path';
++
++/**
++ * Carpeta temporal de este proceso. Se llama como él para que, si muere sin limpiar, el siguiente
++ * sepa que puede borrarla.
++ */
++export async function createWorkDirectory(root: string): Promise<string> {
++  await mkdir(root, { recursive: true, mode: 0o700 });
++  for (const name of await readdir(root)) {
++    const pid = /^(\d+)-[0-9a-f-]{36}$/.exec(name)?.[1];
++    // El número propio solo puede ser de un proceso anterior: en un contenedor siempre es el mismo.
++    if (pid !== undefined && (Number(pid) === process.pid || !isAlive(Number(pid)))) {
++      await rm(join(root, name), { recursive: true, force: true });
++    }
++  }
++  const directory = join(root, `${process.pid}-${randomUUID()}`);
++  await mkdir(directory, { mode: 0o700 });
++  return directory;
++}
++
++function isAlive(pid: number): boolean {
++  try {
++    process.kill(pid, 0);
++    return true;
++  } catch (error) {
++    // Existe, pero es de otro usuario.
++    return (error as NodeJS.ErrnoException).code === 'EPERM';
++  }
++}
+diff --git a/framecut/apps/render/src/worker.ts b/framecut/apps/render/src/worker.ts
+new file mode 100644
+index 0000000..1f73ce6
+--- /dev/null
++++ b/framecut/apps/render/src/worker.ts
+@@ -0,0 +1,67 @@
++import { rm } from 'node:fs/promises';
++import { join } from 'node:path';
++import { Pool } from 'pg';
++import { readWorkerConfig } from './config';
++import type { WorkerConfig } from './config';
++import { createLogger } from './log';
++import { createRenderQueue } from './queue/render-queue';
++import { readPage } from './render/stage';
++import { runWorker } from './render-worker';
++import { createLocalStorage } from './storage/local-storage';
++import { createWorkDirectory } from './work-directory';
++
++const logger = createLogger();
++
++const openPool = ({ databaseUrl, worker }: WorkerConfig): Pool => {
++  const pool = new Pool({
++    connectionString: databaseUrl,
++    // Una para tomar trabajos o cerrarlos y otra para que los latidos no esperen.
++    max: worker.concurrency + 1,
++    connectionTimeoutMillis: 10_000,
++    query_timeout: 15_000,
++    application_name: 'framecut-render',
++  });
++  // Una conexión ociosa que se corta no debe tumbar el proceso.
++  pool.on('error', (error) => logger.error('database-connection', error));
++  return pool;
++};
++
++async function main(): Promise<void> {
++  const config = readWorkerConfig(process.env);
++  const stop = new AbortController();
++  for (const name of ['SIGTERM', 'SIGINT'] as const) {
++    process.on(name, () => {
++      logger.info('worker-stopping', { signal: name });
++      stop.abort();
++    });
++  }
++  const directory = await createWorkDirectory(config.workDirectory);
++  // También la carpeta de perfil de Chromium, que elige Playwright.
++  process.env.TMPDIR = directory;
++  const pool = openPool(config);
++  try {
++    const page = await readPage(join(import.meta.dirname, 'page'));
++    logger.info('worker-started', { concurrency: config.worker.concurrency });
++    await runWorker(
++      {
++        queue: createRenderQueue(pool, config.worker),
++        storage: createLocalStorage(config.storageDirectory),
++        tools: { ...config.tools, page },
++        limits: config.limits,
++        settings: config.worker,
++        directory,
++        logger,
++      },
++      stop.signal,
++    );
++  } finally {
++    await pool.end();
++    await rm(directory, { recursive: true, force: true });
++    logger.info('worker-stopped');
++  }
++}
++
++main().catch((error: unknown) => {
++  logger.error('worker-failed', error);
++  process.exitCode = 1;
++});
+diff --git a/framecut/apps/render/test/bench.test.ts b/framecut/apps/render/test/bench.test.ts
+new file mode 100644
+index 0000000..90fb340
+--- /dev/null
++++ b/framecut/apps/render/test/bench.test.ts
+@@ -0,0 +1,65 @@
++import { readFile } from 'node:fs/promises';
++import { availableParallelism } from 'node:os';
++import { expect, test } from 'vitest';
++import { benchmarkProject, exportSettings, plainProject } from './documents';
++import { config, descendants, render } from './render-helpers';
++
++/** Pulsos de reloj por segundo con los que Linux cuenta el procesador. */
++const TICKS = 100;
++
++/** Procesador consumido por los procesos que lanza `work`, por programa y en segundos. */
++async function measureCpu(work: Promise<unknown>): Promise<Record<string, number>> {
++  const seen = new Map<string, { name: string; ticks: number }>();
++  const sample = async () => {
++    for (const { pid, started, name } of await descendants(process.pid)) {
++      const stat = await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => '');
++      const fields = stat.slice(stat.lastIndexOf(')') + 2).split(' ');
++      const ticks = Number(fields[11] ?? 0) + Number(fields[12] ?? 0);
++      if (ticks > 0) seen.set(`${pid}@${started}`, { name, ticks });
++    }
++  };
++  const timer = setInterval(() => void sample(), 200);
++  const own = process.cpuUsage();
++  await work.finally(() => clearInterval(timer));
++  const { user, system } = process.cpuUsage(own);
++  const totals: Record<string, number> = { node: (user + system) / 1e6 };
++  for (const { name, ticks } of seen.values()) {
++    const program = name.startsWith('ff') ? 'ffmpeg' : 'chromium';
++    totals[program] = (totals[program] ?? 0) + ticks / TICKS;
++  }
++  return totals;
++}
++
++test.runIf(process.env.RENDER_BENCH).each([
++  ['un vídeo sin ajustes', plainProject],
++  ['dos vídeos con color, transición y título', benchmarkProject],
++])(
++  'diez segundos a 1080p30: %s',
++  async (_, createDocument) => {
++    const document = await createDocument();
++    const settings = exportSettings({
++      width: 1920,
++      height: 1080,
++      frameRate: { num: 30, den: 1 },
++      videoBitrate: 8_000_000,
++    });
++    const started = performance.now();
++    const work = render(document, settings, { sources: ['hd30'] });
++    const cpu = await measureCpu(work);
++    const wall = (performance.now() - started) / 1000;
++    const { peakMemory, bytes, seconds } = await work;
++    const total = Object.values(cpu).reduce((sum, value) => sum + value, 0);
++    const round = (value: number) => Math.round(value * 10) / 10;
++    console.log({
++      cores: availableParallelism(),
++      preset: config.tools.preset,
++      wallSeconds: round(wall),
++      cpuSeconds: Object.fromEntries(Object.entries(cpu).map(([k, v]) => [k, round(v)])),
++      cpuMinutesPerMinute: round(total / seconds),
++      peakMemoryMB: Math.round(peakMemory / 1024 ** 2),
++      megabits: round((bytes * 8) / seconds / 1e6),
++    });
++    expect(seconds).toBe(10);
++  },
++  300_000,
++);
+diff --git a/framecut/apps/render/test/documents.ts b/framecut/apps/render/test/documents.ts
+new file mode 100644
+index 0000000..753e579
+--- /dev/null
++++ b/framecut/apps/render/test/documents.ts
+@@ -0,0 +1,166 @@
++import { copyFile, mkdir, stat } from 'node:fs/promises';
++import { extname, join } from 'node:path';
++import {
++  createMediaClip,
++  createProject,
++  createTextClip,
++  FLICKS_PER_SECOND as S,
++} from '@framecut/core';
++import type {
++  Asset,
++  Clip,
++  ExportSettings,
++  MediaClip,
++  ProjectDocument,
++  ProjectSettings,
++  Track,
++} from '@framecut/core';
++
++export const FIXTURES = join(import.meta.dirname, '../../web/e2e/fixtures');
++
++/** Medios de prueba. La clave de cada uno es su nombre sin extensión. */
++const SOURCES = {
++  claqueta: { file: 'claqueta.mp4', seconds: 4, sound: true },
++  'h264-aac': { file: 'h264-aac.mp4', seconds: 3, sound: true },
++  rgb: { file: 'rgb.mp4', seconds: 3, sound: false },
++  hd30: { file: 'hd30.mp4', seconds: 6, sound: true, width: 1920, height: 1080 },
++  cortado: { file: 'cortado.mp4', seconds: 3, sound: true },
++  falso: { file: 'falso.mp4', seconds: 3, sound: true },
++} as const;
++export type SourceName = keyof typeof SOURCES;
++
++async function videoAsset(id: SourceName): Promise<Asset> {
++  const { file, seconds, sound, ...size } = SOURCES[id];
++  const { width, height } = { width: 320, height: 180, ...size };
++  return {
++    kind: 'video',
++    id,
++    name: file,
++    bytes: (await stat(join(FIXTURES, file))).size,
++    duration: seconds * S,
++    width,
++    height,
++    averageFrameRate: 25,
++    videoCodec: 'avc',
++    audio: sound ? { codec: 'aac', channels: 1, sampleRate: 48000 } : null,
++  };
++}
++
++/** Copia los medios a una carpeta, con el nombre que espera el almacén. */
++export async function copySources(folder: string, ...ids: SourceName[]): Promise<void> {
++  await mkdir(folder, { recursive: true });
++  for (const id of ids) {
++    const { file } = SOURCES[id];
++    await copyFile(join(FIXTURES, file), join(folder, `${id}${extname(file)}`));
++  }
++}
++
++const flicks = (seconds: number) => Math.round(seconds * S);
++
++let nextId = 0;
++type ClipInit = Partial<MediaClip> & { assetId: SourceName; seconds: number; at?: number };
++
++export const mediaClip = ({ seconds, at = 0, ...rest }: ClipInit): MediaClip =>
++  createMediaClip({
++    id: `clip-${nextId++}`,
++    start: flicks(at),
++    duration: flicks(seconds),
++    sourceIn: 0,
++    sourceOut: flicks(seconds),
++    speed: 1,
++    ...rest,
++  } as MediaClip);
++
++export const title = (content: string, at: number, seconds: number) =>
++  createTextClip({
++    id: `texto-${nextId++}`,
++    start: flicks(at),
++    duration: flicks(seconds),
++    preset: 'title',
++    content,
++  });
++
++export const track = (
++  kind: Track['kind'],
++  clips: Clip[],
++  transitions: Track['transitions'] = [],
++): Track => ({
++  id: `pista-${nextId++}`,
++  kind,
++  name: kind,
++  muted: false,
++  hidden: false,
++  locked: false,
++  clips,
++  transitions,
++});
++
++export async function project(
++  tracks: Track[],
++  settings: Partial<ProjectSettings> = {},
++): Promise<ProjectDocument> {
++  const base = createProject(
++    { name: 'Prueba', settings: { width: 640, height: 360, ...settings } },
++    { createId: () => 'proyecto', now: new Date(0) },
++  );
++  const ids = tracks.flatMap(({ clips }) =>
++    clips.flatMap((clip) => (clip.kind === 'media' ? [clip.assetId as SourceName] : [])),
++  );
++  const assets = await Promise.all([...new Set(ids)].map(videoAsset));
++  return { ...base, tracks, assets: Object.fromEntries(assets.map((asset) => [asset.id, asset])) };
++}
++
++export const exportSettings = (changes: Partial<ExportSettings> = {}): ExportSettings => ({
++  width: 640,
++  height: 360,
++  frameRate: { num: 25, den: 1 },
++  videoBitrate: 2_000_000,
++  audioBitrate: 128_000,
++  ...changes,
++});
++
++/** Vídeo, título, color, efecto, transición y sonido a la vez. */
++export async function richProject(settings: Partial<ProjectSettings> = {}) {
++  const first = mediaClip({ assetId: 'h264-aac', seconds: 2 });
++  const second = mediaClip({ assetId: 'claqueta', seconds: 2, at: 2 });
++  first.color = { ...first.color, saturation: -0.4, temperature: 0.5, contrast: 0.2 };
++  second.effects = [{ type: 'vignette', amount: 0.6 }];
++  second.transform = { ...second.transform, scale: 0.8, rotation: 6, x: 0.05 };
++  const cut = { from: first.id, to: second.id, type: 'dissolve' as const, duration: flicks(0.8) };
++  const music = mediaClip({ assetId: 'h264-aac', seconds: 3, at: 0.4 });
++  music.audio = { volume: 0.4, fadeIn: flicks(0.4), fadeOut: flicks(0.4) };
++  return project(
++    [
++      track('audio', [music]),
++      track('video', [first, second], [cut]),
++      track('text', [title('FRAMECUT ñ €', 0.4, 2.8)]),
++    ],
++    settings,
++  );
++}
++
++const FULL_HD = { width: 1920, height: 1080, frameRate: { num: 30, den: 1 } };
++
++/** Diez segundos a 1080p30 sin nada que componer: el coste mínimo. */
++export const plainProject = async () =>
++  project(
++    [
++      track('video', [
++        mediaClip({ assetId: 'hd30', seconds: 5 }),
++        mediaClip({ assetId: 'hd30', seconds: 5, at: 5 }),
++      ]),
++    ],
++    FULL_HD,
++  );
++
++/** Diez segundos a 1080p30 con dos vídeos, título, color y transición: la carga de referencia. */
++export async function benchmarkProject() {
++  const first = mediaClip({ assetId: 'hd30', seconds: 5 });
++  const second = mediaClip({ assetId: 'hd30', seconds: 5, at: 5 });
++  first.color = { ...first.color, contrast: 0.2, saturation: 0.3 };
++  const cut = { from: first.id, to: second.id, type: 'dissolve' as const, duration: S };
++  return project(
++    [track('video', [first, second], [cut]), track('text', [title('FRAMECUT', 1, 8)])],
++    FULL_HD,
++  );
++}
+diff --git a/framecut/apps/render/test/engine-reference.ts b/framecut/apps/render/test/engine-reference.ts
+new file mode 100644
+index 0000000..861315d
+--- /dev/null
++++ b/framecut/apps/render/test/engine-reference.ts
+@@ -0,0 +1,76 @@
++import { readFile } from 'node:fs/promises';
++import { join } from 'node:path';
++import type { ProjectDocument } from '@framecut/core';
++import { chromium } from 'playwright-core';
++import { build } from 'vite';
++import { FIXTURES } from './documents';
++import { SANDBOX } from './render-helpers';
++
++const FONTS = join(import.meta.dirname, '../node_modules/@fontsource-variable/archivo');
++const HARNESS = join(import.meta.dirname, '../../web/e2e/harness/page.ts');
++
++/** La parte que se usa del banco. Sus tipos son de navegador y aquí no se pueden importar. */
++interface Harness {
++  renderTimes: (
++    document: ProjectDocument,
++    times: number[],
++    options: { width: number; height: number; mode: 'render' },
++  ) => Promise<{ pictures: { base64: string }[]; problems: unknown[] }>;
++}
++
++async function compileHarness(): Promise<string> {
++  const result = await build({
++    configFile: false,
++    logLevel: 'error',
++    define: { 'process.env.NODE_ENV': '"production"' },
++    build: { write: false, lib: { entry: HARNESS, formats: ['iife'], name: 'banco' } },
++  });
++  const [output] = Array.isArray(result) ? result : [result];
++  if (!output || !('output' in output)) throw new Error('El banco de pruebas no se ha compilado');
++  return output.output[0].code;
++}
++
++/**
++ * Lo que dibuja el motor en la vista previa: su banco de pruebas, en otro Chromium y buscando cada
++ * instante por separado. No comparte nada con el camino de exportación. Devuelve RGBA de arriba abajo.
++ */
++export async function engineFrames(
++  document: ProjectDocument,
++  times: number[],
++  size: { width: number; height: number },
++): Promise<Buffer[]> {
++  const code = await compileHarness();
++  const browser = await chromium.launch({ chromiumSandbox: SANDBOX });
++  try {
++    const page = await browser.newPage();
++    await page.route('http://localhost/banco', (route) =>
++      route.fulfill({ contentType: 'text/html', body: '<!doctype html><title>Banco</title>' }),
++    );
++    await page.route('http://localhost/archivos/*', async (route) => {
++      const id = new URL(route.request().url()).pathname.split('/').at(-1) ?? '';
++      const name = document.assets[id]?.name;
++      await route.fulfill(name ? { body: await readFile(join(FIXTURES, name)) } : { status: 404 });
++    });
++    await page.route('http://localhost/fuentes/**', async (route) => {
++      const path = new URL(route.request().url()).pathname.replace('/fuentes/', '');
++      await route.fulfill({
++        body: await readFile(join(FONTS, path)),
++        contentType: path.endsWith('.css') ? 'text/css' : 'font/woff2',
++      });
++    });
++    await page.goto('http://localhost/banco');
++    // El banco no trae las fuentes de la aplicación.
++    await page.addStyleTag({ url: '/fuentes/wdth.css' });
++    await page.evaluate('Promise.all([...document.fonts].map((font) => font.load()))');
++    await page.addScriptTag({ content: code });
++    const { pictures, problems } = await page.evaluate(
++      ([project, list, options]) =>
++        (globalThis as unknown as { harness: Harness }).harness.renderTimes(project, list, options),
++      [document, times, { ...size, mode: 'render' as const }] as const,
++    );
++    if (problems.length > 0) throw new Error(JSON.stringify(problems));
++    return pictures.map(({ base64 }) => Buffer.from(base64, 'base64'));
++  } finally {
++    await browser.close();
++  }
++}
+diff --git a/framecut/apps/render/test/failures.test.ts b/framecut/apps/render/test/failures.test.ts
+new file mode 100644
+index 0000000..5763732
+--- /dev/null
++++ b/framecut/apps/render/test/failures.test.ts
+@@ -0,0 +1,342 @@
++import { mkdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
++import { createServer } from 'node:http';
++import type { AddressInfo } from 'node:net';
++import { join } from 'node:path';
++import { describe, expect, test } from 'vitest';
++import { asFailure } from '../src/failure';
++import { launchBrowser } from '../src/render/browser';
++import type { PageFiles } from '../src/render/stage';
++import { folderSource } from '../src/storage/local-storage';
++import {
++  benchmarkProject,
++  copySources,
++  exportSettings,
++  FIXTURES,
++  mediaClip,
++  project,
++  title,
++  track,
++} from './documents';
++import type { SourceName } from './documents';
++import {
++  config,
++  DIST,
++  descendants,
++  render,
++  run,
++  survivors,
++  temporaryFolder,
++  until,
++} from './render-helpers';
++
++const codeOf = (promise: Promise<unknown>) =>
++  promise.then(
++    () => 'sin fallo',
++    (error: unknown) => {
++      const { code, transient } = asFailure(error);
++      return transient ? `${code} (pasajero)` : code;
++    },
++  );
++
++const small = exportSettings({ width: 320, height: 180 });
++const withVideo = (assetId: SourceName) =>
++  project([track('video', [mediaClip({ assetId, seconds: 2 })])]);
++
++describe('medios que no sirven', () => {
++  test('un archivo que no es un vídeo o está cortado se rechaza a la primera', async () => {
++    for (const name of ['falso', 'cortado'] as const) {
++      const attempt = render(await withVideo(name), small, { sources: [name] });
++      expect(await codeOf(attempt), name).toBe('media-unreadable');
++    }
++  });
++
++  test('si falta, o su tamaño no es el que se importó, no se llega a abrir nada', async () => {
++    const document = await withVideo('rgb');
++    expect(await codeOf(render(document, small))).toBe('media-missing');
++    const folder = await temporaryFolder();
++    await writeFile(
++      join(folder, 'rgb'),
++      (await readFile(join(FIXTURES, 'rgb.mp4'))).subarray(0, 900),
++    );
++    expect(await codeOf(render(document, small, { folder }))).toBe('media-unreadable');
++  });
++
++  test('un vídeo con buen índice y el interior destrozado no se exporta a medias', async () => {
++    const folder = await temporaryFolder();
++    const path = join(folder, 'h264-aac');
++    await run('ffmpeg', [
++      ...['-v', 'error', '-i', join(FIXTURES, 'h264-aac.mp4'), '-c', 'copy'],
++      ...['-movflags', '+faststart', '-f', 'mp4', path],
++    ]);
++    const bytes = await readFile(path);
++    for (let i = Math.floor(bytes.length / 3); i < bytes.length; i += 3) {
++      bytes[i] = (i * 31) & 255;
++    }
++    await writeFile(path, bytes);
++    const document = await withVideo('h264-aac');
++    const asset = document.assets['h264-aac'];
++    if (asset) asset.bytes = bytes.length;
++    expect(await codeOf(render(document, small, { folder }))).toBe('media-unreadable');
++  });
++
++  test('un enlace no saca archivos de la carpeta de medios', async () => {
++    const folder = await temporaryFolder();
++    await symlink(join(FIXTURES, 'rgb.mp4'), join(folder, 'rgb'));
++    expect(await codeOf(render(await withVideo('rgb'), small, { folder }))).toBe('media-missing');
++  });
++
++  test.each(['../secreto', '..', '/etc/passwd', 'a/b', 'a\\b', '.oculto', 'a\0b', ''])(
++    'una clave de recurso como %j no llega al disco',
++    async (id) => {
++      const document = await withVideo('rgb');
++      const [asset] = Object.values(document.assets);
++      const [clip] = document.tracks[0]?.clips ?? [];
++      if (!asset || clip?.kind !== 'media') throw new Error('Documento de prueba sin clip');
++      clip.assetId = id;
++      const attack = { ...document, assets: { [id]: { ...asset, id } } };
++      expect(await codeOf(render(attack, small))).toBe('invalid-document');
++      // Y si llegara, el almacén tampoco la aceptaría.
++      if (id.includes('..') || id.startsWith('/')) {
++        const source = folderSource(await temporaryFolder());
++        await expect(source.fetch(id, '', new AbortController().signal)).rejects.toThrow(/fuera/);
++      }
++    },
++  );
++});
++
++describe('límites y cancelación', () => {
++  /** Interrumpe un render largo cuando ya está en marcha y comprueba que no deja nada. */
++  const interrupted = async (
++    options: Pick<Parameters<typeof render>[2] & object, 'limits' | 'signal'>,
++    onStarted: () => void = () => undefined,
++  ) => {
++    const before = new Set((await descendants(process.pid)).map(({ pid }) => pid));
++    let running: Awaited<ReturnType<typeof descendants>> = [];
++    const result = codeOf(
++      render(await benchmarkProject(), exportSettings({ width: 1920, height: 1080 }), {
++        sources: ['hd30'],
++        ...options,
++        onProgress: () => {
++          if (running.length > 0) return;
++          running = [{ pid: 0, parent: 0, started: '', name: 'pendiente' }];
++          void descendants(process.pid).then((all) => {
++            running = all.filter(({ pid }) => !before.has(pid));
++            onStarted();
++          });
++        },
++      }),
++    );
++    const code = await result;
++    const names = running.map(({ name }) => name);
++    expect(names).toContain('ffmpeg');
++    expect(names.filter((name) => name.startsWith('chrome')).length).toBeGreaterThan(2);
++    await until(async () => (await survivors(running)).length === 0, 5);
++    return code;
++  };
++
++  test('cancelar detiene Chromium y FFmpeg enseguida', async () => {
++    const controller = new AbortController();
++    let canceled = 0;
++    const code = await interrupted({ signal: controller.signal }, () => {
++      canceled = performance.now();
++      controller.abort(new Error('cancelado'));
++    });
++    expect(code).toBe('internal (pasajero)'); // Lo que se le dio como motivo, sin interpretar.
++    expect(performance.now() - canceled).toBeLessThan(6000);
++  });
++
++  test('pasarse de tiempo o de memoria lo detiene, y no se reintenta', async () => {
++    expect(await interrupted({ limits: { jobTimeoutSeconds: 4 } })).toBe('time-exceeded');
++    expect(await interrupted({ limits: { maxMemoryBytes: 50 * 1024 ** 2 } })).toBe(
++      'memory-exceeded',
++    );
++  });
++
++  test('si cancelan antes de empezar, no se lanza nada', async () => {
++    const signal = AbortSignal.abort(new Error('ya'));
++    const before = await descendants(process.pid);
++    await expect(
++      render(await withVideo('rgb'), small, { sources: ['rgb'], signal }),
++    ).rejects.toThrow('ya');
++    expect((await descendants(process.pid)).length).toBeLessThanOrEqual(before.length);
++  });
++});
++
++describe('procesos que fallan', () => {
++  test.each([
++    ['ffmpeg', 'encoder-failed (pasajero)'],
++    ['chrome-headless', 'browser-failed (pasajero)'],
++  ])('si %s muere a mitad, se sabe quién ha sido y no queda nada', async (victim, expected) => {
++    const document = await benchmarkProject();
++    let started: Awaited<ReturnType<typeof descendants>> = [];
++    let killed = false;
++    const attempt = render(document, exportSettings({ width: 1280, height: 720 }), {
++      sources: ['hd30'],
++      onProgress: () => {
++        if (killed) return;
++        killed = true;
++        void descendants(process.pid).then((all) => {
++          started = all;
++          // De Chromium, el proceso de la página: el último que se abre.
++          const target = all.filter(({ name }) => victim.startsWith(name.slice(0, 6))).at(-1);
++          if (target) process.kill(target.pid, 'SIGKILL');
++        });
++      },
++    });
++    expect(await codeOf(attempt)).toBe(expected);
++    const own = started.filter(({ name }) => /^(ffmpeg|chrome)/.test(name));
++    expect(own.length).toBeGreaterThan(3);
++    await until(async () => (await survivors(own)).length === 0, 5);
++  });
++
++  test('si la página se queda parada, se corta', async () => {
++    const script = 'globalThis.renderJob = () => new Promise(() => undefined);';
++    const page: PageFiles = new Map([
++      ['index.html', { type: 'text/html', body: Buffer.from('<script src="x.js"></script>') }],
++      ['x.js', { type: 'text/javascript', body: Buffer.from(script) }],
++    ]);
++    const limits = { stallTimeoutSeconds: 2 };
++    const document = await project([track('text', [title('x', 0, 1)])]);
++    expect(await codeOf(render(document, small, { page, limits }))).toBe('stalled (pasajero)');
++  });
++});
++
++/** Página que sustituye a la de verdad: hace lo que haría alguien que hubiera tomado el control. */
++const hostilePage = (target: string): PageFiles => {
++  const script = `
++    globalThis.renderJob = async () => {
++      const quiet = (action) => Promise.resolve().then(action).catch(() => undefined);
++      for (const url of ['${target}', 'http://example.com/', 'https://example.com/']) {
++        await quiet(() => fetch(url, { mode: 'no-cors' }));
++        await quiet(() => navigator.sendBeacon(url, 'x'));
++        await quiet(() => new Promise((done) => {
++          const image = new Image();
++          image.onload = image.onerror = done;
++          image.src = url;
++        }));
++        await quiet(() => new Promise((done) => {
++          const socket = new WebSocket(url.replace('http', 'ws'));
++          socket.onopen = socket.onerror = done;
++        }));
++        await quiet(() => new Promise((done) => {
++          const frame = document.createElement('iframe');
++          frame.onload = done;
++          frame.src = url;
++          document.body.append(frame);
++          setTimeout(done, 500);
++        }));
++      }
++      return { ok: false, reason: 'graphics' };
++    };`;
++  return new Map([
++    ['index.html', { type: 'text/html', body: Buffer.from('<script src="x.js"></script>') }],
++    ['x.js', { type: 'text/javascript', body: Buffer.from(script) }],
++  ]);
++};
++
++describe('Chromium no sale de su servidor', () => {
++  /** Un servicio interno cualquiera de la misma máquina. */
++  async function victim() {
++    const hits: string[] = [];
++    const server = createServer((request, response) => {
++      hits.push(request.url ?? '');
++      response.end('secreto');
++    });
++    server.on('upgrade', (request, socket) => {
++      hits.push(`ws ${request.url}`);
++      socket.destroy();
++    });
++    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
++    const { port } = server.address() as AddressInfo;
++    return { url: `http://127.0.0.1:${port}/`, hits, close: () => void server.close() };
++  }
++
++  test('ni a internet ni a otros puertos de la máquina', async () => {
++    const internal = await victim();
++    const document = await project([track('text', [title('x', 0, 0.2)])]);
++    const attempt = render(document, small, { page: hostilePage(internal.url) });
++    // Es la respuesta de la página: ha llegado al final de su lista.
++    await expect(attempt).rejects.toThrow('sin WebGL2');
++    expect(internal.hits).toEqual([]);
++    internal.close();
++  });
++
++  test('tampoco sin la política de contenido: lo impide el propio proceso de red', async () => {
++    const internal = await victim();
++    const page = hostilePage(internal.url);
++    const proxied: string[] = [];
++    // Un servidor como el de verdad, pero sin cabeceras de seguridad.
++    const server = createServer((request, response) => {
++      const url = request.url ?? '';
++      if (!url.startsWith('/')) {
++        proxied.push(url);
++        return void response.writeHead(403).end();
++      }
++      const file = page.get(url.slice(1));
++      response.writeHead(file ? 200 : 404, { 'content-type': file?.type }).end(file?.body);
++    });
++    server.on('connect', (request, socket) => {
++      proxied.push(request.url ?? '');
++      socket.end('HTTP/1.1 403 Forbidden\r\n\r\n');
++    });
++    await new Promise<void>((resolve) => server.listen(0, '127.0.0.1', resolve));
++    const host = `127.0.0.1:${(server.address() as AddressInfo).port}`;
++    const browser = await launchBrowser(host, config.tools, () => undefined);
++    try {
++      const document = await project([]);
++      const job = { document, settings: small, frames: 0, samples: 0, assetIds: [] };
++      await browser.run(`http://${host}/index.html`, job, []);
++    } finally {
++      await browser.kill();
++      server.closeAllConnections();
++      server.close();
++    }
++    expect(internal.hits).toEqual([]);
++    expect(proxied).toContain(internal.url);
++    expect(proxied).toContain('http://example.com/');
++    expect(proxied).toContain('example.com:443');
++    internal.close();
++  });
++});
++
++describe('herramienta local', () => {
++  const cli = (...args: string[]) =>
++    run(process.execPath, [join(DIST, 'cli.js'), ...args], {
++      env: { ...process.env, RENDER_CHROMIUM_SANDBOX: `${config.tools.sandbox}` },
++    });
++
++  test('exporta sin base de datos y no deja temporales', async () => {
++    const folder = await temporaryFolder();
++    await copySources(join(folder, 'medios'), 'rgb');
++    await writeFile(join(folder, 'proyecto.json'), JSON.stringify(await withVideo('rgb')));
++    const { stdout } = await run(
++      process.execPath,
++      [join(DIST, 'cli.js'), 'proyecto.json', 'medios', 'fuera/salida.mp4'],
++      {
++        env: {
++          ...process.env,
++          INIT_CWD: folder,
++          RENDER_WORK_DIR: join(folder, 'temporal'),
++          RENDER_CHROMIUM_SANDBOX: `${config.tools.sandbox}`,
++        },
++      },
++    );
++    expect(JSON.parse(stdout)).toMatchObject({ frames: 50, seconds: 2 });
++    expect((await stat(join(folder, 'fuera/salida.mp4'))).size).toBeGreaterThan(1000);
++    expect((await run('ls', ['-A', join(folder, 'temporal')])).stdout).toBe('');
++  });
++
++  test('si falla, dice por qué y no crea el archivo', async () => {
++    const folder = await temporaryFolder();
++    await mkdir(join(folder, 'medios'));
++    await writeFile(join(folder, 'proyecto.json'), '{"schemaVersion":2}');
++    const output = join(folder, 'salida.mp4');
++    const failure = cli(join(folder, 'proyecto.json'), join(folder, 'medios'), output);
++    await expect(failure).rejects.toMatchObject({
++      code: 1,
++      stderr: expect.stringContaining('"code":"invalid-'),
++    });
++    await expect(stat(output)).rejects.toThrow();
++    await expect(cli()).rejects.toMatchObject({ code: 2 });
++  });
++});
+diff --git a/framecut/apps/render/test/global-setup.ts b/framecut/apps/render/test/global-setup.ts
+new file mode 100644
+index 0000000..5fc65ee
+--- /dev/null
++++ b/framecut/apps/render/test/global-setup.ts
+@@ -0,0 +1,32 @@
++import { join } from 'node:path';
++import { build } from 'vite';
++import type { TestProject } from 'vitest/node';
++import { startPostgres } from './postgres';
++
++declare module 'vitest' {
++  interface ProvidedContext {
++    /** Administra un Postgres temporal, o `undefined` si no hay ninguno instalado. */
++    postgresUrl: string | undefined;
++  }
++}
++
++/** Compila lo mismo que se despliega y arranca una base de datos propia. */
++export default async function setup(project: TestProject) {
++  const root = join(import.meta.dirname, '..');
++  for (const name of ['server', 'page']) {
++    await build({
++      root: name === 'page' ? join(root, 'src/page') : root,
++      configFile: join(root, `vite.${name}.config.ts`),
++      logLevel: 'error',
++    });
++  }
++  const postgres = await startPostgres();
++  if (!postgres) {
++    console.warn(
++      '\n⚠ SE OMITEN las pruebas de la cola: no se ha encontrado PostgreSQL (initdb y pg_ctl).\n' +
++        '  Instálalo o indica su carpeta de programas en PG_BIN.\n',
++    );
++  }
++  project.provide('postgresUrl', postgres?.url);
++  return () => postgres?.stop();
++}
+diff --git a/framecut/apps/render/test/postgres.ts b/framecut/apps/render/test/postgres.ts
+new file mode 100644
+index 0000000..4ab4c05
+--- /dev/null
++++ b/framecut/apps/render/test/postgres.ts
+@@ -0,0 +1,137 @@
++import { execFile } from 'node:child_process';
++import { existsSync, readdirSync } from 'node:fs';
++import { chown, mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
++import { createServer } from 'node:net';
++import { tmpdir } from 'node:os';
++import { delimiter, join } from 'node:path';
++import { promisify } from 'node:util';
++import { randomUUID } from 'node:crypto';
++import { Pool } from 'pg';
++import { inject } from 'vitest';
++
++const run = promisify(execFile);
++const MIGRATIONS = join(import.meta.dirname, '../../../supabase/migrations');
++
++function findPrograms(): string | undefined {
++  const debian = '/usr/lib/postgresql';
++  const versions = existsSync(debian)
++    ? readdirSync(debian).sort((a, b) => Number(b) - Number(a))
++    : [];
++  return [
++    process.env.PG_BIN,
++    ...versions.map((version) => join(debian, version, 'bin')),
++    ...(process.env.PATH ?? '').split(delimiter),
++  ].find(
++    (folder) => folder && ['initdb', 'pg_ctl'].every((name) => existsSync(join(folder, name))),
++  );
++}
++
++/** Postgres se niega a ejecutarse como root: entonces se usa otra cuenta del sistema. */
++async function unprivilegedUser(): Promise<{ uid: number; gid: number } | undefined> {
++  if (process.getuid?.() !== 0) return undefined;
++  const accounts = (await readFile('/etc/passwd', 'utf8'))
++    .split('\n')
++    .map((line) => line.split(':'));
++  const account = ['postgres', 'nobody'].flatMap((name) =>
++    accounts.filter(([user]) => user === name),
++  );
++  const [, , uid, gid] = account[0] ?? [];
++  if (!uid || !gid) throw new Error('No hay ninguna cuenta con la que ejecutar Postgres');
++  return { uid: Number(uid), gid: Number(gid) };
++}
++
++async function freePort(): Promise<number> {
++  const server = createServer().listen(0, '127.0.0.1');
++  await new Promise((resolve) => server.once('listening', resolve));
++  const address = server.address();
++  await new Promise((resolve) => server.close(resolve));
++  if (address === null || typeof address === 'string') throw new Error('Sin puerto');
++  return address.port;
++}
++
++/** Postgres temporal, en una carpeta y un puerto propios. `undefined` si no está instalado. */
++export async function startPostgres() {
++  const programs = findPrograms();
++  if (!programs) return undefined;
++  const user = await unprivilegedUser();
++  const data = await mkdtemp(join(tmpdir(), 'framecut-pg-'));
++  if (user) await chown(data, user.uid, user.gid);
++  const port = await freePort();
++  const options = { ...user, cwd: data, env: { PATH: programs, LC_ALL: 'C' } };
++  const control = (...args: string[]) =>
++    run(join(programs, 'pg_ctl'), ['-D', data, '-w', ...args], options);
++  const stop = async () => {
++    await control('stop', '-m', 'immediate').catch(() => undefined);
++    await rm(data, { recursive: true, force: true });
++  };
++  try {
++    await run(
++      join(programs, 'initdb'),
++      ['-D', data, '-U', 'admin', '-A', 'trust', '-E', 'UTF8', '--no-sync'],
++      options,
++    );
++    const settings = `-p ${port} -c listen_addresses=127.0.0.1 -c unix_socket_directories= -c fsync=off`;
++    await control('-l', join(data, 'log'), '-o', settings, 'start');
++  } catch (error) {
++    await stop();
++    throw error;
++  }
++  return { url: `postgres://admin@127.0.0.1:${port}/postgres`, stop };
++}
++
++/**
++ * Lo que Supabase ya trae y una base de datos vacía no: los papeles, las cuentas y `auth.uid()`, que
++ * lee al usuario de la sesión igual que allí. Vive en las pruebas, no en la migración.
++ */
++const SUPABASE = `
++  do $$ begin
++    create role anon nologin;
++    create role authenticated nologin;
++    create role service_role nologin bypassrls;
++  exception when duplicate_object then null; end $$;
++  alter default privileges in schema public
++    grant all on tables to anon, authenticated, service_role;
++  create schema auth;
++  grant usage on schema auth to anon, authenticated, service_role;
++  create table auth.users (id uuid primary key);
++  create function auth.uid() returns uuid language sql stable as $$
++    select (nullif(current_setting('request.jwt.claims', true), '')::jsonb ->> 'sub')::uuid
++  $$;
++`;
++
++export interface TestDatabase {
++  url: string;
++  pool: Pool;
++  createUser: () => Promise<string>;
++  close: () => Promise<void>;
++}
++
++/** Base de datos nueva con las migraciones reales aplicadas. */
++export async function createDatabase(): Promise<TestDatabase> {
++  const adminUrl = inject('postgresUrl');
++  if (!adminUrl) throw new Error('Sin Postgres');
++  const name = `prueba_${randomUUID().replaceAll('-', '')}`;
++  const admin = new Pool({ connectionString: adminUrl, max: 1 });
++  await admin.query(`create database ${name}`);
++  await admin.end();
++  const url = adminUrl.replace(/postgres$/, name);
++  const pool = new Pool({ connectionString: url });
++  // Al terminar se apaga el servidor entero, con conexiones ociosas todavía abiertas.
++  pool.on('error', () => undefined);
++  await pool.query(SUPABASE);
++  for (const file of (await readdir(MIGRATIONS)).sort()) {
++    await pool.query(await readFile(join(MIGRATIONS, file), 'utf8'));
++  }
++  return {
++    url,
++    pool,
++    async createUser() {
++      const id = randomUUID();
++      await pool.query('insert into auth.users values ($1)', [id]);
++      return id;
++    },
++    close: () => pool.end(),
++  };
++}
++
++export const hasPostgres = () => inject('postgresUrl') !== undefined;
+diff --git a/framecut/apps/render/test/queue.test.ts b/framecut/apps/render/test/queue.test.ts
+new file mode 100644
+index 0000000..101fc3e
+--- /dev/null
++++ b/framecut/apps/render/test/queue.test.ts
+@@ -0,0 +1,260 @@
++import { afterAll, beforeAll, beforeEach, describe, expect, test } from 'vitest';
++import { silentLogger } from '../src/log';
++import { holdLease, LeaseLost } from '../src/queue/lease';
++import { createRenderQueue } from '../src/queue/render-queue';
++import type { RenderQueue } from '../src/queue/render-queue';
++import { createDatabase, hasPostgres } from './postgres';
++import type { TestDatabase } from './postgres';
++
++describe.skipIf(!hasPostgres())('cola de exportación', () => {
++  let database: TestDatabase;
++  let queue: RenderQueue;
++  let owner: string;
++
++  beforeAll(async () => {
++    database = await createDatabase();
++    queue = createRenderQueue(database.pool, { leaseSeconds: 30, retryBaseSeconds: 10 });
++    owner = await database.createUser();
++  });
++  beforeEach(() => database.pool.query('truncate public.render_jobs'));
++  afterAll(() => database.close());
++
++  const add = (maxAttempts = 3) =>
++    queue.enqueue({ ownerId: owner, document: { a: 1 }, settings: { b: 2 }, maxAttempts });
++  const row = async (id: string) => {
++    const { rows } = await database.pool.query(
++      `select *, extract(epoch from run_after - now())::float8 as wait
++       from public.render_jobs where id = $1`,
++      [id],
++    );
++    return rows[0];
++  };
++  const claimed = async () => {
++    const job = await queue.claim();
++    if (!job) throw new Error('No había trabajo');
++    return job;
++  };
++  const expire = (id: string) =>
++    database.pool.query(
++      `update public.render_jobs set lease_expires_at = now() - interval '1 second' where id = $1`,
++      [id],
++    );
++  const readyNow = (id: string) =>
++    database.pool.query('update public.render_jobs set run_after = now() where id = $1', [id]);
++
++  test('entrega el documento y los ajustes tal como se guardaron, en orden de llegada', async () => {
++    const first = await add();
++    const second = await add();
++    const job = await claimed();
++    expect(job).toMatchObject({
++      id: first,
++      ownerId: owner,
++      document: { a: 1 },
++      settings: { b: 2 },
++      attempt: 1,
++      maxAttempts: 3,
++    });
++    expect((await claimed()).id).toBe(second);
++    expect(await queue.claim()).toBeUndefined();
++  });
++
++  test('muchos workers a la vez no repiten ni se dejan ninguno', async () => {
++    const ids = await Promise.all(Array.from({ length: 60 }, () => add()));
++    const drain = async () => {
++      const taken: string[] = [];
++      for (let job = await queue.claim(); job; job = await queue.claim()) taken.push(job.id);
++      return taken;
++    };
++    const taken = (await Promise.all(Array.from({ length: 8 }, drain))).flat();
++    expect(taken).toHaveLength(60);
++    expect(new Set(taken)).toEqual(new Set(ids));
++  });
++
++  test('un trabajo cuya reserva caduca pasa a otro, y el anterior ya no puede tocarlo', async () => {
++    const id = await add();
++    const old = await claimed();
++    await expire(id);
++    expect(await queue.claim()).toBeUndefined(); // Vuelve a la cola, con espera.
++    expect(await row(id)).toMatchObject({ status: 'queued', attempts: 1, lease_token: null });
++    await readyNow(id);
++    const current = await claimed();
++    expect(current.attempt).toBe(2);
++
++    expect(await queue.heartbeat(old, 0.9)).toBe(false);
++    expect(await queue.succeed(old, { key: 'viejo', bytes: 1 })).toBe(false);
++    expect(await queue.fail(old, 'internal')).toBe(false);
++    expect(await queue.retry(old)).toBe(false);
++    expect(await queue.release(old)).toBe(false);
++    expect(await row(id)).toMatchObject({ status: 'running', lease_token: current.lease });
++
++    expect(await queue.succeed(current, { key: 'nuevo', bytes: 7 })).toBe(true);
++    expect(await row(id)).toMatchObject({ status: 'succeeded', output_key: 'nuevo', progress: 1 });
++    expect(await queue.succeed(current, { key: 'otra vez', bytes: 7 })).toBe(false);
++  });
++
++  test('si el worker muere en todos los intentos, el trabajo falla', async () => {
++    const id = await add(2);
++    for (let attempt = 1; attempt <= 2; attempt++) {
++      await readyNow(id);
++      expect((await claimed()).attempt).toBe(attempt);
++      await expire(id);
++      await queue.claim();
++    }
++    expect(await row(id)).toMatchObject({ status: 'failed', error_code: 'worker-lost' });
++  });
++
++  test('cada reintento espera más que el anterior', async () => {
++    const id = await add(5);
++    for (const wait of [10, 40, 160, 640]) {
++      await readyNow(id);
++      expect(await queue.retry(await claimed())).toBe(true);
++      const { wait: actual, status } = await row(id);
++      expect(status).toBe('queued');
++      expect(Math.abs(actual - wait)).toBeLessThan(2);
++      expect(await queue.claim()).toBeUndefined();
++    }
++  });
++
++  test('apagar un worker no gasta un intento ni hace esperar', async () => {
++    const id = await add();
++    expect(await queue.release(await claimed())).toBe(true);
++    expect(await row(id)).toMatchObject({ status: 'queued', attempts: 0 });
++    expect(await claimed()).toMatchObject({ id, attempt: 1 });
++  });
++
++  test('solo cancela el dueño, y solo lo que no ha terminado', async () => {
++    const stranger = await database.createUser();
++    const waiting = await add();
++    expect(await queue.cancel(waiting, stranger)).toBe(false);
++    expect(await queue.cancel(waiting, owner)).toBe(true);
++    expect(await queue.claim()).toBeUndefined();
++
++    await add();
++    const running = await claimed();
++    expect(await queue.cancel(running.id, owner)).toBe(true);
++    expect(await queue.heartbeat(running, 0.5)).toBe(false);
++    expect(await queue.status(running.id)).toBe('canceled');
++
++    await add();
++    const done = await claimed();
++    await queue.succeed(done, { key: 'k', bytes: 1 });
++    expect(await queue.cancel(done.id, owner)).toBe(false);
++  });
++
++  test('el progreso no retrocede ni se escribe más de una vez por latido', async () => {
++    const id = await add();
++    const job = await claimed();
++    let writes = 0;
++    const lease = holdLease(
++      { heartbeat: (ref, progress) => (writes++, queue.heartbeat(ref, progress)) },
++      job,
++      { leaseSeconds: 30, heartbeatSeconds: 0.2 },
++      silentLogger,
++    );
++    for (let i = 1; i <= 500; i++) {
++      lease.report(i / 1000);
++      await new Promise((resolve) => setTimeout(resolve, 1));
++    }
++    await lease.stop();
++    expect(writes).toBeGreaterThan(0);
++    expect(writes).toBeLessThan(8);
++    const { progress } = await row(id);
++    expect(progress).toBeGreaterThan(0.1);
++    await queue.heartbeat(job, 0.01);
++    expect((await row(id)).progress).toBe(progress);
++  });
++
++  test('un worker sin base de datos se detiene antes de que otro recoja su trabajo', async () => {
++    await add();
++    const job = await claimed();
++    const lease = holdLease(
++      { heartbeat: () => new Promise<boolean>(() => undefined) },
++      job,
++      { leaseSeconds: 0.5, heartbeatSeconds: 0.1 },
++      silentLogger,
++    );
++    await new Promise((resolve) => lease.signal.addEventListener('abort', resolve));
++    expect(lease.signal.reason).toBeInstanceOf(LeaseLost);
++  });
++
++  test('la base de datos rechaza estados imposibles', async () => {
++    const id = await add();
++    const set = (change: string) =>
++      database.pool.query(`update public.render_jobs set ${change} where id = $1`, [id]);
++    for (const change of [
++      `status = 'otro'`,
++      `status = 'running'`,
++      `status = 'succeeded', finished_at = now()`,
++      `status = 'failed', finished_at = now()`,
++      `status = 'canceled'`,
++      `error_code = 'internal'`,
++      `status = 'failed', finished_at = now(), error_code = 'Error en /srv/x'`,
++      `progress = 1.5`,
++      `progress = 'NaN'`,
++      `attempts = 9`,
++      `document = '[]'`,
++    ]) {
++      await expect(set(change), change).rejects.toMatchObject({ code: '23514' });
++    }
++  });
++
++  describe('aislamiento entre usuarios', () => {
++    /** Una consulta como la haría un cliente de Supabase con la sesión de ese usuario. */
++    const as = async (user: string | null, sql: string, values: unknown[] = []) => {
++      const client = await database.pool.connect();
++      try {
++        await client.query('begin');
++        await client.query(`set local role ${user === null ? 'anon' : 'authenticated'}`);
++        await client.query(`select set_config('request.jwt.claims', $1, true)`, [
++          user === null ? '' : JSON.stringify({ sub: user }),
++        ]);
++        return (await client.query(sql, values)).rows;
++      } finally {
++        await client.query('rollback');
++        client.release();
++      }
++    };
++    const list = 'select id, status, progress from public.render_jobs';
++    const denied = { code: '42501' };
++
++    test('cada uno ve solo sus trabajos', async () => {
++      const other = await database.createUser();
++      const mine = await add();
++      const theirs = await queue.enqueue({ ownerId: other, document: {}, settings: {} });
++      expect(await as(owner, list)).toMatchObject([{ id: mine }]);
++      expect(await as(other, list)).toMatchObject([{ id: theirs }]);
++      expect(await as(owner, `${list} where id = $1`, [theirs])).toEqual([]);
++      await expect(as(null, list)).rejects.toMatchObject(denied);
++    });
++
++    test('nadie escribe desde el cliente, ni en lo suyo', async () => {
++      const id = await add();
++      for (const [sql, values] of [
++        [`update public.render_jobs set status = 'canceled' where id = $1`, [id]],
++        ['delete from public.render_jobs where id = $1', [id]],
++        [
++          `insert into public.render_jobs (owner_id, document, settings) values ($1, '{}', '{}')`,
++          [owner],
++        ],
++      ] as const) {
++        await expect(as(owner, sql, [...values]), sql).rejects.toMatchObject(denied);
++      }
++    });
++
++    test('la reserva y la ruta del archivo no salen del servidor', async () => {
++      await add();
++      for (const column of ['lease_token', 'output_key', 'document', '*']) {
++        await expect(as(owner, `select ${column} from public.render_jobs`)).rejects.toMatchObject(
++          denied,
++        );
++      }
++    });
++
++    test('borrar la cuenta borra sus trabajos', async () => {
++      const leaving = await database.createUser();
++      const id = await queue.enqueue({ ownerId: leaving, document: {}, settings: {} });
++      await database.pool.query('delete from auth.users where id = $1', [leaving]);
++      expect(await queue.status(id)).toBeUndefined();
++    });
++  });
++});
+diff --git a/framecut/apps/render/test/render-helpers.ts b/framecut/apps/render/test/render-helpers.ts
+new file mode 100644
+index 0000000..f90c371
+--- /dev/null
++++ b/framecut/apps/render/test/render-helpers.ts
+@@ -0,0 +1,134 @@
++import { execFile } from 'node:child_process';
++import { mkdtemp, readdir, readFile, rm } from 'node:fs/promises';
++import { tmpdir } from 'node:os';
++import { join } from 'node:path';
++import { promisify } from 'node:util';
++import type { ExportSettings, ProjectDocument } from '@framecut/core';
++import { onTestFinished } from 'vitest';
++import { readRenderConfig } from '../src/config';
++import { silentLogger } from '../src/log';
++import { planRender } from '../src/render/plan';
++import { renderProject } from '../src/render/render-project';
++import type { RenderRequest, RenderResult } from '../src/render/render-project';
++import { readPage } from '../src/render/stage';
++import type { PageFiles } from '../src/render/stage';
++import { folderSource } from '../src/storage/local-storage';
++import { copySources } from './documents';
++import type { SourceName } from './documents';
++
++export const run = promisify(execFile);
++export const DIST = join(import.meta.dirname, '../dist');
++export const PAGE = join(DIST, 'page');
++
++/** Chromium no puede aislarse ejecutado como root, que es lo habitual en integración continua. */
++export const SANDBOX = process.getuid?.() !== 0;
++export const config = readRenderConfig({
++  RENDER_X264_PRESET: process.env.RENDER_X264_PRESET,
++  RENDER_CHROMIUM_PATH: process.env.RENDER_CHROMIUM_PATH,
++  RENDER_CHROMIUM_SANDBOX: `${SANDBOX}`,
++});
++
++export async function temporaryFolder(): Promise<string> {
++  const folder = await mkdtemp(join(tmpdir(), 'framecut-prueba-'));
++  onTestFinished(() => rm(folder, { recursive: true, force: true }));
++  return folder;
++}
++
++interface RenderOptions {
++  sources?: SourceName[];
++  /** Carpeta de medios ya preparada, en lugar de `sources`. */
++  folder?: string;
++  signal?: AbortSignal;
++  limits?: Partial<RenderRequest['limits']>;
++  /** En lugar de la página que compone. */
++  page?: PageFiles;
++  onProgress?: (progress: number) => void;
++}
++
++export async function render(
++  document: ProjectDocument,
++  settings: ExportSettings,
++  { sources = [], folder, signal, limits, page, onProgress }: RenderOptions = {},
++): Promise<RenderResult> {
++  const media = folder ?? (await temporaryFolder());
++  await copySources(media, ...sources);
++  return renderProject({
++    plan: planRender(document, settings, config.limits),
++    media: folderSource(media),
++    directory: await temporaryFolder(),
++    limits: { ...config.limits, ...limits },
++    tools: { ...config.tools, page: page ?? (await readPage(PAGE)) },
++    signal: signal ?? new AbortController().signal,
++    logger: silentLogger,
++    ...(onProgress && { onProgress }),
++  });
++}
++
++export interface Probe {
++  streams: Record<string, string | number>[];
++  format: Record<string, string>;
++}
++
++export async function probe(path: string): Promise<Probe> {
++  const args = ['-v', 'error', '-count_frames', '-show_streams', '-show_format', '-of', 'json'];
++  const { stdout } = await run('ffprobe', [...args, path]);
++  return JSON.parse(stdout) as Probe;
++}
++
++/** Decodifica con FFmpeg y devuelve los bytes. */
++export async function decode(...args: string[]): Promise<Buffer> {
++  const { stdout } = await run('ffmpeg', ['-v', 'error', ...args, 'pipe:1'], {
++    encoding: 'buffer',
++    maxBuffer: 1024 ** 3,
++  });
++  return stdout;
++}
++
++export interface ProcessInfo {
++  pid: number;
++  parent: number;
++  /** Distingue a un proceso de otro que herede su número. */
++  started: string;
++  name: string;
++}
++
++async function listProcesses(): Promise<ProcessInfo[]> {
++  const pids = (await readdir('/proc')).filter((name) => /^\d+$/.test(name));
++  const all = await Promise.all(
++    pids.map(async (pid) => {
++      const stat = await readFile(`/proc/${pid}/stat`, 'utf8').catch(() => '');
++      const [, name = '', rest = ''] = /^\d+ \((.*)\) (.*)$/s.exec(stat) ?? [];
++      const fields = rest.split(' ');
++      // Un proceso ya terminado que nadie ha recogido no cuenta.
++      if (stat === '' || fields[0] === 'Z') return [];
++      return [{ pid: Number(pid), parent: Number(fields[1]), started: fields[19] ?? '', name }];
++    }),
++  );
++  return all.flat();
++}
++
++export async function descendants(root: number): Promise<ProcessInfo[]> {
++  const all = await listProcesses();
++  const children = (pid: number): ProcessInfo[] =>
++    all.filter(({ parent }) => parent === pid).flatMap((info) => [info, ...children(info.pid)]);
++  return children(root);
++}
++
++/** Cuáles de estos procesos siguen vivos. */
++export async function survivors(processes: readonly ProcessInfo[]): Promise<ProcessInfo[]> {
++  const alive = new Set((await listProcesses()).map(({ pid, started }) => `${pid}@${started}`));
++  return processes.filter(({ pid, started }) => alive.has(`${pid}@${started}`));
++}
++
++export async function until<T>(
++  check: () => Promise<T | undefined | false> | T | undefined | false,
++  seconds = 30,
++): Promise<T> {
++  const deadline = performance.now() + seconds * 1000;
++  for (;;) {
++    const value = await check();
++    if (value !== undefined && value !== false) return value;
++    if (performance.now() > deadline) throw new Error(`No ha ocurrido en ${seconds} s`);
++    await new Promise((resolve) => setTimeout(resolve, 50));
++  }
++}
+diff --git a/framecut/apps/render/test/render.test.ts b/framecut/apps/render/test/render.test.ts
+new file mode 100644
+index 0000000..efa2b90
+--- /dev/null
++++ b/framecut/apps/render/test/render.test.ts
+@@ -0,0 +1,217 @@
++import { writeFile } from 'node:fs/promises';
++import { join } from 'node:path';
++import { flicksToSeconds, frameDuration } from '@framecut/core';
++import type { ExportSettings } from '@framecut/core';
++import { describe, expect, test } from 'vitest';
++import { isFastStart } from '../src/render/verify';
++import { exportSettings, mediaClip, project, richProject, title, track } from './documents';
++import { engineFrames } from './engine-reference';
++import { decode, probe, render, run, temporaryFolder } from './render-helpers';
++
++const NTSC = { num: 30000, den: 1001 };
++
++/**
++ * SSIM de la luminancia y PSNR en RGB de cada fotograma, medidos por FFmpeg entre dos vídeos crudos.
++ * En RGB, el SSIM castigaría sobre todo el color a media resolución que impone `yuv420p`.
++ */
++async function compare(actual: Buffer[], expected: Buffer[], size: string) {
++  const folder = await temporaryFolder();
++  const input = async (name: string, frames: Buffer[]) => {
++    const path = join(folder, name);
++    await writeFile(path, Buffer.concat(frames));
++    return ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', size, '-i', path];
++  };
++  const inputs = [...(await input('a', actual)), ...(await input('b', expected))];
++  const measure = async (filter: 'ssim' | 'psnr', format: string, value: RegExp) => {
++    const graph = `[0]format=${format}[a];[1]format=${format}[b];[a][b]${filter}=stats_file=-`;
++    const { stdout } = await run('ffmpeg', [
++      ...['-v', 'error', ...inputs, '-lavfi', graph, '-f', 'null', '-'],
++    ]);
++    return stdout
++      .trim()
++      .split('\n')
++      .map((line) => Number(value.exec(line)?.[1]?.replace('inf', 'Infinity')));
++  };
++  return {
++    ssim: await measure('ssim', 'yuv444p', /Y:([\d.]+)/),
++    psnr: await measure('psnr', 'gbrp', /psnr_avg:(\S+)/),
++  };
++}
++
++async function exportedFrames(path: string, { width, height }: ExportSettings): Promise<Buffer[]> {
++  // La matriz se indica: FFmpeg supone otra al convertir a RGB si no.
++  const filter = 'scale=in_color_matrix=bt709:in_range=tv:out_range=pc:flags=bicubic+accurate_rnd';
++  const data = await decode(
++    ...['-i', path, '-vf', `${filter},format=rgba`, '-fps_mode', 'passthrough', '-f', 'rawvideo'],
++  );
++  const bytes = width * height * 4;
++  return Array.from({ length: data.length / bytes }, (_, i) =>
++    data.subarray(i * bytes, (i + 1) * bytes),
++  );
++}
++
++test('el archivo es exactamente lo que se pide, también a 29,97 fps', async () => {
++  const document = await richProject({ frameRate: { num: 25, den: 1 } });
++  const settings = exportSettings({ width: 854, height: 480, frameRate: NTSC });
++  const progress: number[] = [];
++  const { path, seconds } = await render(document, settings, {
++    sources: ['h264-aac', 'claqueta'],
++    onProgress: (value) => progress.push(value),
++  });
++  // 4 s a 30000/1001 son 119,88 fotogramas: el último cubre el final.
++  expect(seconds).toBeCloseTo((120 * 1001) / 30000, 9);
++  const { streams, format } = await probe(path);
++  const [video, audio] = streams;
++  expect(streams).toHaveLength(2);
++  expect(video).toMatchObject({
++    codec_name: 'h264',
++    profile: 'High',
++    pix_fmt: 'yuv420p',
++    width: 854,
++    height: 480,
++    r_frame_rate: '30000/1001',
++    avg_frame_rate: '30000/1001',
++    nb_read_frames: '120',
++    color_range: 'tv',
++    color_space: 'bt709',
++    color_transfer: 'bt709',
++    color_primaries: 'bt709',
++  });
++  expect(audio).toMatchObject({
++    codec_name: 'aac',
++    profile: 'LC',
++    sample_rate: '48000',
++    channels: 2,
++  });
++  for (const stream of [video, audio]) {
++    expect(Number(stream?.start_time)).toBeCloseTo(0, 3);
++    expect(Math.abs(Number(stream?.duration) - seconds)).toBeLessThan(0.022);
++  }
++  expect(format.format_name).toContain('mp4');
++  expect(await isFastStart(path)).toBe(true);
++  expect(progress).toEqual(Array.from({ length: 120 }, (_, i) => (i + 1) / 120));
++});
++
++test.each([
++  { num: 24000, den: 1001 },
++  { num: 50, den: 1 },
++  { num: 60000, den: 1001 },
++])('la frecuencia es la fracción exacta: $num/$den', async (frameRate) => {
++  const document = await project([track('text', [title('Hola', 0, 1)])]);
++  const { path } = await render(document, exportSettings({ width: 320, height: 180, frameRate }));
++  const [video] = (await probe(path)).streams;
++  const rate = `${frameRate.num}/${frameRate.den}`;
++  expect(video).toMatchObject({ r_frame_rate: rate, avg_frame_rate: rate });
++  expect(Number(video?.nb_read_frames)).toBe(Math.ceil(frameRate.num / frameRate.den));
++});
++
++test('un solo fotograma, sin sonido', async () => {
++  const document = await project([track('text', [title('Uno', 0, 0.04)])]);
++  const { path } = await render(document, exportSettings());
++  const { streams } = await probe(path);
++  expect(streams).toMatchObject([{ codec_name: 'h264', nb_read_frames: '1' }]);
++});
++
++test('la imagen es la que compone el motor en la vista previa', async () => {
++  const document = await richProject();
++  const settings = exportSettings({ videoBitrate: 12_000_000 });
++  const { path } = await render(document, settings, { sources: ['h264-aac', 'claqueta'] });
++  const exported = await exportedFrames(path, settings);
++  expect(exported).toHaveLength(100);
++
++  // Color y título, el principio, la mitad y el final de la transición, y el segundo clip.
++  const checked = [0, 12, 30, 41, 50, 57, 75, 99];
++  const step = frameDuration(settings.frameRate);
++  const expected = await engineFrames(
++    document,
++    checked.map((index) => index * step),
++    settings,
++  );
++  const at = (offset: number) => checked.map((index) => exported[index + offset] as Buffer);
++  const { ssim, psnr } = await compare(at(0), expected, '640x360');
++  console.log('SSIM', ssim.join(' '), '· PSNR', psnr.join(' '));
++  for (const value of ssim) expect(value).toBeGreaterThan(0.99);
++  for (const value of psnr) expect(value).toBeGreaterThan(32);
++
++  // Y es ese fotograma, no el de al lado: en los que hay movimiento, los vecinos se parecen menos.
++  const moving = [12, 30, 41, 50];
++  const reference = moving.map((index) => expected[checked.indexOf(index)] as Buffer);
++  for (const offset of [-1, 1]) {
++    const neighbours = moving.map((index) => exported[index + offset] as Buffer);
++    const shifted = await compare(neighbours, reference, '640x360');
++    moving.forEach((index, i) => {
++      expect(shifted.ssim[i], `${index}${offset}`).toBeLessThan(ssim[checked.indexOf(index)] ?? 0);
++    });
++  }
++});
++
++test('los colores planos sobreviven a la conversión', async () => {
++  const document = await project([track('video', [mediaClip({ assetId: 'rgb', seconds: 3 })])]);
++  const settings = exportSettings({ width: 320, height: 180 });
++  const { path } = await render(document, settings, { sources: ['rgb'] });
++  const exported = await exportedFrames(path, settings);
++  const indexes = [12, 37, 62];
++  const step = frameDuration(settings.frameRate);
++  const expected = await engineFrames(
++    document,
++    indexes.map((index) => index * step),
++    settings,
++  );
++  const center = (320 * 90 + 160) * 4;
++  indexes.forEach((index, i) => {
++    for (let channel = 0; channel < 3; channel++) {
++      const actual = exported[index]?.[center + channel] ?? 0;
++      const wanted = expected[i]?.[center + channel] ?? 0;
++      expect(Math.abs(actual - wanted), `${index}:${channel}`).toBeLessThanOrEqual(3);
++    }
++  });
++});
++
++describe('sincronía', () => {
++  /** Instantes en los que algo pasa de estar por debajo del umbral a estar por encima. */
++  const onsets = (values: number[], threshold: number) =>
++    values.flatMap((value, i) =>
++      value >= threshold && (values[i - 1] ?? 0) < threshold ? [i] : [],
++    );
++
++  test.each([{ num: 25, den: 1 }, NTSC])(
++    'destello y pitido coinciden a $num/$den',
++    async (frameRate) => {
++      // Desplazada medio segundo y recortada, para que no baste con copiar el original.
++      const clip = mediaClip({ assetId: 'claqueta', seconds: 3, at: 0.6 });
++      clip.sourceIn = Math.round(clip.sourceIn + clip.duration / 6);
++      clip.sourceOut = clip.sourceIn + clip.duration;
++      const document = await project([track('video', [clip])]);
++      const settings = exportSettings({ width: 320, height: 180, frameRate });
++      const { path } = await render(document, settings, { sources: ['claqueta'] });
++
++      const luma = await decode('-i', path, '-vf', 'scale=1:1,format=gray', '-f', 'rawvideo');
++      const flashes = onsets([...luma], 128).map(
++        (i) => i * flicksToSeconds(frameDuration(frameRate)),
++      );
++      const pcm = await decode('-i', path, '-ac', '1', '-ar', '48000', '-f', 'f32le');
++      const loud: number[] = [];
++      for (let at = 0; at + 192 <= pcm.length; at += 192) {
++        let peak = 0;
++        for (let i = at; i < at + 192; i += 4) peak = Math.max(peak, Math.abs(pcm.readFloatLE(i)));
++        loud.push(peak); // Un milisegundo.
++      }
++      const beeps = onsets(loud, 0.2).map((i) => i / 1000);
++
++      // El original destella en cada segundo; aquí empieza en su medio segundo, colocado en 0,6.
++      const expected = [1.1, 2.1, 3.1];
++      expect(flashes).toHaveLength(3);
++      expect(beeps).toHaveLength(3);
++      const frame = frameRate.den / frameRate.num;
++      expected.forEach((time, i) => {
++        expect(Math.abs((beeps[i] ?? 0) - time)).toBeLessThan(0.004);
++        const late = (flashes[i] ?? 0) - time;
++        expect(late).toBeGreaterThan(-0.002);
++        expect(late).toBeLessThan(frame + 0.002);
++      });
++      console.log(
++        `pitidos ${beeps.join(' ')} · destellos ${flashes.map((t) => t.toFixed(3)).join(' ')}`,
++      );
++    },
++  );
++});
+diff --git a/framecut/apps/render/test/units.test.ts b/framecut/apps/render/test/units.test.ts
+new file mode 100644
+index 0000000..3e1aa88
+--- /dev/null
++++ b/framecut/apps/render/test/units.test.ts
+@@ -0,0 +1,149 @@
++import { mkdir, readdir, readFile, stat, symlink, writeFile } from 'node:fs/promises';
++import { join } from 'node:path';
++import { FLICKS_PER_SECOND } from '@framecut/core';
++import { describe, expect, test } from 'vitest';
++import { readRenderConfig, readWorkerConfig } from '../src/config';
++import { RenderFailure } from '../src/failure';
++import { childEnvironment } from '../src/render/environment';
++import { planRender } from '../src/render/plan';
++import { isFastStart } from '../src/render/verify';
++import { createLocalStorage } from '../src/storage/local-storage';
++import { createWorkDirectory } from '../src/work-directory';
++import {
++  exportSettings,
++  FIXTURES,
++  mediaClip,
++  project,
++  richProject,
++  title,
++  track,
++} from './documents';
++import { config, temporaryFolder } from './render-helpers';
++
++describe('plan', () => {
++  const plan = (document: unknown, settings: unknown = exportSettings(), limits = {}) => {
++    try {
++      return planRender(document, settings, { ...config.limits, ...limits });
++    } catch (error) {
++      return error instanceof RenderFailure ? error.code : error;
++    }
++  };
++
++  test('cuenta fotogramas y muestras, y reúne solo lo que se ve o se oye', async () => {
++    const hidden = track('video', [mediaClip({ assetId: 'rgb', seconds: 1 })]);
++    hidden.hidden = true;
++    const heard = track('video', [mediaClip({ assetId: 'claqueta', seconds: 2 })]);
++    heard.hidden = true;
++    const silenced = track('audio', [mediaClip({ assetId: 'h264-aac', seconds: 1 })]);
++    silenced.muted = true;
++    const document = await project([hidden, heard, silenced, track('text', [title('x', 0, 1)])]);
++    const result = plan(document, exportSettings({ frameRate: { num: 30000, den: 1001 } }));
++    // El último fotograma cubre el final: el sonido dura lo mismo que la imagen.
++    expect(result).toMatchObject({ frames: 60, samples: 96096 });
++    expect((result as { assets: { id: string }[] }).assets.map(({ id }) => id)).toEqual([
++      'claqueta',
++    ]);
++  });
++
++  test('rechaza lo que no entiende o no cabe en el servidor', async () => {
++    const document = await richProject();
++    expect(plan('no es un proyecto')).toBe('invalid-document');
++    expect(plan({ ...document, schemaVersion: 999 })).toBe('newer-document');
++    expect(plan({ ...document, assets: {} })).toBe('invalid-document');
++    expect(plan(document, { ...exportSettings(), width: 641 })).toBe('invalid-settings');
++    expect(plan(document, { ...exportSettings(), extra: '-y' })).toBe('invalid-settings');
++    expect(plan(await project([]))).toBe('empty-project');
++    for (const limits of [
++      { maxDurationSeconds: 3 },
++      { maxPixels: 640 * 360 - 1 },
++      { maxClips: 3 },
++      { maxOutputBytes: 1_000_000 },
++    ]) {
++      expect(plan(document, exportSettings(), limits), JSON.stringify(limits)).toBe(
++        'limit-exceeded',
++      );
++    }
++  });
++
++  test('un clip colocado a años de distancia no llega a empezar', async () => {
++    const document = await project([track('text', [title('x', 0, 1)])]);
++    const [clip] = document.tracks[0]?.clips ?? [];
++    if (clip) clip.start = 10_000_000 * FLICKS_PER_SECOND;
++    expect(plan(document)).toBe('limit-exceeded');
++  });
++});
++
++test('los procesos hijos no reciben las claves del worker', () => {
++  const seen = childEnvironment({
++    PATH: '/bin',
++    TMPDIR: '/tmp/x',
++    DATABASE_URL: 'postgres://clave',
++    AWS_SECRET_ACCESS_KEY: 'clave',
++    HTTPS_PROXY: 'http://proxy',
++    NODE_OPTIONS: '--inspect',
++  });
++  expect(seen).toEqual({ PATH: '/bin', TMPDIR: '/tmp/x' });
++});
++
++describe('configuración', () => {
++  test('por defecto, Chromium va aislado', () => {
++    expect(readRenderConfig({}).tools.sandbox).toBe(true);
++  });
++
++  test('la reserva tiene que aguantar varios latidos perdidos', () => {
++    const env = { DATABASE_URL: 'postgres://x', RENDER_STORAGE_DIR: '/x' };
++    expect(readWorkerConfig(env).worker.concurrency).toBe(1);
++    expect(() => readWorkerConfig({ ...env, RENDER_LEASE_SECONDS: '6' })).toThrow(/triple/);
++    expect(() => readWorkerConfig({ ...env, RENDER_X264_PRESET: '-y' })).toThrow(/PRESET/);
++  });
++});
++
++describe('almacén local', () => {
++  const signal = new AbortController().signal;
++
++  test('publica entero o nada, y borrar lo que no está no falla', async () => {
++    const root = await temporaryFolder();
++    const storage = createLocalStorage(root);
++    await writeFile(join(root, 'nuevo'), 'contenido');
++    await storage.publish(join(root, 'nuevo'), 'a/b/c.mp4', signal);
++    expect(await readFile(join(root, 'salidas/a/b/c.mp4'), 'utf8')).toBe('contenido');
++    expect(await readdir(join(root, 'salidas/a/b'))).toEqual(['c.mp4']);
++    await storage.remove('a/b/c.mp4');
++    await storage.remove('a/b/c.mp4');
++    await expect(storage.publish(join(root, 'no-existe'), 'a/x', signal)).rejects.toThrow();
++    expect(await readdir(join(root, 'salidas/a'))).toEqual(['b']);
++  });
++
++  test('ninguna clave sale de su carpeta, y no se siguen enlaces', async () => {
++    const root = await temporaryFolder();
++    const storage = createLocalStorage(root);
++    await mkdir(join(root, 'originales/ana'), { recursive: true });
++    await mkdir(join(root, 'originales/luis'));
++    await writeFile(join(root, 'originales/luis/foto'), 'de Luis');
++    await symlink(join(root, 'originales/luis/foto'), join(root, 'originales/ana/enlace'));
++    const mine = storage.sources('ana');
++    await expect(mine.fetch('../luis/foto', '', signal)).rejects.toThrow(/fuera/);
++    expect(await mine.fetch('enlace', '', signal)).toBeUndefined();
++    expect(await mine.fetch('foto', '', signal)).toBeUndefined();
++    expect(() => storage.sources('../..')).toThrow(/fuera/);
++    await expect(storage.publish('/x', '../fuera', signal)).rejects.toThrow(/fuera/);
++  });
++});
++
++test('la carpeta temporal recoge las de procesos muertos y respeta las demás', async () => {
++  const root = await temporaryFolder();
++  const id = '00000000-0000-4000-8000-000000000000';
++  const alive = `${process.ppid}-${id}`;
++  // Linux no da números de proceso tan altos.
++  for (const name of [`99999999-${id}`, alive, 'ajena']) await mkdir(join(root, name));
++  const directory = await createWorkDirectory(root);
++  expect((await readdir(root)).sort()).toEqual(
++    [alive, 'ajena', directory.slice(root.length + 1)].sort(),
++  );
++  expect((await stat(directory)).mode & 0o777).toBe(0o700);
++});
++
++test('distingue un MP4 con el índice al principio', async () => {
++  expect(await isFastStart(join(FIXTURES, 'rgb.mp4'))).toBe(false);
++  expect(await isFastStart(join(FIXTURES, 'falso.mp4'))).toBe(false);
++});
+diff --git a/framecut/apps/render/test/worker.test.ts b/framecut/apps/render/test/worker.test.ts
+new file mode 100644
+index 0000000..a0c5576
+--- /dev/null
++++ b/framecut/apps/render/test/worker.test.ts
+@@ -0,0 +1,294 @@
++import { spawn } from 'node:child_process';
++import type { ChildProcess } from 'node:child_process';
++import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises';
++import { join } from 'node:path';
++import type { ExportSettings, ProjectDocument } from '@framecut/core';
++import { afterAll, beforeAll, describe, expect, onTestFinished, test } from 'vitest';
++import { createRenderQueue } from '../src/queue/render-queue';
++import type { RenderQueue } from '../src/queue/render-queue';
++import {
++  benchmarkProject,
++  copySources,
++  exportSettings,
++  mediaClip,
++  project,
++  title,
++  track,
++} from './documents';
++import type { SourceName } from './documents';
++import { createDatabase, hasPostgres } from './postgres';
++import type { TestDatabase } from './postgres';
++import {
++  descendants,
++  DIST,
++  probe,
++  SANDBOX,
++  survivors,
++  temporaryFolder,
++  until,
++} from './render-helpers';
++
++interface LogLine {
++  event: string;
++  job?: string;
++  attempt?: number;
++  code?: string;
++  [field: string]: unknown;
++}
++
++/** El worker compilado, en su propio proceso. */
++interface Worker {
++  process: ChildProcess;
++  pid: number;
++  log: LogLine[];
++  output: () => string;
++  exited: Promise<number | null>;
++}
++
++const small = exportSettings({ width: 320, height: 180 });
++const FULL_HD = exportSettings({ width: 1920, height: 1080 });
++
++describe.skipIf(!hasPostgres())('worker en marcha', () => {
++  let database: TestDatabase;
++  let queue: RenderQueue;
++
++  beforeAll(async () => {
++    database = await createDatabase();
++    queue = createRenderQueue(database.pool, { leaseSeconds: 30, retryBaseSeconds: 30 });
++  });
++  afterAll(() => database.close());
++
++  /** Un usuario con sus originales y un almacén propio. */
++  async function scene(...sources: SourceName[]) {
++    const owner = await database.createUser();
++    const root = await temporaryFolder();
++    await copySources(join(root, 'originales', owner), ...sources);
++    const add = (document: ProjectDocument, settings: ExportSettings = small, maxAttempts = 3) =>
++      queue.enqueue({ ownerId: owner, document, settings, maxAttempts });
++    return { owner, root, add };
++  }
++
++  function startWorker(root: string, env: Record<string, string> = {}): Worker {
++    const child = spawn(process.execPath, [join(DIST, 'worker.js')], {
++      stdio: ['ignore', 'pipe', 'inherit'],
++      env: {
++        ...process.env,
++        DATABASE_URL: database.url,
++        RENDER_STORAGE_DIR: root,
++        RENDER_WORK_DIR: join(root, 'temporal'),
++        RENDER_CHROMIUM_SANDBOX: `${SANDBOX}`,
++        RENDER_POLL_SECONDS: '0.1',
++        RENDER_HEARTBEAT_SECONDS: '0.3',
++        RENDER_LEASE_SECONDS: '2',
++        RENDER_RETRY_BASE_SECONDS: '0.2',
++        ...env,
++      },
++    });
++    let text = '';
++    const log: LogLine[] = [];
++    child.stdout?.setEncoding('utf8').on('data', (chunk: string) => {
++      const lines = (text + chunk).split('\n');
++      const complete = lines.slice(0, -1).slice(log.length);
++      log.push(...complete.map((line) => JSON.parse(line) as LogLine));
++      text += chunk;
++    });
++    const exited = new Promise<number | null>((resolve) => child.once('exit', resolve));
++    onTestFinished(async () => {
++      child.kill('SIGTERM');
++      await exited;
++    });
++    return { process: child, pid: child.pid ?? -1, log, output: () => text, exited };
++  }
++
++  const row = async (id: string) => {
++    const { rows } = await database.pool.query('select * from public.render_jobs where id = $1', [
++      id,
++    ]);
++    return rows[0];
++  };
++  const finished = (id: string, seconds = 40) =>
++    until(async () => {
++      const job = await row(id);
++      return job.finished_at !== null && job;
++    }, seconds);
++  const running = (id: string) =>
++    until(async () => {
++      const job = await row(id);
++      return job.status === 'running' && job.progress > 0 && job;
++    });
++  const files = async (folder: string) =>
++    (await readdir(folder, { recursive: true, withFileTypes: true }).catch(() => []))
++      .filter((entry) => entry.isFile())
++      .map(({ parentPath, name }) => join(parentPath, name));
++  const outputs = (root: string) => files(join(root, 'salidas'));
++
++  const shortVideo = () => project([track('video', [mediaClip({ assetId: 'rgb', seconds: 1 })])]);
++
++  test('dos workers se reparten los trabajos sin repetir ninguno', async () => {
++    const { root, owner, add } = await scene('rgb');
++    const document = await shortVideo();
++    const ids = await Promise.all(Array.from({ length: 8 }, () => add(document)));
++    const workers = [startWorker(root), startWorker(root)];
++    for (const id of ids) {
++      const job = await finished(id);
++      expect(job).toMatchObject({ status: 'succeeded', attempts: 1, progress: 1 });
++      const path = join(root, 'salidas', job.output_key);
++      expect(job.output_key.startsWith(`${owner}/${id}/`)).toBe(true);
++      expect((await stat(path)).size).toBe(Number(job.output_bytes));
++    }
++    expect(await outputs(root)).toHaveLength(8);
++    const started = workers.map(({ log }) =>
++      log.filter(({ event }) => event === 'job-started').map(({ job }) => job),
++    );
++    expect(started.flat().sort()).toEqual([...ids].sort());
++    // Los dos han trabajado.
++    for (const jobs of started) expect(jobs.length).toBeGreaterThan(0);
++  });
++
++  test('si matan al worker a mitad, otro termina el trabajo', async () => {
++    const { root, add } = await scene('hd30');
++    const document = await project([track('video', [mediaClip({ assetId: 'hd30', seconds: 2 })])]);
++    const id = await add(document, exportSettings({ width: 1280, height: 720 }));
++    const victim = startWorker(root);
++    const before = await running(id);
++    const processes = await descendants(victim.pid);
++    expect(processes.map(({ name }) => name)).toContain('ffmpeg');
++    victim.process.kill('SIGKILL');
++    await victim.exited;
++    // Sin su worker, Chromium y FFmpeg pierden sus tuberías y acaban solos.
++    await until(async () => (await survivors(processes)).length === 0, 10);
++    expect((await row(id)).status).toBe('running');
++
++    const rescuer = startWorker(root);
++    const job = await finished(id);
++    expect(job).toMatchObject({ status: 'succeeded', attempts: 2 });
++    expect(job.lease_token).toBeNull();
++    expect(job.output_key).not.toContain(before.lease_token);
++    const produced = await outputs(root);
++    expect(produced).toHaveLength(1);
++    expect((await probe(produced[0] ?? '')).streams[0]).toMatchObject({ nb_read_frames: '50' });
++    // Y se ha recogido lo que el muerto dejó en la carpeta temporal.
++    const left = await readdir(join(root, 'temporal'));
++    expect(left.every((name) => name.startsWith(`${rescuer.pid}-`))).toBe(true);
++  });
++
++  test('cancelar detiene los procesos y no deja archivos', async () => {
++    const { root, owner, add } = await scene('hd30');
++    const id = await add(await benchmarkProject(), FULL_HD);
++    const worker = startWorker(root);
++    await running(id);
++    const processes = await descendants(worker.pid);
++    expect(processes.length).toBeGreaterThan(3);
++    expect(await queue.cancel(id, owner)).toBe(true);
++    await until(async () => (await survivors(processes)).length === 0, 10);
++    await until(() => worker.log.find(({ event }) => event === 'job-abandoned'));
++    expect(await row(id)).toMatchObject({ status: 'canceled', error_code: null });
++    expect(await outputs(root)).toEqual([]);
++    await until(async () => (await files(join(root, 'temporal'))).length === 0, 5);
++    // El worker sigue disponible.
++    await copySources(join(root, 'originales', owner), 'rgb');
++    expect(await finished(await add(await shortVideo()))).toMatchObject({ status: 'succeeded' });
++  });
++
++  test('un worker sin reserva no pisa el resultado de otro', async () => {
++    const { root, add } = await scene('hd30');
++    const id = await add(await benchmarkProject(), FULL_HD);
++    const worker = startWorker(root);
++    await running(id);
++    // Como si otro worker lo hubiera recogido y terminado mientras este seguía.
++    await database.pool.query(
++      `update public.render_jobs set status = 'succeeded', progress = 1, output_key = 'de-otro',
++         output_bytes = 1, finished_at = now(), lease_token = null, lease_expires_at = null
++       where id = $1`,
++      [id],
++    );
++    await until(() => worker.log.find(({ event }) => event === 'job-abandoned'));
++    expect(await row(id)).toMatchObject({ status: 'succeeded', output_key: 'de-otro' });
++    expect(await outputs(root)).toEqual([]);
++  });
++
++  test('un fallo pasajero se reintenta; uno permanente, no', async () => {
++    const { root, add } = await scene('falso', 'rgb');
++    // La carpeta de salidas no se puede crear: es un archivo.
++    await writeFile(join(root, 'salidas'), '');
++    const worker = startWorker(root, { RENDER_RETRY_BASE_SECONDS: '1' });
++
++    const flaky = await add(await shortVideo());
++    await until(() => worker.log.find(({ job, again }) => job === flaky && again === true));
++    await rm(join(root, 'salidas'));
++    await mkdir(join(root, 'salidas'));
++    const recovered = await finished(flaky);
++    expect(recovered.status).toBe('succeeded');
++    expect(recovered.attempts).toBeGreaterThan(1);
++
++    const unreadable = await add(
++      await project([track('video', [mediaClip({ assetId: 'falso', seconds: 1 })])]),
++    );
++    const invalid = await add({ schemaVersion: 2 } as unknown as ProjectDocument);
++    const missing = await add(
++      await project([track('video', [mediaClip({ assetId: 'claqueta', seconds: 1 })])]),
++    );
++    const tooBig = await add(await shortVideo(), exportSettings({ width: 7680, height: 4320 }));
++    for (const [id, code] of [
++      [unreadable, 'media-unreadable'],
++      [invalid, 'invalid-document'],
++      [missing, 'media-missing'],
++      [tooBig, 'limit-exceeded'],
++    ] as const) {
++      expect(await finished(id)).toMatchObject({ status: 'failed', attempts: 1, error_code: code });
++    }
++  });
++
++  test('un fallo pasajero que no se arregla agota los intentos', async () => {
++    const { root, add } = await scene('rgb');
++    const id = await add(await shortVideo(), small, 2);
++    startWorker(root, { RENDER_FFMPEG_PATH: '/no/existe/ffmpeg' });
++    expect(await finished(id)).toMatchObject({
++      status: 'failed',
++      attempts: 2,
++      error_code: 'encoder-failed',
++    });
++  });
++
++  test('SIGTERM devuelve el trabajo a la cola sin gastar el intento', async () => {
++    const { root, add } = await scene('hd30');
++    const id = await add(await benchmarkProject(), FULL_HD);
++    const worker = startWorker(root);
++    await running(id);
++    const processes = await descendants(worker.pid);
++    const asked = performance.now();
++    worker.process.kill('SIGTERM');
++    expect(await worker.exited).toBe(0);
++    expect(performance.now() - asked).toBeLessThan(8000);
++    expect(await row(id)).toMatchObject({ status: 'queued', attempts: 0, lease_token: null });
++    expect(await survivors(processes)).toEqual([]);
++    expect(await readdir(join(root, 'temporal'))).toEqual([]);
++    await queue.cancel(id, (await row(id)).owner_id);
++  });
++
++  test('los registros son JSON y no llevan datos de nadie', async () => {
++    const { root, owner, add } = await scene('rgb');
++    const document = await project([
++      track('video', [mediaClip({ assetId: 'rgb', seconds: 1 })]),
++      track('text', [title('Texto confidencial', 0, 1)]),
++    ]);
++    const id = await add({ ...document, name: 'Proyecto confidencial' });
++    const worker = startWorker(root);
++    await finished(id);
++    await until(() => worker.log.find(({ event }) => event === 'job-succeeded'));
++    for (const secret of ['confidencial', owner, 'rgb.mp4', database.url]) {
++      expect(worker.output()).not.toContain(secret);
++    }
++  });
++
++  test('no arranca con una configuración incompleta, y no enseña la contraseña', async () => {
++    const worker = startWorker(await temporaryFolder(), {
++      DATABASE_URL: 'mysql://usuario:contraseña@servidor/x',
++      RENDER_CONCURRENCY: 'muchos',
++    });
++    expect(await worker.exited).toBe(1);
++    await until(() => worker.log.length > 0);
++    expect(worker.output()).toMatch(/DATABASE_URL.*RENDER_CONCURRENCY/s);
++    expect(worker.output()).not.toContain('contraseña@');
++  });
++});
+diff --git a/framecut/apps/render/tsconfig.json b/framecut/apps/render/tsconfig.json
+new file mode 100644
+index 0000000..32797f4
+--- /dev/null
++++ b/framecut/apps/render/tsconfig.json
+@@ -0,0 +1,6 @@
++{
++  "extends": "../../tsconfig.base.json",
++  "compilerOptions": { "lib": ["ES2024"], "types": ["node"] },
++  "include": ["src", "test", "*.ts"],
++  "exclude": ["src/page"]
++}
+diff --git a/framecut/apps/render/vite.page.config.ts b/framecut/apps/render/vite.page.config.ts
+new file mode 100644
+index 0000000..f65cb4c
+--- /dev/null
++++ b/framecut/apps/render/vite.page.config.ts
+@@ -0,0 +1,15 @@
++import { defineConfig } from 'vite';
++
++/** La página que compone. Rutas relativas: se sirve bajo una dirección distinta en cada trabajo. */
++export default defineConfig({
++  root: 'src/page',
++  base: './',
++  build: {
++    outDir: '../../dist/page',
++    emptyOutDir: true,
++    target: 'esnext',
++    // Las fuentes van como archivos: la política de contenido no admite direcciones `data:`.
++    assetsInlineLimit: 0,
++    modulePreload: { polyfill: false },
++  },
++});
+diff --git a/framecut/apps/render/vite.server.config.ts b/framecut/apps/render/vite.server.config.ts
+new file mode 100644
+index 0000000..60808b9
+--- /dev/null
++++ b/framecut/apps/render/vite.server.config.ts
+@@ -0,0 +1,12 @@
++import { defineConfig } from 'vite';
++
++/** Worker y CLI. El núcleo es TypeScript sin compilar, así que se incluye dentro. Vacía `dist`. */
++export default defineConfig({
++  ssr: { noExternal: true, external: ['pg', 'playwright-core'] },
++  build: {
++    ssr: true,
++    outDir: 'dist',
++    target: 'node22',
++    rolldownOptions: { input: { worker: 'src/worker.ts', cli: 'src/cli.ts' } },
++  },
++});
+diff --git a/framecut/apps/render/vitest.config.ts b/framecut/apps/render/vitest.config.ts
+new file mode 100644
+index 0000000..411ce34
+--- /dev/null
++++ b/framecut/apps/render/vitest.config.ts
+@@ -0,0 +1,12 @@
++import { defineConfig } from 'vitest/config';
++
++export default defineConfig({
++  test: {
++    include: ['test/**/*.test.ts'],
++    globalSetup: 'test/global-setup.ts',
++    testTimeout: 60_000,
++    hookTimeout: 60_000,
++    // Cada render ocupa ya varios núcleos.
++    maxWorkers: 2,
++  },
++});
+diff --git a/framecut/pnpm-lock.yaml b/framecut/pnpm-lock.yaml
+index 175728e..c54cecf 100644
+--- a/framecut/pnpm-lock.yaml
++++ b/framecut/pnpm-lock.yaml
+@@ -21,6 +21,49 @@ importers:
+         specifier: ~6.0.3
+         version: 6.0.3
+ 
++  apps/render:
++    dependencies:
++      pg:
++        specifier: ^8.23.1
++        version: 8.23.1
++      playwright-core:
++        specifier: 1.63.0
++        version: 1.63.0
++    devDependencies:
++      '@fontsource-variable/archivo':
++        specifier: ^6.0.0
++        version: 6.0.0
++      '@framecut/core':
++        specifier: workspace:*
++        version: link:../../packages/core
++      '@framecut/engine':
++        specifier: workspace:*
++        version: link:../../packages/engine
++      '@types/node':
++        specifier: ^22.20.8
++        version: 22.20.8
++      '@types/pg':
++        specifier: ^8.23.1
++        version: 8.23.1
++      eslint:
++        specifier: ^9.39.5
++        version: 9.39.5(jiti@2.7.0)
++      typescript:
++        specifier: ~6.0.3
++        version: 6.0.3
++      typescript-eslint:
++        specifier: ^8.77.0
++        version: 8.77.0(eslint@9.39.5(jiti@2.7.0))(typescript@6.0.3)
++      vite:
++        specifier: ^8.4.6
++        version: 8.4.6(@types/node@22.20.8)(jiti@2.7.0)
++      vitest:
++        specifier: ^5.1.2
++        version: 5.1.2(@types/node@22.20.8)(vite@8.4.6(@types/node@22.20.8)(jiti@2.7.0))
++      zod:
++        specifier: ^4.6.7
++        version: 4.6.7
++
+   apps/web:
+     dependencies:
+       '@fontsource-variable/archivo':
+@@ -1517,6 +1560,9 @@ packages:
+   '@types/node@22.20.8':
+     resolution: {integrity: sha512-HIbu2jGjtyPQptTmB/D/rtGXwdz5ZRxQ9AkMJCT/t7jNNg/+91X+pOBGV9/PC1Qt78QXrnptUfkssoDQyWgsAA==}
+ 
++  '@types/pg@8.23.1':
++    resolution: {integrity: sha512-fKVHpikPdg4GKks3JuLEhvwSyvwzF23hnabPy6DD8ljVbC7+6J5dQzdv4arV6jqq57djnMgs1HKBxX4P8aBI3A==}
++
+   '@types/react-dom@19.3.0':
+     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
+     peerDependencies:
+@@ -2698,6 +2744,40 @@ packages:
+   path-parse@1.0.7:
+     resolution: {integrity: sha512-LDJzPVEEEPR+y48z93A0Ed0yXb8pAByGWo/k5YYdYgpY2/2EsOsksJrq7lOHxryrVOn1ejG6oAp8ahvOIQD8sw==}
+ 
++  pg-cloudflare@1.4.1:
++    resolution: {integrity: sha512-6PQbsFWZcp9EmJEwy5cGQ2La+AMWpP46lgbb8X+U/XsHIUweYDNCpeuKck5RxL2MdVFi7krbbEi5nX4Zh7JhrQ==}
++
++  pg-connection-string@2.14.1:
++    resolution: {integrity: sha512-qR3kGNPBLpCNtz0evbKA0Y/MRFXwSSdT+pTJvYp/bXTcReZbvX1kzF0IyTc1QnxqF7AZbOeBhNL8R5mYQZV/MA==}
++
++  pg-int8@1.0.1:
++    resolution: {integrity: sha512-WCtabS6t3c8SkpDBUlb1kjOs7l66xsGdKpIPZsg4wR+B3+u9UAum2odSsF9tnvxg80h4ZxLWMy4pRjOsFIqQpw==}
++    engines: {node: '>=4.0.0'}
++
++  pg-pool@3.14.0:
++    resolution: {integrity: sha512-gKtPkFdQPU3DksooVLi9LsjZxrsBUZIpa+7aVx+LV5pNh0KzP4Zleud2po+ConrxbuXGBJ6Hfer6hdgpIBpBaw==}
++    peerDependencies:
++      pg: '>=8.0'
++
++  pg-protocol@1.16.1:
++    resolution: {integrity: sha512-p9VOFMiHB/ZbJATetbg+99PxssTVSQRnyuPSQ67mN1+1KBOjZaZ83ZQzltnxPhJwSsC3nwVjJ10DVJlerbFzLg==}
++
++  pg-types@2.2.0:
++    resolution: {integrity: sha512-qTAAlrEsl8s4OiEQY69wDvcMIdQN6wdz5ojQiOy6YRMuynxenON0O5oCpJI6lshc6scgAY8qvJ2On/p+CXY0GA==}
++    engines: {node: '>=4'}
++
++  pg@8.23.1:
++    resolution: {integrity: sha512-aL96AHANtWjPLDOLqnhx+ngp9+UK7ETEU8VJrDCGvsSSi/mGLcWYsS6Herg7lmaBJe4uwrfqsa7gTEFaSizDoQ==}
++    engines: {node: '>= 16.0.0'}
++    peerDependencies:
++      pg-native: '>=3.0.1'
++    peerDependenciesMeta:
++      pg-native:
++        optional: true
++
++  pgpass@1.0.5:
++    resolution: {integrity: sha512-FdW9r/jQZhSeohs1Z3sI1yxFQNFvMcnmfuj4WBMUTxOrAyLMaTcE1aAMBiTlbMNaXvBCQuVi0R7hd8udDSP7ug==}
++
+   picocolors@1.1.1:
+     resolution: {integrity: sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA==}
+ 
+@@ -2731,6 +2811,22 @@ packages:
+     resolution: {integrity: sha512-BcO2AITrmcLMT9E6ePMePF2b8zIO3bDQrwcojnCZFncJ0V5cdITS09TOST7mj1wm/lCCMPmwkYUX3kY5zdLifA==}
+     engines: {node: ^10 || ^12 || >=14}
+ 
++  postgres-array@2.0.0:
++    resolution: {integrity: sha512-VpZrUqU5A69eQyW2c5CA1jtLecCsN2U/bD6VilrFDWq5+5UIEVO7nazS3TEcHf1zuPYO/sqGvUvW62g86RXZuA==}
++    engines: {node: '>=4'}
++
++  postgres-bytea@1.0.1:
++    resolution: {integrity: sha512-5+5HqXnsZPE65IJZSMkZtURARZelel2oXUEO8rH83VS/hxH5vv1uHquPg5wZs8yMAfdv971IU+kcPUczi7NVBQ==}
++    engines: {node: '>=0.10.0'}
++
++  postgres-date@1.0.7:
++    resolution: {integrity: sha512-suDmjLVQg78nMK2UZ454hAG+OAW+HQPZ6n++TNDUX+L0+uUlLywnoxJKDou51Zm+zTCjrCl0Nq6J9C5hP9vK/Q==}
++    engines: {node: '>=0.10.0'}
++
++  postgres-interval@1.2.0:
++    resolution: {integrity: sha512-9ZhXKM/rw350N1ovuWHbGxnGh/SNJ4cnxHiM0rxE4VN41wsg8P8zWn9hv/buK00RP4WvlOyr/RBDiptyxVbkZQ==}
++    engines: {node: '>=0.10.0'}
++
+   prelude-ls@1.2.1:
+     resolution: {integrity: sha512-vkcDPrRZo1QZLbn5RLGPpg/WmIQ65qoWWhcGKf/b5eplkkarX0m9z8ppCat4mlOqUsWpyNuYgO3VRyrYHSzX5g==}
+     engines: {node: '>= 0.8.0'}
+@@ -2975,6 +3071,10 @@ packages:
+     resolution: {integrity: sha512-pdUVfIWcK0kCgK831ibqkZDcL7I9zljjOu0TQFnA+fiQ6y1CYqYB7RkTOHHO45FGMg5P/Mvk/+4ToQ7gAYAL5Q==}
+     engines: {node: '>=6.0.0'}
+ 
++  split2@4.2.0:
++    resolution: {integrity: sha512-UcjcJOWknrNkF6PLX83qcHM6KHgVKNkV62Y8a5uYDVv9ydGQVwAHMKqHdJje1VTWpljG0WYpCDhrCdAOYH4TWg==}
++    engines: {node: '>= 10.x'}
++
+   stable-hash@0.0.5:
+     resolution: {integrity: sha512-+L3ccpzibovGXFK+Ap/f8LOS0ahMrHTf3xu7mMLSpEGU0EO9ucaysSylKo9eRDFNhWve/y275iPmIZ4z39a9iA==}
+ 
+@@ -3257,6 +3357,10 @@ packages:
+     resolution: {integrity: sha512-BN22B5eaMMI9UMtjrGd5g5eCYPpCPDUy0FJXbYsaT5zYxjFOckS53SQDE3pWkVoWpHXVb3BrYcEN4Twa55B5cA==}
+     engines: {node: '>=0.10.0'}
+ 
++  xtend@4.0.2:
++    resolution: {integrity: sha512-LKYU1iAXJXUgAXn9URjiu+MWhyUXHsvfp7mcuYm9dSUKK0/CjtrUwFAxD82/mCWbtLsGjFIad0wIsod4zrTAEQ==}
++    engines: {node: '>=0.4'}
++
+   yallist@3.1.1:
+     resolution: {integrity: sha512-a4UGQaWPH59mOXUYnAG2ewncQS4i4F43Tv3JoAM+s2VDAmS9NsK8GpDMLrCHPksFT7h3K6TOoUNn2pb7RoXx4g==}
+ 
+@@ -4615,6 +4719,12 @@ snapshots:
+     dependencies:
+       undici-types: 6.21.0
+ 
++  '@types/pg@8.23.1':
++    dependencies:
++      '@types/node': 22.20.8
++      pg-protocol: 1.16.1
++      pg-types: 2.2.0
++
+   '@types/react-dom@19.3.0(@types/react@19.3.4)':
+     dependencies:
+       '@types/react': 19.3.4
+@@ -5160,8 +5270,8 @@ snapshots:
+       '@next/eslint-plugin-next': 16.5.3(eslint@9.39.5(jiti@2.7.0))
+       eslint: 9.39.5(jiti@2.7.0)
+       eslint-import-resolver-node: 0.3.10
+-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
+-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
++      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
+       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
+       eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5(jiti@2.7.0))
+@@ -5185,7 +5295,7 @@ snapshots:
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
+     dependencies:
+       '@nolyfill/is-core-module': 1.0.39
+       debug: 4.4.3
+@@ -5196,21 +5306,21 @@ snapshots:
+       tinyglobby: 0.2.17
+       unrs-resolver: 1.13.0
+     optionalDependencies:
+-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
+     dependencies:
+       debug: 3.2.7
+     optionalDependencies:
+       eslint: 9.39.5(jiti@2.7.0)
+       eslint-import-resolver-node: 0.3.10
+-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
++      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+     transitivePeerDependencies:
+       - supports-color
+ 
+-  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
++  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
+     dependencies:
+       '@rtsao/scc': 1.1.0
+       array-includes: 3.2.1
+@@ -5221,7 +5331,7 @@ snapshots:
+       doctrine: 2.1.0
+       eslint: 9.39.5(jiti@2.7.0)
+       eslint-import-resolver-node: 0.3.10
+-      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
++      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+       hasown: 2.0.4
+       is-core-module: 2.19.0
+       is-glob: 4.0.3
+@@ -5933,6 +6043,41 @@ snapshots:
+ 
+   path-parse@1.0.7: {}
+ 
++  pg-cloudflare@1.4.1:
++    optional: true
++
++  pg-connection-string@2.14.1: {}
++
++  pg-int8@1.0.1: {}
++
++  pg-pool@3.14.0(pg@8.23.1):
++    dependencies:
++      pg: 8.23.1
++
++  pg-protocol@1.16.1: {}
++
++  pg-types@2.2.0:
++    dependencies:
++      pg-int8: 1.0.1
++      postgres-array: 2.0.0
++      postgres-bytea: 1.0.1
++      postgres-date: 1.0.7
++      postgres-interval: 1.2.0
++
++  pg@8.23.1:
++    dependencies:
++      pg-connection-string: 2.14.1
++      pg-pool: 3.14.0(pg@8.23.1)
++      pg-protocol: 1.16.1
++      pg-types: 2.2.0
++      pgpass: 1.0.5
++    optionalDependencies:
++      pg-cloudflare: 1.4.1
++
++  pgpass@1.0.5:
++    dependencies:
++      split2: 4.2.0
++
+   picocolors@1.1.1: {}
+ 
+   picomatch@2.3.2: {}
+@@ -5959,6 +6104,16 @@ snapshots:
+       picocolors: 1.1.1
+       source-map-js: 1.3.0
+ 
++  postgres-array@2.0.0: {}
++
++  postgres-bytea@1.0.1: {}
++
++  postgres-date@1.0.7: {}
++
++  postgres-interval@1.2.0:
++    dependencies:
++      xtend: 4.0.2
++
+   prelude-ls@1.2.1: {}
+ 
+   prettier-plugin-tailwindcss@0.8.1(prettier@3.10.3):
+@@ -6261,6 +6416,8 @@ snapshots:
+ 
+   source-map-js@1.3.0: {}
+ 
++  split2@4.2.0: {}
++
+   stable-hash@0.0.5: {}
+ 
+   std-env@4.3.0: {}
+@@ -6562,6 +6719,8 @@ snapshots:
+ 
+   word-wrap@1.2.5: {}
+ 
++  xtend@4.0.2: {}
++
+   yallist@3.1.1: {}
+ 
+   yocto-queue@0.1.0: {}
+diff --git a/framecut/supabase/migrations/20261225120000_render_jobs.sql b/framecut/supabase/migrations/20261225120000_render_jobs.sql
+new file mode 100644
+index 0000000..8f3c1e8
+--- /dev/null
++++ b/framecut/supabase/migrations/20261225120000_render_jobs.sql
+@@ -0,0 +1,82 @@
++-- Cola de exportación en servidor. Solo escribe en ella el servidor; cada usuario puede leer lo suyo.
++--
++--   queued ──► running ──► succeeded
++--     ▲  │        ├──────► failed
++--     │  │        └──► (fallo pasajero, worker caído o apagado) ──► queued
++--     └──┼────────────────────────────────────────────────────────┘
++--        └──────────────► canceled ◄── running
++
++create table public.render_jobs (
++  id uuid primary key default gen_random_uuid(),
++  owner_id uuid not null references auth.users (id) on delete cascade,
++
++  status text not null default 'queued',
++  -- De 0 a 1.
++  progress real not null default 0,
++  -- Veces que un worker lo ha empezado. Apagar el worker con orden no cuenta.
++  attempts smallint not null default 0,
++  max_attempts smallint not null default 3,
++
++  -- Copia del proyecto: seguir editando no altera una exportación en curso.
++  document jsonb not null,
++  settings jsonb not null,
++
++  -- Solo un código. El detalle queda en los registros del servidor.
++  error_code text,
++  output_key text,
++  output_bytes bigint,
++
++  -- Antes de esta hora no se toca. Es la espera entre reintentos.
++  run_after timestamptz not null default now(),
++  -- Reserva del worker que lo tiene. La clave cambia en cada intento: sin ella no se puede escribir.
++  lease_token uuid,
++  lease_expires_at timestamptz,
++
++  created_at timestamptz not null default now(),
++  started_at timestamptz,
++  finished_at timestamptz,
++
++  constraint render_jobs_status_known
++    check (status in ('queued', 'running', 'succeeded', 'failed', 'canceled')),
++  constraint render_jobs_progress_range check (progress between 0 and 1),
++  constraint render_jobs_attempts_range
++    check (max_attempts between 1 and 10 and attempts between 0 and max_attempts),
++  constraint render_jobs_document_object check (jsonb_typeof(document) = 'object'),
++  constraint render_jobs_settings_object check (jsonb_typeof(settings) = 'object'),
++  constraint render_jobs_error_code_format check (error_code ~ '^[a-z][a-z-]{0,39}$'),
++  constraint render_jobs_output_bytes_positive check (output_bytes > 0),
++  -- Cada estado lleva sus datos y ninguno más.
++  constraint render_jobs_leased_while_running check (
++    (status = 'running') = (lease_token is not null)
++    and (status = 'running') = (lease_expires_at is not null)
++  ),
++  constraint render_jobs_output_when_succeeded check (
++    (status = 'succeeded') = (output_key is not null)
++    and (status = 'succeeded') = (output_bytes is not null)
++  ),
++  constraint render_jobs_error_when_failed check ((status = 'failed') = (error_code is not null)),
++  constraint render_jobs_finished_when_final check (
++    (status in ('succeeded', 'failed', 'canceled')) = (finished_at is not null)
++  )
++);
++
++create index render_jobs_pending on public.render_jobs (run_after, created_at)
++  where status = 'queued';
++create index render_jobs_leases on public.render_jobs (lease_expires_at)
++  where status = 'running';
++create index render_jobs_by_owner on public.render_jobs (owner_id, created_at desc);
++
++alter table public.render_jobs enable row level security;
++
++-- Supabase concede todo a estos papeles en las tablas nuevas y deja que RLS filtre. Aquí no hay
++-- permiso de escritura que filtrar, y la reserva del worker no es asunto del usuario.
++revoke all on public.render_jobs from public, anon, authenticated;
++grant select (
++  id, owner_id, status, progress, attempts, max_attempts, settings, error_code, output_bytes,
++  created_at, started_at, finished_at
++) on public.render_jobs to authenticated;
++grant select, insert, update, delete on public.render_jobs to service_role;
++
++create policy render_jobs_owner_reads on public.render_jobs
++  for select to authenticated
++  using ((select auth.uid()) = owner_id);
