@@ -15,12 +15,14 @@ export const projectNameSchema = z.string().trim().min(1).max(MAX_NAME_LENGTH);
 /** H.264 con submuestreo 4:2:0 exige dimensiones pares. */
 export const dimensionSchema = z.int().min(MIN_DIMENSION).max(MAX_DIMENSION).multipleOf(2);
 
+export const frameRateSchema = z
+  .strictObject({ num: z.int().positive(), den: z.int().positive() })
+  .refine(isSupportedFrameRate, 'Frecuencia de imagen no admitida');
+
 export const projectSettingsSchema = z.strictObject({
   width: dimensionSchema,
   height: dimensionSchema,
-  frameRate: z
-    .strictObject({ num: z.int().positive(), den: z.int().positive() })
-    .refine(isSupportedFrameRate, 'Frecuencia de imagen no admitida'),
+  frameRate: frameRateSchema,
   sampleRate: z.union([z.literal(44100), z.literal(48000)]),
   background: z.string().regex(/^#[0-9a-f]{6}$/),
 });
