@@ -1,4 +1,5 @@
 import { createStore } from 'zustand/vanilla';
+import { download } from '@/ui/download';
 import type { StoreApi } from 'zustand/vanilla';
 import { exportFrameCount } from '@framecut/core';
 import type { ExportSettings, ProjectDocument } from '@framecut/core';
@@ -160,13 +161,7 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
     download() {
       const state = store.getState();
       if (state.status !== 'done') return;
-      const link = document.createElement('a');
-      const url = URL.createObjectURL(state.file);
-      link.href = url;
-      link.download = state.file.name;
-      link.click();
-      // La descarga ya tiene su propia referencia al archivo.
-      setTimeout(() => URL.revokeObjectURL(url), 60_000);
+      download(state.file, state.file.name);
       deliver('downloaded');
     },
     async share() {

@@ -75,7 +75,7 @@ const MAX_NAME_BYTES = 200;
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;
 
 /** Nombre de archivo válido en cualquier sistema a partir del nombre del proyecto. */
-export function exportFileName(projectName: string): string {
+export function exportFileName(projectName: string, extension = 'mp4'): string {
   const clean = projectName
     .normalize('NFC')
     // Controles, y marcas de dirección que harían leer otra extensión.
@@ -93,5 +93,5 @@ export function exportFileName(projectName: string): string {
   // Windows no admite puntos ni espacios al final, y lo que empieza por punto queda oculto.
   name = name.replace(/^[. ]+/, '').replace(/[. ]+$/, '');
   if (name === '') name = 'framecut';
-  return `${RESERVED.test(name) ? `_${name}` : name}.mp4`;
+  return `${RESERVED.test(name) ? `_${name}` : name}.${extension}`;
 }

@@ -33,12 +33,16 @@ export function asSourceError(assetId: string, error: unknown): SourceError {
     : new SourceError({ assetId, reason: 'unreadable' }, error);
 }
 
-/** Archivos abiertos a la vez. Cada uno guarda en memoria su índice de fotogramas. */
+/** Archivos que se recuerdan abiertos. Cada uno guarda en memoria su índice de fotogramas. */
 const MAX_OPEN = 24;
 
-/** Abre cada archivo una sola vez y cierra los que llevan más tiempo sin usarse. */
+/**
+ * Abre cada archivo una sola vez y olvida los que llevan más tiempo sin pedirse. No los cierra: un clip
+ * largo puede seguir leyéndolos, y cerrarlos lo dejaría en negro. Un archivo olvidado no retiene más
+ * que memoria, que se recupera cuando termina su último lector.
+ */
 export function createMediaLibrary(load: LoadMedia) {
-  const inputs = new LruCache<Input>(MAX_OPEN, (input) => input.dispose());
+  const inputs = new LruCache<Input>(MAX_OPEN);
   const opening = new Map<string, Promise<Input>>();
 
   const open = async (assetId: string): Promise<Input> => {

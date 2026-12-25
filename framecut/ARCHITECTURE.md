@@ -450,3 +450,13 @@ Decisiones que necesitan respuesta del propietario:
 **Criterio de costes del propietario:** abaratar al máximo. Proyectos y vídeos viven en el dispositivo y se exportan en
 él. La nube y el render en servidor son opcionales: la aplicación debe funcionar entera sin ellos, y solo se activan
 si un plan de pago cubre su coste.
+
+## Copias de seguridad y aplicación instalable
+
+- **Copia (`apps/web/src/data/backup.ts`)**: un archivo `.framecut` con la firma, la versión, un índice JSON y los medios
+  sin recomprimir. Se crea y se abre por trozos, sin cargarla en memoria. Al abrirla se valida entera antes de guardar
+  nada y se añade como proyecto nuevo, con identificadores nuevos: nunca sustituye a otro.
+- **Sin conexión**: `pnpm build` genera `public/sw.js` con la lista exacta de archivos de esa versión. Las páginas se
+  piden primero a la red, y se usan las guardadas si falla. `/editor/sin-conexion` sirve para abrir cualquier proyecto,
+  porque el servidor no los conoce. El service worker solo se activa en la versión de producción.
+- **Instalable**: con el botón «Instalar» en los navegadores que lo permiten, y con instrucciones en iPhone y iPad.

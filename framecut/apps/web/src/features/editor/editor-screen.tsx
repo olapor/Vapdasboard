@@ -2,7 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { mediaStore, projectRepository } from '@/data';
+import { restoreUnsaved } from '@/data/rescue';
 import { useMessages } from '@/i18n';
+import { resolveProjectId } from '@/pwa/offline-shell';
 import { Button, ButtonLink } from '@/ui/button';
 import { Notice } from '@/ui/notice';
 import { Editor } from './editor';
@@ -25,7 +27,11 @@ export function EditorScreen({ projectId }: { projectId: string }) {
   useEffect(() => {
     let disposed = false;
     let session: EditorSession | undefined;
-    projectRepository.load(projectId).then(
+    const load = async () => {
+      await restoreUnsaved(projectRepository);
+      return projectRepository.load(resolveProjectId(projectId));
+    };
+    load().then(
       (result) => {
         if (disposed) return;
         if (result.status === 'ok') {

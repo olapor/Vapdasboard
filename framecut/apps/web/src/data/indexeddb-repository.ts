@@ -4,6 +4,12 @@ import type { Connect } from './database';
 import { RevisionConflictError } from './project-repository';
 import type { LoadResult, ProjectRepository, ProjectSummary } from './project-repository';
 
+/** Un documento que después no se podría abrir no se guarda: se conserva el último que sí. */
+function assertReadable(document: ProjectDocument): void {
+  const parsed = parseProjectDocument(document);
+  if (!parsed.ok) throw new Error(`Documento no válido: ${parsed.detail}`);
+}
+
 function summarize(document: ProjectDocument): ProjectSummary {
   const { width, height, frameRate, background } = document.settings;
   return {
@@ -25,6 +31,7 @@ export function createIndexedDbRepository(connect: Connect): ProjectRepository {
     },
 
     async create(document) {
+      assertReadable(document);
       const tx = (await connect()).transaction(['projects', 'documents'], 'readwrite');
       await Promise.all([
         tx.objectStore('projects').add(summarize(document)),
@@ -45,6 +52,7 @@ export function createIndexedDbRepository(connect: Connect): ProjectRepository {
     },
 
     async save(document, expectedRevision) {
+      assertReadable(document);
       // La lectura y la escritura comparten transacción: otra pestaña no puede colarse en medio.
       const tx = (await connect()).transaction(['projects', 'documents'], 'readwrite');
       const documents = tx.objectStore('documents');

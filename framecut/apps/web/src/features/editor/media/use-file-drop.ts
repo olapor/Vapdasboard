@@ -1,5 +1,8 @@
 import { useEffect, useEffectEvent, useState } from 'react';
 
+/** `dragover` se repite mientras los archivos siguen encima; Firefox lo hace cada 350 ms. */
+const GONE_MS = 800;
+
 const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false;
 
 /**
@@ -11,19 +14,24 @@ export function useFileDrop(onFiles: (files: File[]) => void): boolean {
   const receive = useEffectEvent(onFiles);
 
   useEffect(() => {
-    // `dragenter` y `dragleave` se emiten también al pasar entre elementos hijos.
-    let depth = 0;
-    const update = (next: number) => {
-      depth = next;
-      setDragging(depth > 0);
+    // No se cuentan entradas y salidas: algunas no llegan nunca y el aviso se quedaría puesto.
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const update = (over: boolean) => {
+      clearTimeout(timer);
+      if (over) timer = setTimeout(() => setDragging(false), GONE_MS);
+      setDragging(over);
     };
     const listeners: Partial<Record<keyof WindowEventMap, (event: DragEvent) => void>> = {
-      dragenter: () => update(depth + 1),
-      dragleave: () => update(Math.max(0, depth - 1)),
-      dragover: (event) => event.preventDefault(),
+      dragover: (event) => {
+        event.preventDefault();
+        update(true);
+      },
+      dragleave: (event) => {
+        if (event.relatedTarget === null) update(false);
+      },
       drop: (event) => {
         event.preventDefault();
-        update(0);
+        update(false);
         receive([...(event.dataTransfer?.files ?? [])]);
       },
     };
@@ -35,6 +43,7 @@ export function useFileDrop(onFiles: (files: File[]) => void): boolean {
       return [type, guarded] as const;
     });
     return () => {
+      clearTimeout(timer);
       for (const [type, listener] of entries) window.removeEventListener(type, listener);
     };
   }, []);

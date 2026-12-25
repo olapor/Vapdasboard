@@ -6,6 +6,8 @@ export class LruCache<T> {
   constructor(
     private readonly limit: number,
     private readonly release: (value: T) => void = () => undefined,
+    /** Lo que está en uso no se libera, aunque se supere el límite. */
+    private readonly inUse: (key: string) => boolean = () => false,
   ) {}
 
   get(key: string): T | undefined {
@@ -35,7 +37,7 @@ export class LruCache<T> {
     this.total += weight;
     for (const oldest of this.entries.keys()) {
       if (this.total <= this.limit || oldest === key) break;
-      this.delete(oldest);
+      if (!this.inUse(oldest)) this.delete(oldest);
     }
   }
 

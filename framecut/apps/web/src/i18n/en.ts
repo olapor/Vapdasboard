@@ -38,7 +38,8 @@ export const en: Messages = {
       'This browser doesn’t allow access to its storage, so projects can’t be shown or saved. This usually happens in private windows.',
     emptyTitle: 'Create your first project',
     emptyBody: 'Choose the format and frame rate. You can change them later in the editor.',
-    localOnly: 'Projects are saved only in this browser. If you clear its data, they are lost.',
+    localOnly:
+      'Projects are saved only on this device. Save a backup so you don’t lose them, or to move them to another device.',
     modified: 'Modified',
     options: (name) => `Options for ${name}`,
     rename: 'Rename',
@@ -51,6 +52,31 @@ export const en: Messages = {
     confirmTitle: (name) => `Delete “${name}”?`,
     confirmBody: 'It will be removed from this browser and can’t be recovered.',
     confirmAction: 'Delete project',
+  },
+
+  backup: {
+    save: 'Save backup',
+    saved: 'Backup saved to your downloads. Open it on any device with “Open backup”.',
+    savedWithout: (names) =>
+      `Backup saved, but without these files, which are no longer on the device: ${names}.`,
+    saveFailed: (name) => `Couldn’t save the backup of “${name}”.`,
+    open: 'Open backup',
+    opening: 'Opening backup…',
+    opened: (name) => `“${name}” is now in your projects.`,
+    openFailed: 'Couldn’t open the backup.',
+    storageFull: 'There isn’t enough space on this device for this backup.',
+    failures: {
+      'not-a-backup': 'That file isn’t a FRAMECUT backup.',
+      incomplete: 'The backup is incomplete. Download it or copy it to this device again.',
+      invalid: 'The backup is damaged and can’t be opened.',
+      'newer-version': 'The backup is from a newer version of FRAMECUT. Reload the page.',
+    },
+  },
+
+  install: {
+    action: 'Install',
+    iosTitle: 'Install on iPhone or iPad',
+    iosBody: 'In Safari, tap Share and choose “Add to Home Screen”.',
   },
 
   form: {
@@ -83,6 +109,14 @@ export const en: Messages = {
     save: { saved: 'Saved', saving: 'Saving…', unsaved: 'Not saved' },
     conflict: 'This project was changed or deleted in another tab. Edits made here won’t be saved.',
     loadSaved: 'Load the saved version',
+    saveAsCopy: 'Save mine as a copy',
+    copyFailed: 'The copy couldn’t be saved either. Free up some space and try again.',
+    openElsewhere:
+      'This project is open in another tab. Edit in only one: changes in the other can’t be saved.',
+    understood: 'Got it',
+    leaveTitle: 'Leave without saving?',
+    leaveBody: 'Your latest changes couldn’t be saved. If you leave the project, you’ll lose them.',
+    leaveAction: 'Leave and lose changes',
     saveFailed: 'Your latest changes couldn’t be saved. Free up some space and try again.',
     undo: 'Undo',
     redo: 'Redo',

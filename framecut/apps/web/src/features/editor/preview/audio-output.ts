@@ -14,6 +14,8 @@ const REACTION = 0.12;
 interface Block {
   /** Petición vigente. Las respuestas a peticiones anteriores se descartan. */
   request: number;
+  /** Aún no ha llegado la respuesta a esa petición. */
+  waiting: boolean;
   start: number;
   mix?: MixResponse;
   source?: AudioBufferSourceNode;
@@ -36,6 +38,8 @@ export class AudioOutput {
   private muted = false;
   private segments: AudioSegment[] = [];
   private requests = 0;
+  /** Los clips han cambiado mientras había bloques pedidos. */
+  private outdated = false;
   private run: Run | undefined;
 
   constructor(private readonly options: AudioOutputOptions) {
@@ -74,8 +78,18 @@ export class AudioOutput {
   setSegments(segments: AudioSegment[]): void {
     this.segments = segments;
     this.sendSegments();
+    this.refresh();
+  }
+
+  /**
+   * Vuelve a pedir lo que aún no ha sonado, pero nunca antes de recibir lo ya pedido. Al arrastrar un
+   * volumen hay decenas de cambios por segundo: descartando siempre lo anterior, no llegaría a sonar nada.
+   */
+  private refresh(): void {
     const { run, context } = this;
     if (!run || !context) return;
+    this.outdated = [...run.blocks.values()].some((block) => block.waiting);
+    if (this.outdated) return;
     for (const block of run.blocks.values()) {
       const time = run.timeOf(block.start);
       if (time === undefined || time > context.currentTime + REACTION) this.request(block);
@@ -85,6 +99,7 @@ export class AudioOutput {
   /** Prepara el sonido desde `from`, en segundos de la timeline. */
   prepare(from: number): Promise<void> {
     this.stop();
+    this.outdated = false;
     const { context, master } = this;
     if (!context || !master) return Promise.reject(new Error('La salida de sonido está cerrada'));
     this.run = new Run(context, master, Math.round(from * context.sampleRate));
@@ -145,7 +160,7 @@ export class AudioOutput {
     const now = run.startsAt === undefined ? run.from : run.sampleAt(context.currentTime);
     for (const [start] of run.blocks) if (start + BLOCK < now) run.blocks.delete(start);
     while (run.next < now + LOOKAHEAD * context.sampleRate) {
-      const block: Block = { request: 0, start: run.next };
+      const block: Block = { request: 0, waiting: false, start: run.next };
       run.blocks.set(block.start, block);
       run.next += BLOCK;
       this.request(block);
@@ -154,6 +169,7 @@ export class AudioOutput {
 
   private request(block: Block): void {
     block.request = ++this.requests;
+    block.waiting = true;
     this.post({ type: 'mix', id: block.request, start: block.start, count: BLOCK });
   }
 
@@ -162,9 +178,11 @@ export class AudioOutput {
     const block = run && [...run.blocks.values()].find((item) => item.request === mix.id);
     if (!run || !block) return;
     block.mix = mix;
+    block.waiting = false;
     if (mix.problems.length > 0) this.options.onProblems(mix.problems);
     if (run.startsAt === undefined) run.checkPrimed();
     else run.schedule(block);
+    if (this.outdated) this.refresh();
   }
 }
 

@@ -20,8 +20,24 @@ import type { ToggleablePanel } from './workspace-store';
 const TEXT_ENTRY =
   'textarea, select, [contenteditable="true"], input:not([type="color"], [type="range"], [type="checkbox"], [type="radio"])';
 
-/** Controles que ya dan su propio significado a flechas, Inicio, Fin, Supr o Escape. */
-const KEYBOARD_CONTROL = 'input, textarea, select, [contenteditable="true"], [role="separator"]';
+/** Atajos con teclas que también mueven un deslizador o una opción. */
+const ARROWS: ReadonlySet<ShortcutId> = new Set<ShortcutId>([
+  'frame-back',
+  'frame-forward',
+  'second-back',
+  'second-forward',
+  'nudge-back',
+  'nudge-forward',
+  'go-start',
+  'go-end',
+]);
+
+/** Si el control que tiene el foco ya da su propio significado a esa tecla. */
+function controlUses(target: Element, id: ShortcutId): boolean {
+  if (target.matches(`${TEXT_ENTRY}, [role="separator"]`)) return true;
+  if (ARROWS.has(id) && target.matches('input[type="range"], input[type="radio"]')) return true;
+  return id === 'play-pause' && target.matches('input:not([type="range"])');
+}
 
 /** Controles que el espacio activa. */
 const PRESSABLE = 'button, summary, [role="button"], [role="tab"]';
@@ -63,7 +79,7 @@ export function useShortcuts({ desktop, openHelp }: UseShortcutsOptions) {
 
   /** Devuelve `false` si no hay nada que hacer, para no anular el atajo del navegador. */
   const run = (id: ShortcutId, target: Element | null): boolean => {
-    if (EDITING.has(id) && target?.matches(KEYBOARD_CONTROL)) return false;
+    if (EDITING.has(id) && target && controlUses(target, id)) return false;
     switch (id) {
       case 'play-pause':
         session.playback.toggle();

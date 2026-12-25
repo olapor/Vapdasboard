@@ -6,6 +6,7 @@ import { contiguousPairs, fitTransition } from '../project/transition';
 import { frameDuration } from '../time';
 import type { FrameRate } from '../time';
 import { fitFades, splitClip } from './edit';
+import { coverDuration } from './timing';
 
 export type ClipContent = AssetKind | 'text';
 
@@ -108,14 +109,21 @@ export function pushOverlaps(track: Track): void {
 }
 
 /** Ajusta los clips a la rejilla de fotogramas tras cambiar la frecuencia del proyecto. */
-export function conformTrack(track: Track, rate: FrameRate): void {
+export function conformTrack(
+  track: Track,
+  rate: FrameRate,
+  assets: ProjectDocument['assets'],
+): void {
   const frame = frameDuration(rate);
   for (const clip of track.clips) {
     const start = Math.round(clip.start / frame) * frame;
     const end = Math.round(clipEnd(clip) / frame) * frame;
     clip.start = start;
     clip.duration = Math.max(frame, end - start);
-    if (clip.kind === 'media') clip.audio = fitFades(clip.audio, clip.duration);
+    if (clip.kind === 'media') {
+      clip.audio = fitFades(clip.audio, clip.duration);
+      clip.sourceOut = coverDuration(clip, assets[clip.assetId]);
+    }
   }
   pushOverlaps(track);
 }

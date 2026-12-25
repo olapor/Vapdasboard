@@ -42,7 +42,7 @@ export const commandRegistry = {
       // Campo a campo: reasignar el objeto generaría un cambio aunque el valor fuese el mismo.
       if (frameRate) {
         Object.assign(draft.settings.frameRate, frameRate);
-        for (const track of draft.tracks) conformTrack(track, frameRate);
+        for (const track of draft.tracks) conformTrack(track, frameRate, draft.assets);
       }
     },
   }),

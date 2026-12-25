@@ -10,10 +10,14 @@ export async function generateMetadata(): Promise<Metadata> {
   return {
     title: { default: 'FRAMECUT', template: '%s · FRAMECUT' },
     description: t.metaDescription,
+    appleWebApp: { capable: true, title: 'FRAMECUT', statusBarStyle: 'black' },
   };
 }
 
-export const viewport: Viewport = { themeColor: '#141414', colorScheme: 'dark' };
+export const viewport: Viewport = {
+  themeColor: '#141414',
+  colorScheme: 'dark',
+};
 
 export default async function RootLayout({ children }: { children: ReactNode }) {
   const locale = await getLocale();

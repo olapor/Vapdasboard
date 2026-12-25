@@ -1,9 +1,19 @@
 import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
-import { closeGesture, createEditState, execute, redo, snapToFrame, undo } from '@framecut/core';
+import {
+  closeGesture,
+  createEditState,
+  duplicateProject,
+  execute,
+  redo,
+  snapToFrame,
+  undo,
+} from '@framecut/core';
 import type { Command, EditState, ExecuteOptions, ProjectDocument } from '@framecut/core';
 import type { MediaStore, ProjectRepository } from '@/data';
+import { holdLock, isHeldTwice } from '@/data/locks';
 import { holdEditingLock } from '@/data/media-store';
+import { forgetUnsaved, keepUnsaved } from '@/data/rescue';
 import { createExporter } from '../export/exporter';
 import type { Exporter } from '../export/exporter';
 import { analyzeInWorker } from '../media/analyze-in-worker';
@@ -38,6 +48,8 @@ export interface EditorState {
   /** Recurso que se está arrastrando desde la biblioteca. */
   draggedAssetId: string | null;
   saveStatus: SaveStatus;
+  /** El mismo proyecto está abierto en otra pestaña. */
+  openElsewhere: boolean;
 }
 
 /** Un proyecto abierto: documento, historial y guardado. Es la única vía para modificarlo. */
@@ -47,6 +59,9 @@ export interface EditorSession {
   media: MediaCache;
   playback: Playback;
   exporter: Exporter;
+  /** Parte visible de la timeline. En un teléfono desaparece al cambiar de pestaña. */
+  timelineScroll: { left: number; top: number };
+  rememberScroll: (left: number, top: number) => void;
   select: (selection: Selection | null) => void;
   seek: (time: number) => void;
   setZoom: (zoom: number) => void;
@@ -59,6 +74,9 @@ export interface EditorSession {
   undo: () => void;
   redo: () => void;
   saveNow: () => Promise<void>;
+  /** Crea un proyecto con lo que hay ahora en pantalla y devuelve su identificador. */
+  saveAsCopy: (name: string) => Promise<string>;
+  dismissOpenElsewhere: () => void;
   /** Guarda lo pendiente y deja de escuchar eventos de la página. */
   dispose: () => void;
 }
@@ -79,6 +97,7 @@ export function createEditorSession(
     snapping: true,
     draggedAssetId: null,
     saveStatus: 'saved',
+    openElsewhere: false,
   }));
   const autosaver = createAutosaver({
     revision,
@@ -99,6 +118,9 @@ export function createEditorSession(
     update(execute(store.getState().edit, command, options));
 
   const releaseEditingLock = holdEditingLock();
+  const projectLock = `framecut-proyecto-${document.id}`;
+  const releaseProjectLock = holdLock(projectLock);
+  void isHeldTwice(projectLock).then((openElsewhere) => store.setState({ openElsewhere }));
   const importer = createImporter({
     analyze: analyzeInWorker,
     mediaStore,
@@ -109,15 +131,34 @@ export function createEditorSession(
   const exporter = createExporter(playback.setHeld);
   const frameRate = () => store.getState().edit.document.settings.frameRate;
 
+  const timelineScroll = { left: 0, top: 0 };
+
   const onVisibilityChange = () => {
     if (window.document.visibilityState === 'hidden') void autosaver.flush();
   };
   const onBeforeUnload = (event: BeforeUnloadEvent) => {
-    // Solo se interrumpe la salida si hay cambios que no se han podido guardar.
-    if (store.getState().saveStatus === 'error') event.preventDefault();
+    // Lo pendiente de guardar se recupera al volver. Se pregunta solo por lo que se perdería.
+    const importing = importer.store.getState().entries.some(({ status }) => status === 'running');
+    const unsaved = autosaver.unsaved();
+    if (
+      importing ||
+      store.getState().saveStatus === 'conflict' ||
+      (unsaved && !keepUnsaved(unsaved))
+    ) {
+      event.preventDefault();
+    }
   };
+  const onPageHide = () => {
+    const unsaved = autosaver.unsaved();
+    if (unsaved) keepUnsaved(unsaved);
+    else forgetUnsaved(document.id);
+  };
+  // La página sigue viva, con sus cambios: aquí no hay nada que recuperar.
+  const onPageShow = () => forgetUnsaved(document.id);
   window.document.addEventListener('visibilitychange', onVisibilityChange);
   window.addEventListener('beforeunload', onBeforeUnload);
+  window.addEventListener('pagehide', onPageHide);
+  window.addEventListener('pageshow', onPageShow);
 
   return {
     store,
@@ -125,6 +166,8 @@ export function createEditorSession(
     media,
     playback,
     exporter,
+    timelineScroll,
+    rememberScroll: (left, top) => void Object.assign(timelineScroll, { left, top }),
     select: (selection) => store.setState({ selection }),
     seek(time) {
       store.setState({ playhead: Math.max(0, snapToFrame(time, frameRate())) });
@@ -143,9 +186,21 @@ export function createEditorSession(
     undo: () => update(undo(store.getState().edit)),
     redo: () => update(redo(store.getState().edit)),
     saveNow: () => autosaver.flush(),
+    async saveAsCopy(name) {
+      const copy = duplicateProject(store.getState().edit.document, name, {
+        createId: () => crypto.randomUUID(),
+        now: new Date(),
+      });
+      await repository.create(copy);
+      return copy.id;
+    },
+    dismissOpenElsewhere: () => store.setState({ openElsewhere: false }),
     dispose() {
       window.document.removeEventListener('visibilitychange', onVisibilityChange);
       window.removeEventListener('beforeunload', onBeforeUnload);
+      window.removeEventListener('pagehide', onPageHide);
+      window.removeEventListener('pageshow', onPageShow);
+      releaseProjectLock();
       importer.dispose();
       media.dispose();
       exporter.dispose();

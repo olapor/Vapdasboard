@@ -15,6 +15,23 @@ const FAMILIES: Record<TextStyle['font'], string> = {
 export const cssFont = (style: Pick<TextStyle, 'font' | 'weight'>, size: number) =>
   `${style.weight} ${size}px ${FAMILIES[style.font]}`;
 
+const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+/** Parte una palabra que no cabe en una línea, como una dirección web o una frase en japonés. */
+function breakWord(word: string, maxWidth: number, measure: (text: string) => number): string[] {
+  const pieces: string[] = [];
+  let piece = '';
+  for (const { segment } of segmenter.segment(word)) {
+    if (piece !== '' && measure(piece + segment) > maxWidth) {
+      pieces.push(piece);
+      piece = segment;
+    } else {
+      piece += segment;
+    }
+  }
+  return [...pieces, piece];
+}
+
 /** Reparte el texto en líneas: respeta los saltos escritos y parte por palabras lo que no cabe. */
 export function breakLines(
   content: string,
@@ -26,12 +43,14 @@ export function breakLines(
     let line = '';
     for (const word of paragraph.split(' ')) {
       const candidate = line === '' ? word : `${line} ${word}`;
-      if (line !== '' && measure(candidate) > maxWidth) {
-        lines.push(line);
-        line = word;
-      } else {
+      if (measure(candidate) <= maxWidth) {
         line = candidate;
+        continue;
       }
+      if (line !== '') lines.push(line);
+      const pieces = breakWord(word, maxWidth, measure);
+      lines.push(...pieces.slice(0, -1));
+      line = pieces.at(-1) ?? '';
     }
     return [...lines, line];
   });

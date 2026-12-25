@@ -105,9 +105,11 @@ export function createSceneRenderer({
     }
     streams.clear();
     failedStills.clear();
+    stills.release();
   };
 
   const closeUnused = (document: ProjectDocument, time: number) => {
+    stills.release(time);
     const visible = new Set(plannedVideos(document, time).map((video) => video.clipId));
     for (const [clipId, active] of streams) {
       if (visible.has(clipId) || active.neededUntil >= time) continue;
@@ -131,8 +133,9 @@ export function createSceneRenderer({
       stream({ ...video, time: Math.max(0, video.time - missed) }, time);
     }
     for (const layer of mediaLayers(evaluate(document, time))) {
-      if (layer.source.kind === 'image')
-        void stills.get(layer.source.assetId).catch(() => undefined);
+      if (layer.source.kind !== 'image') continue;
+      stills.need(layer.source.assetId, time);
+      void stills.get(layer.source.assetId).catch(() => undefined);
     }
   };
 
@@ -149,6 +152,10 @@ export function createSceneRenderer({
     const frames: DecodedVideo[] = [];
     const problems: SourceProblem[] = [];
     const owned: VideoSample[] = [];
+    // Antes de cargar ninguna: si no, la última en llegar podría liberar a la primera.
+    for (const { source } of mediaLayers(graph)) {
+      if (source.kind === 'image') stills.need(source.assetId, time);
+    }
     await Promise.all(
       mediaLayers(graph).map(async ({ clipId, source }) => {
         try {
@@ -198,11 +205,13 @@ export function createSceneRenderer({
       compositor.resize(width, height);
     },
 
-    render: (document, time) =>
-      renderWhenReady(document, time, async (video) => ({
+    render(document, time) {
+      stills.release();
+      return renderWhenReady(document, time, async (video) => ({
         frame: await exact.get(video.assetId, video.time),
         owned: true,
-      })),
+      }));
+    },
 
     renderNext(document, time) {
       closeUnused(document, time);
@@ -251,6 +260,7 @@ export function createSceneRenderer({
       for (const { clipId, source } of mediaLayers(graph)) {
         if (source.kind !== 'image') continue;
         const { assetId } = source;
+        stills.need(assetId, time);
         const bitmap = stills.peek(assetId);
         const failed = failedStills.get(assetId);
         if (bitmap) {

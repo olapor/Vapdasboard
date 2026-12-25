@@ -37,7 +37,8 @@ export const es = {
     emptyTitle: 'Crea tu primer proyecto',
     emptyBody:
       'Elige el formato y los fotogramas por segundo. Podrás cambiarlos después desde el editor.',
-    localOnly: 'Los proyectos se guardan solo en este navegador. Si borras sus datos, se pierden.',
+    localOnly:
+      'Los proyectos se guardan solo en este dispositivo. Guarda una copia para no perderlos o pasarlos a otro.',
     modified: 'Modificado el',
     options: (name: string) => `Opciones de ${name}`,
     rename: 'Cambiar nombre',
@@ -50,6 +51,31 @@ export const es = {
     confirmTitle: (name: string) => `¿Eliminar «${name}»?`,
     confirmBody: 'Se borrará de este navegador y no se podrá recuperar.',
     confirmAction: 'Eliminar proyecto',
+  },
+
+  backup: {
+    save: 'Guardar copia',
+    saved: 'Copia guardada en tus descargas. Ábrela en cualquier dispositivo con «Abrir copia».',
+    savedWithout: (names: string) =>
+      `Copia guardada, pero sin estos archivos, que ya no están en el dispositivo: ${names}.`,
+    saveFailed: (name: string) => `No se pudo guardar la copia de «${name}».`,
+    open: 'Abrir copia',
+    opening: 'Abriendo la copia…',
+    opened: (name: string) => `«${name}» ya está entre tus proyectos.`,
+    openFailed: 'No se pudo abrir la copia.',
+    storageFull: 'No hay espacio en este dispositivo para esta copia.',
+    failures: {
+      'not-a-backup': 'Ese archivo no es una copia de FRAMECUT.',
+      incomplete: 'La copia está incompleta. Vuelve a descargarla o a pasarla a este dispositivo.',
+      invalid: 'La copia está dañada y no se puede abrir.',
+      'newer-version': 'La copia es de una versión más nueva de FRAMECUT. Recarga la página.',
+    },
+  },
+
+  install: {
+    action: 'Instalar',
+    iosTitle: 'Instalar en iPhone o iPad',
+    iosBody: 'En Safari, pulsa Compartir y elige «Añadir a pantalla de inicio».',
   },
 
   form: {
@@ -83,6 +109,14 @@ export const es = {
     conflict:
       'Este proyecto cambió o se eliminó en otra pestaña. Lo que edites aquí no se guardará.',
     loadSaved: 'Cargar la versión guardada',
+    saveAsCopy: 'Guardar lo mío como copia',
+    copyFailed: 'Tampoco se ha podido guardar la copia. Libera espacio y vuelve a intentarlo.',
+    openElsewhere:
+      'Este proyecto está abierto en otra pestaña. Edita solo en una: los cambios de la otra no se podrán guardar.',
+    understood: 'Entendido',
+    leaveTitle: '¿Salir sin guardar?',
+    leaveBody: 'Tus últimos cambios no se han podido guardar. Si sales del proyecto, se perderán.',
+    leaveAction: 'Salir y perder los cambios',
     saveFailed:
       'Tus últimos cambios no se han podido guardar. Libera espacio y vuelve a intentarlo.',
     undo: 'Deshacer',

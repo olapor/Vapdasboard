@@ -1,4 +1,4 @@
-import { useRef } from 'react';
+import { useLayoutEffect, useRef } from 'react';
 import { projectDuration } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { useMediaQuery } from '@/ui/use-media-query';
@@ -24,6 +24,11 @@ export function TimelinePanel(props: PanelProps) {
   useZoom(scrollerRef, headerWidth);
   const drop = useAssetDrop(headerWidth);
 
+  useLayoutEffect(() => {
+    const { left, top } = session.timelineScroll;
+    scrollerRef.current?.scrollTo({ left, top, behavior: 'instant' });
+  }, [session]);
+
   const tracks = useVisibleDocument((document) => document.tracks);
   const frameRate = useVisibleDocument((document) => document.settings.frameRate);
   const zoom = useEditor((state) => state.zoom);
@@ -38,6 +43,9 @@ export function TimelinePanel(props: PanelProps) {
         <div
           ref={scrollerRef}
           {...drop}
+          onScroll={({ currentTarget }) => {
+            session.rememberScroll(currentTarget.scrollLeft, currentTarget.scrollTop);
+          }}
           // Si no, el navegador podría arrastrar texto seleccionado y cancelar el gesto propio.
           onDragStart={(event) => event.preventDefault()}
           onPointerDown={(event) => {

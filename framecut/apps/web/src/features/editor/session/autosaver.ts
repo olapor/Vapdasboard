@@ -1,5 +1,6 @@
 import type { ProjectDocument } from '@framecut/core';
 import { RevisionConflictError } from '@/data/project-repository';
+import type { Unsaved } from '@/data/rescue';
 
 export type SaveStatus = 'saved' | 'pending' | 'saving' | 'error' | 'conflict';
 
@@ -14,6 +15,8 @@ export interface Autosaver {
   schedule: (document: ProjectDocument) => void;
   /** Guarda ya lo pendiente. También sirve para reintentar tras un error. */
   flush: () => Promise<void>;
+  /** Lo que se perdería si la página se cerrase ahora mismo. */
+  unsaved: () => Unsaved | undefined;
 }
 
 /** Agrupa cambios y los guarda de uno en uno, siempre con la última versión del documento. */
@@ -26,12 +29,14 @@ export function createAutosaver({
   let pending: ProjectDocument | undefined;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let running: Promise<void> | undefined;
+  let writing: ProjectDocument | undefined;
   let conflicted = false;
 
   const drain = async () => {
     while (pending) {
       const document = pending;
       pending = undefined;
+      writing = document;
       onStatus('saving');
       try {
         revision = await save(document, revision);
@@ -46,6 +51,8 @@ export function createAutosaver({
           onStatus('error');
         }
         return;
+      } finally {
+        writing = undefined;
       }
     }
     onStatus('saved');
@@ -70,5 +77,11 @@ export function createAutosaver({
       timer = setTimeout(() => void flush(), delayMs);
     },
     flush,
+    unsaved() {
+      const document = pending ?? writing;
+      if (!document || conflicted) return undefined;
+      // Un guardado a medias puede acabar llegando o no.
+      return { document, revisions: writing ? [revision, revision + 1] : [revision] };
+    },
   };
 }

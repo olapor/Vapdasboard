@@ -288,6 +288,9 @@ test.describe('cuando algo falla', () => {
     await expect(page.getByText('Falta el archivo')).toBeHidden();
   });
 
+  // Con él, los Workers se sirven desde el dispositivo y `page.route` no puede hacerlos fallar.
+  test.use({ serviceWorkers: 'block' });
+
   test('avisa de que está cargando y, si el proceso cae, ofrece recargar', async ({ page }) => {
     await page.addInitScript(() => {
       const post = Worker.prototype.postMessage;

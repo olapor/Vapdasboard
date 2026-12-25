@@ -73,7 +73,7 @@ describe('breakLines', () => {
       'cuatro',
     ]);
   });
-  it('una palabra que no cabe queda entera en su línea', () => {
-    expect(breakLines('a larguísima b', 5, measure)).toEqual(['a', 'larguísima', 'b']);
+  it('una palabra que no cabe se parte, sin mezclarla con las demás', () => {
+    expect(breakLines('a larguísima b', 5, measure)).toEqual(['a', 'largu', 'ísima', 'b']);
   });
 });

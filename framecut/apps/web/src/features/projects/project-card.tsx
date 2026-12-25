@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Copy, EllipsisVertical, PencilLine, Trash2 } from 'lucide-react';
+import { Copy, Download, EllipsisVertical, PencilLine, Trash2 } from 'lucide-react';
 import type { ProjectSummary } from '@/data';
 import { useLocale, useMessages } from '@/i18n';
 import { IconButton } from '@/ui/icon-button';
@@ -13,10 +13,17 @@ interface ProjectCardProps {
   project: ProjectSummary;
   onRename: () => void;
   onDuplicate: () => void;
+  onBackup: () => void;
   onDelete: () => void;
 }
 
-export function ProjectCard({ project, onRename, onDuplicate, onDelete }: ProjectCardProps) {
+export function ProjectCard({
+  project,
+  onRename,
+  onDuplicate,
+  onBackup,
+  onDelete,
+}: ProjectCardProps) {
   const locale = useLocale();
   const t = useMessages();
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
@@ -64,6 +71,9 @@ export function ProjectCard({ project, onRename, onDuplicate, onDelete }: Projec
             </MenuItem>
             <MenuItem onSelect={onDuplicate}>
               <Copy className="size-4" aria-hidden="true" /> {t.projects.duplicate}
+            </MenuItem>
+            <MenuItem onSelect={onBackup}>
+              <Download className="size-4" aria-hidden="true" /> {t.backup.save}
             </MenuItem>
             <MenuSeparator />
             <MenuItem danger onSelect={onDelete}>

@@ -62,33 +62,40 @@ export function EditorHeader({ desktop, onOpenHelp, onOpenExport }: EditorHeader
   );
 }
 
-/** Salir del editor detiene la exportación: antes se pregunta. */
+/** Sale cuando todo está guardado. Si se fuera a perder algo, antes pregunta. */
 function BackLink() {
   const t = useMessages();
   const router = useRouter();
-  const { exporter } = useSession();
-  const [confirming, setConfirming] = useState(false);
+  const session = useSession();
+  const [confirming, setConfirming] = useState<'export' | 'changes'>();
+  const leave = async () => {
+    await session.saveNow();
+    if (session.store.getState().saveStatus !== 'saved') setConfirming('changes');
+    else router.push('/');
+  };
   return (
     <>
       <Link
         href="/"
         aria-label={t.editor.backToProjects}
         onNavigate={(event) => {
-          if (!isAtRisk(exporter.store.getState())) return;
+          const exporting = isAtRisk(session.exporter.store.getState());
+          if (!exporting && session.store.getState().saveStatus === 'saved') return;
           event.preventDefault();
-          setConfirming(true);
+          if (exporting) setConfirming('export');
+          else void leave();
         }}
         className="grid size-9 shrink-0 place-items-center rounded-ctl hover:bg-hover pointer-coarse:size-11"
       >
         <LogoMark />
       </Link>
       <ConfirmDialog
-        open={confirming}
-        onOpenChange={setConfirming}
-        title={t.export.leaveTitle}
-        description={t.export.leaveBody}
-        confirmLabel={t.export.leaveAction}
-        onConfirm={() => router.push('/')}
+        open={confirming !== undefined}
+        onOpenChange={() => setConfirming(undefined)}
+        title={confirming === 'changes' ? t.editor.leaveTitle : t.export.leaveTitle}
+        description={confirming === 'changes' ? t.editor.leaveBody : t.export.leaveBody}
+        confirmLabel={confirming === 'changes' ? t.editor.leaveAction : t.export.leaveAction}
+        onConfirm={() => (confirming === 'changes' ? router.push('/') : void leave())}
       />
     </>
   );

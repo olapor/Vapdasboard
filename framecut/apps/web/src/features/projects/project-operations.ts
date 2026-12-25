@@ -6,7 +6,8 @@ import {
   MAX_NAME_LENGTH,
 } from '@framecut/core';
 import type { CreateProjectInput, ProjectDocument } from '@framecut/core';
-import type { ProjectRepository } from '@/data';
+import type { MediaStore, ProjectRepository } from '@/data';
+import { createBackup } from '@/data/backup';
 
 const context = () => ({ createId: () => crypto.randomUUID(), now: new Date() });
 
@@ -35,4 +36,9 @@ export async function copyProject(repository: ProjectRepository, id: string, suf
   const { document } = await loadOrThrow(repository, id);
   const name = document.name.slice(0, MAX_NAME_LENGTH - suffix.length) + suffix;
   await repository.create(duplicateProject(document, name, context()));
+}
+
+export async function backUpProject(repository: ProjectRepository, media: MediaStore, id: string) {
+  const { document } = await loadOrThrow(repository, id);
+  return { name: document.name, ...(await createBackup(document, media)) };
 }

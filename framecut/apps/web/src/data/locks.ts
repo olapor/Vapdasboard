@@ -7,3 +7,9 @@ export function holdLock(name: string): () => void {
   void navigator.locks.request(name, { mode: 'shared' }, () => held);
   return () => release();
 }
+
+/** Si alguien más, en esta pestaña o en otra, tiene lo que ya se ha señalado aquí. */
+export async function isHeldTwice(name: string): Promise<boolean> {
+  const { held = [] } = await navigator.locks.query();
+  return held.filter((lock) => lock.name === name).length > 1;
+}

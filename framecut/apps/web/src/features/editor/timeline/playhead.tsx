@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useEditor } from '../session/session-context';
 import { timeToX } from './geometry';
 import { useTimelineView } from './timeline-view';
@@ -11,10 +11,14 @@ export function Playhead() {
   const zoom = useEditor((state) => state.zoom);
   const x = timeToX(playhead, zoom);
 
+  const followed = useRef(playhead);
+
   // Al moverlo con el teclado o escribiendo, la timeline lo sigue. No al cambiar solo la escala.
   useEffect(() => {
     const scroller = scrollerRef.current;
-    if (!scroller) return;
+    // Al volver a mostrar el panel se respeta por dónde iba.
+    if (!scroller || followed.current === playhead) return;
+    followed.current = playhead;
     const width = scroller.clientWidth - headerWidth;
     const { scrollLeft } = scroller;
     if (x < scrollLeft || x > scrollLeft + width) {

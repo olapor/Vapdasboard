@@ -26,6 +26,12 @@ export function rasterizeText(style: TextStyle, { width, height }: Size): Offscr
   const left = (layoutWidth - blockWidth) / 2;
   const top = (LAYOUT_HEIGHT - blockHeight) / 2;
 
+  // Un texto más alto que la imagen se reduce hasta que cabe: es mejor que perder líneas.
+  const fit = Math.min(1, LAYOUT_HEIGHT / (blockHeight + size * BOX_PADDING));
+  context.translate(layoutWidth / 2, LAYOUT_HEIGHT / 2);
+  context.scale(fit, fit);
+  context.translate(-layoutWidth / 2, -LAYOUT_HEIGHT / 2);
+
   if (style.box !== null) {
     const padding = size * BOX_PADDING;
     context.fillStyle = style.box;
