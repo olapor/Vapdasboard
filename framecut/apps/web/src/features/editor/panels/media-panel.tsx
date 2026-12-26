@@ -5,6 +5,8 @@ import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { cx } from '@/ui/cx';
 import { Menu, MenuContent, MenuTrigger } from '@/ui/menu';
+import { SubtitleNotice } from '../captions/subtitle-notice';
+import { addFiles, SUBTITLE_TYPES } from '../media/add-files';
 import { AssetTile } from '../media/asset-tile';
 import { ImportStatus } from '../media/import-status';
 import { useDocument, useSession } from '../session/session-context';
@@ -13,14 +15,15 @@ import { TitleGallery } from '../titles/title-gallery';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
-const ACCEPT = 'video/*,audio/*,image/*,.mkv,.mov,.m4a,.flac';
+const ACCEPT = `video/*,audio/*,image/*,.mkv,.mov,.m4a,.flac,${SUBTITLE_TYPES}`;
 
 interface MediaPanelProps extends PanelProps {
   dragging: boolean;
 }
 
 export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
-  const { importer } = useSession();
+  const session = useSession();
+  const { importer } = session;
   const t = useMessages();
   const input = useRef<HTMLInputElement>(null);
   const assets = useDocument((document) => document.assets);
@@ -56,7 +59,7 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
         hidden
         accept={ACCEPT}
         onChange={(event) => {
-          importer.add(event.target.files ?? []);
+          addFiles(session, event.target.files ?? []);
           event.target.value = ''; // Permite volver a elegir el mismo archivo.
         }}
       />
@@ -73,10 +76,12 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
             <p className="font-medium">{t.media.empty}</p>
             <p className="text-muted">{t.media.emptyHint}</p>
             {addButtons}
+            <SubtitleNotice />
           </div>
         ) : (
           <>
             {addButtons}
+            <SubtitleNotice />
             {entries.length > 0 && (
               <ul className="flex shrink-0 flex-col gap-2">
                 {entries.map((entry) => (

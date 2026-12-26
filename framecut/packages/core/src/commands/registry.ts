@@ -23,6 +23,7 @@ import {
 import type { Clip } from '../project/clip';
 import type { ProjectDocument, Track } from '../project/schema';
 import { arrangeCommands } from './arrange-commands';
+import { captionCommands } from './caption-commands';
 import { clipCommands } from './clip-commands';
 import { define } from './define';
 import { editableClip } from './editable-clip';
@@ -32,6 +33,7 @@ export const commandRegistry = {
   ...clipCommands,
   ...arrangeCommands,
   ...transitionCommands,
+  ...captionCommands,
   'project.rename': define({
     payload: z.strictObject({ name: projectNameSchema }),
     apply: (draft, { name }) => {

@@ -13,6 +13,8 @@ export * from './render/compositor';
 export { rasterizeText } from './render/text-image';
 export { cssFont, FONT_FAMILIES } from './render/text-layout';
 export { loadTextFonts } from './render/text-fonts';
+export type { Size } from './render/geometry';
+export { letterSpacing, textBlockSize, TEXT_LAYOUT_HEIGHT } from './render/text-box';
 export { createSceneRenderer } from './render/scene-renderer';
 export type { SceneRenderer, SceneRendererOptions } from './render/scene-renderer';
 export { exportMp4 } from './export/export-mp4';

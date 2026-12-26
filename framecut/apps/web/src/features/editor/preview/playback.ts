@@ -47,6 +47,8 @@ export interface Playback {
   /** El cabezal ha saltado. Si se estaba reproduciendo, sigue desde el sitio nuevo. */
   relocate: () => void;
   setMuted: (muted: boolean) => void;
+  /** El fotograma del cabezal, en PNG y al tamaño del proyecto. `undefined` si no se puede componer. */
+  snapshot: () => Promise<Blob | undefined>;
   /** Pausa e impide reproducir: la exportación necesita el decodificador para ella. */
   setHeld: (held: boolean) => void;
   dispose: () => void;
@@ -96,6 +98,8 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
   let resumeTimer: ReturnType<typeof setTimeout> | undefined;
   let loadingTimer: ReturnType<typeof setTimeout> | undefined;
   let onPrepared: () => void = () => undefined;
+  const snapshots = new Map<number, (picture: Blob | undefined) => void>();
+  let lastSnapshot = 0;
   let imageProblems: SourceProblem[] = [];
   let soundProblems: SourceProblem[] = [];
 
@@ -254,6 +258,10 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
       case 'prepared':
         if (data.run === turn) onPrepared();
         break;
+      case 'snapshot':
+        snapshots.get(data.id)?.(data.picture);
+        snapshots.delete(data.id);
+        break;
       case 'rendered':
         if (running) {
           setLoading(!data.drawn);
@@ -272,6 +280,8 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
     pause();
     setLoading(false);
     store.setState({ engine: 'failed' });
+    for (const resolve of snapshots.values()) resolve(undefined);
+    snapshots.clear();
   };
   if ('transferControlToOffscreen' in canvas) {
     const offscreen = canvas.transferControlToOffscreen();
@@ -332,6 +342,15 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
     setMuted(muted) {
       audio.setMuted(muted);
       store.setState({ muted });
+    },
+    snapshot() {
+      const state = editor.getState();
+      sendDocument();
+      return new Promise((resolve) => {
+        snapshots.set(++lastSnapshot, resolve);
+        const time = shownTime(visibleDocument(state), state.playhead);
+        send({ type: 'snapshot', id: lastSnapshot, time });
+      });
     },
     setHeld(held) {
       if (held) pause();

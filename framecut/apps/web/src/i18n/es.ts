@@ -160,6 +160,7 @@ export const es = {
       'clips.setKeepPitch': 'conservar el tono',
       'clips.setVolumeCurve': 'bajar la música con la voz',
       'tracks.move': 'ordenar pistas',
+      'captions.matchStyle': 'igualar subtítulos',
       'tracks.add': 'añadir pista',
       'tracks.remove': 'eliminar pista',
       'tracks.update': 'cambiar pista',
@@ -286,6 +287,46 @@ export const es = {
       missing: (name: string) => `Falta el archivo «${name}» en este navegador.`,
       unreadable: (name: string) => `No se puede leer «${name}» en este punto.`,
     },
+  },
+
+  canvas: {
+    box: (name: string) => `${name} en la imagen. Usa las flechas para moverlo`,
+    editText: 'Editar el texto en la imagen',
+    options: 'Opciones del monitor',
+    safeAreas: 'Zonas seguras',
+    grid: 'Rejilla de tercios',
+    fullScreen: 'Pantalla completa',
+    exitFullScreen: 'Salir de pantalla completa',
+    saveFrame: 'Guardar este fotograma',
+    frameSaved: 'Fotograma guardado en tus descargas.',
+    frameFailed: 'No se ha podido guardar el fotograma. Comprueba que no falte ningún archivo.',
+  },
+
+  captions: {
+    title: 'Subtítulos',
+    empty: 'Este proyecto no tiene subtítulos',
+    emptyHint: 'Importa un archivo SRT o VTT, o escríbelos aquí.',
+    emptyTrack: 'Esta pista no tiene textos.',
+    import: 'Importar SRT o VTT',
+    export: 'Exportar SRT',
+    add: 'Añadir en el cabezal',
+    matchStyle: 'Dar a todos el estilo del seleccionado',
+    matchHint: 'Elige antes el subtítulo que sirve de modelo.',
+    track: 'Pista',
+    list: 'Lista de subtítulos',
+    text: (number: number) => `Texto del subtítulo ${number}`,
+    from: (number: number) => `Entrada del subtítulo ${number}`,
+    to: (number: number) => `Salida del subtítulo ${number}`,
+    remove: (number: number) => `Eliminar el subtítulo ${number}`,
+    orderError: 'La salida tiene que ser posterior a la entrada.',
+    imported: (name: string, count: number, track: string) =>
+      `${name}: ${count === 1 ? 'un subtítulo' : `${count} subtítulos`} en la pista ${track}.`,
+    discarded: (count: number) =>
+      count === 1
+        ? 'Se ha descartado uno sin texto o con los tiempos al revés.'
+        : `Se han descartado ${count} sin texto o con los tiempos al revés.`,
+    failed: (name: string) => `En «${name}» no hay subtítulos SRT o VTT que se puedan leer.`,
+    dismiss: 'Descartar el aviso',
   },
 
   timeline: {

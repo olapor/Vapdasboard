@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { ReactNode, Ref } from 'react';
 import { cx } from '@/ui/cx';
 
 export interface PanelProps {
@@ -7,19 +7,25 @@ export interface PanelProps {
 }
 
 interface PanelFrameProps extends PanelProps {
-  id: 'media' | 'monitor' | 'inspector' | 'timeline';
+  id: 'media' | 'captions' | 'monitor' | 'inspector' | 'timeline';
   title: string;
   children: ReactNode;
+  className?: string | undefined;
+  ref?: Ref<HTMLElement>;
 }
 
 /** Marco común. `data-editor-panel` y `tabIndex` permiten recorrer los paneles con F6. */
-export function PanelFrame({ id, title, titleHidden, children }: PanelFrameProps) {
+export function PanelFrame({ id, title, titleHidden, children, className, ref }: PanelFrameProps) {
   return (
     <section
       data-editor-panel={id}
       aria-label={title}
       tabIndex={-1}
-      className="flex h-full min-h-0 flex-col overflow-hidden bg-panel focus:-outline-offset-2"
+      ref={ref}
+      className={cx(
+        'flex h-full min-h-0 flex-col overflow-hidden bg-panel focus:-outline-offset-2',
+        className,
+      )}
     >
       <h2
         className={cx('shrink-0 px-3 pt-2.5 pb-2 font-medium text-muted', titleHidden && 'sr-only')}

@@ -2,10 +2,11 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { Tabs } from 'radix-ui';
-import { Clapperboard, GalleryVerticalEnd, SlidersHorizontal } from 'lucide-react';
+import { Captions, Clapperboard, GalleryVerticalEnd, SlidersHorizontal } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
+import { CaptionsPanel } from './panels/captions-panel';
 import { InspectorPanel } from './panels/inspector-panel';
 import { MediaPanel } from './panels/media-panel';
 import { MonitorPanel } from './panels/monitor-panel';
@@ -63,7 +64,7 @@ function DesktopColumns({ dragging }: LayoutProps) {
             defaultSize={280}
             groupResizeBehavior="preserve-pixel-size"
           >
-            <MediaPanel dragging={dragging} />
+            <PanelTabs dragging={dragging} tabs={['media', 'captions']} />
           </Panel>
           <ResizeHandle label={t.editor.resize.media} />
         </>
@@ -104,7 +105,7 @@ export function TabletLayout({ dragging }: LayoutProps) {
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] grid-rows-[minmax(0,3fr)_minmax(9rem,2fr)] gap-1">
       <MonitorPanel />
-      <PanelTabs dragging={dragging} tabs={['media', 'inspector']} />
+      <PanelTabs dragging={dragging} tabs={['media', 'captions', 'inspector']} />
       <div className="col-span-2 min-h-0">
         <TimelinePanel />
       </div>
@@ -116,15 +117,16 @@ export function PhoneLayout({ dragging }: LayoutProps) {
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-1 landscape:grid-cols-2 landscape:grid-rows-1">
       <MonitorPanel />
-      <PanelTabs dragging={dragging} tabs={['media', 'timeline', 'inspector']} bottom />
+      <PanelTabs dragging={dragging} tabs={['media', 'timeline', 'captions', 'inspector']} bottom />
     </div>
   );
 }
 
-type TabId = 'media' | 'timeline' | 'inspector';
+type TabId = 'media' | 'captions' | 'timeline' | 'inspector';
 
 const TAB_ICONS: Record<TabId, LucideIcon> = {
   media: Clapperboard,
+  captions: Captions,
   timeline: GalleryVerticalEnd,
   inspector: SlidersHorizontal,
 };
@@ -140,6 +142,7 @@ function PanelTabs({ tabs, dragging, bottom = false }: PanelTabsProps) {
   const [active, setActive] = useState<string>('media');
   const panels: Record<TabId, ReactNode> = {
     media: <MediaPanel titleHidden dragging={dragging} />,
+    captions: <CaptionsPanel titleHidden />,
     timeline: <TimelinePanel titleHidden />,
     inspector: <InspectorPanel titleHidden />,
   };
@@ -147,7 +150,7 @@ function PanelTabs({ tabs, dragging, bottom = false }: PanelTabsProps) {
     <Tabs.Root
       value={active}
       onValueChange={setActive}
-      className={cx('flex min-h-0 flex-col', bottom && 'flex-col-reverse')}
+      className={cx('flex h-full min-h-0 flex-col', bottom && 'flex-col-reverse')}
     >
       <Tabs.List
         aria-label={t.editor.panels}
