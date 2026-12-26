@@ -7,5 +7,5 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "framecut" }],
-  "keep_vars": true
+  "keep_vars": true,
 }
