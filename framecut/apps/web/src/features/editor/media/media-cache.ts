@@ -6,6 +6,8 @@ export type Thumbnail = { status: 'ok'; url: string | null } | { status: 'missin
 export interface MediaCache {
   thumbnail: (assetId: string) => Promise<Thumbnail>;
   peaks: (assetId: string) => Promise<Uint8Array | null>;
+  /** El archivo original, o `undefined` si ya no está. */
+  file: (assetId: string) => Promise<Blob | undefined>;
   dispose: () => void;
 }
 
@@ -21,6 +23,7 @@ export function createMediaCache(mediaStore: MediaStore): MediaCache {
       return { status: 'ok', url };
     }),
     peaks: remember(async (assetId) => (await mediaStore.get(assetId))?.peaks ?? null),
+    file: async (assetId) => (await mediaStore.get(assetId))?.file,
     dispose() {
       for (const url of urls) URL.revokeObjectURL(url);
     },

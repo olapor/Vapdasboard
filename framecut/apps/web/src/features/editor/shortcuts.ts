@@ -33,6 +33,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
   { id: 'split', combos: [{ key: 'k', mod: true }] },
   { id: 'trim-start', combos: [{ key: 'q' }] },
   { id: 'trim-end', combos: [{ key: 'w' }] },
+  { id: 'freeze', combos: [{ key: 'f', shift: true }] },
   { id: 'remove', combos: [{ key: 'Delete' }, { key: 'Backspace' }] },
   {
     id: 'ripple-remove',

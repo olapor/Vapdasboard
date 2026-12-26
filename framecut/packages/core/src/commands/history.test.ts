@@ -184,6 +184,21 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.trimRipple',
     payload: { clipId: 'tres', edge: 'end', time: 0 },
   },
+  'clips.insertRipple': {
+    type: 'clips.insertRipple',
+    payload: {
+      trackId: 'V1',
+      clip: createMediaClip({
+        id: 'insertado',
+        assetId: 'existente',
+        start: FLICKS_PER_SECOND,
+        duration: FLICKS_PER_SECOND,
+        sourceIn: 0,
+        sourceOut: FLICKS_PER_SECOND,
+        speed: 1,
+      }),
+    },
+  },
   'clips.removeRanges': {
     type: 'clips.removeRanges',
     payload: {

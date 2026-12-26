@@ -1,6 +1,7 @@
 export * from './analyze';
 export { createFilmstripReader } from './filmstrip';
 export type { FilmstripReader } from './filmstrip';
+export { grabFrame } from './grab-frame';
 export * from './limits';
 export * from './media-error';
 export * from './peaks';

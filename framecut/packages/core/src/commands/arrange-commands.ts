@@ -3,7 +3,13 @@ import { clipEnd, clipSchema, keyframesSchema, textStyleSchema } from '../projec
 import type { Clip } from '../project/clip';
 import { splitClip, trimClip } from '../timeline/edit';
 import { snapToFrame } from '../timeline/timing';
-import { canPlace, clearRange, moveOutgoingTransition, sortClips } from '../timeline/track';
+import {
+  canPlace,
+  clearRange,
+  findClip,
+  moveOutgoingTransition,
+  sortClips,
+} from '../timeline/track';
 import { define } from './define';
 import { editableClip } from './editable-clip';
 
@@ -44,6 +50,21 @@ export const arrangeCommands = {
       const shift = duration - clip.duration;
       if (shift === 0) return;
       for (const later of track.clips.slice(index + 1)) later.start -= shift;
+    },
+  }),
+  /** Coloca un clip en un corte y retrasa lo que venga después en su pista. */
+  'clips.insertRipple': define({
+    payload: z.strictObject({ trackId: z.string(), clip: clipSchema }),
+    apply: (draft, { trackId, clip }) => {
+      const track = draft.tracks.find(({ id }) => id === trackId);
+      if (!track || track.locked || !canPlace(draft, clip, track)) return;
+      const crossed = track.clips.some(
+        (other) => other.start < clip.start && clipEnd(other) > clip.start,
+      );
+      if (crossed || findClip(draft, clip.id)) return;
+      for (const later of track.clips) if (later.start >= clip.start) later.start += clip.duration;
+      track.clips.push(clip);
+      sortClips(track);
     },
   }),
   /** Quita varios tramos de un clip, en tiempos de la timeline, y junta lo que queda. */

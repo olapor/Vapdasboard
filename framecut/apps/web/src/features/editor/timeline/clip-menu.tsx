@@ -8,6 +8,7 @@ import {
   Paintbrush,
   PaintBucket,
   Scissors,
+  Snowflake,
   SquareSplitHorizontal,
   TextSelect,
   Trash2,
@@ -37,6 +38,7 @@ import {
   pasteAtPlayhead,
   pasteLook,
 } from './clipboard';
+import { freezableClip, freezeFrame } from './freeze';
 import { detachAudio } from './sound-actions';
 
 interface MenuParts {
@@ -92,6 +94,13 @@ export function ClipMenuItems({ Item, Separator }: MenuParts) {
         onSelect={() => trimToPlayhead(session, 'end')}
       >
         <span className="size-4" /> {labels.trimEnd}
+      </Item>
+      <Item
+        hint={hint('freeze')}
+        disabled={!freezableClip(session)}
+        onSelect={() => void freezeFrame(session)}
+      >
+        <Snowflake className="size-4" aria-hidden="true" /> {labels.freeze}
       </Item>
       <Item disabled={!audible} onSelect={() => audible && detachAudio(session, audible)}>
         <AudioLines className="size-4" aria-hidden="true" /> {labels.detachAudio}

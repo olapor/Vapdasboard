@@ -204,3 +204,14 @@ test('los clips de vídeo enseñan sus fotogramas', async ({ page }) => {
   });
   expect(colors).toBeGreaterThan(0);
 });
+
+test('congelar un fotograma detiene la imagen y retrasa lo demás', async ({ page }) => {
+  await withClips(page, 'h264-aac.mp4', 'naranja.png');
+  await seek(page, '1:00');
+  await action(page, 'Congelar fotograma');
+  await expect(named(page, /h264-aac\.png, pista V1, de 00:00:01:00 a 00:00:03:00/)).toBeVisible();
+  await expect(named(page, /h264-aac\.mp4, pista V1, de 00:00:03:00 a 00:00:05:00/)).toBeVisible();
+  await expect(named(page, /naranja\.png, pista V1, de 00:00:05:00/)).toBeVisible();
+  await page.getByRole('button', { name: 'Deshacer' }).click();
+  await expect(clips(page)).toHaveCount(2);
+});

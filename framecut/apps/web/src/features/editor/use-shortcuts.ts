@@ -14,6 +14,7 @@ import {
   stepPlayheadSeconds,
   trimToPlayhead,
 } from './timeline/actions';
+import { freezeFrame } from './timeline/freeze';
 import {
   copySelected,
   cutSelected,
@@ -57,6 +58,7 @@ const EDITING: ReadonlySet<ShortcutId> = new Set<ShortcutId>([
   'duplicate',
   'trim-start',
   'trim-end',
+  'freeze',
   'split',
   'remove',
   'ripple-remove',
@@ -115,6 +117,9 @@ export function useShortcuts({ desktop, openHelp }: UseShortcutsOptions) {
       case 'trim-start':
       case 'trim-end':
         trimToPlayhead(session, id === 'trim-start' ? 'start' : 'end');
+        return true;
+      case 'freeze':
+        void freezeFrame(session);
         return true;
       case 'split':
         splitAtPlayhead(session);
