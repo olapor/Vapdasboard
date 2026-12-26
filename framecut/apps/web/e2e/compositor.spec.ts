@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { IDENTITY_TRANSFORM, NEUTRAL_COLOR } from '@framecut/core';
+import {
+  blendModeSchema,
+  DEFAULT_TEXT,
+  IDENTITY_TRANSFORM,
+  NEUTRAL_COLOR,
+  neutralCurves,
+  neutralFraming,
+  transitionTypeSchema,
+} from '@framecut/core';
 import type { ClipLayer, FrameGraph, FrameLayer, TextStyle, TransitionType } from '@framecut/core';
 import type { ComposeInput, TestImage } from './harness/page';
 import { at, decode } from './harness/picture';
@@ -25,11 +33,23 @@ interface LayerOptions {
   transform?: Partial<ClipLayer['transform']>;
   color?: Partial<ClipLayer['color']>;
   effects?: ClipLayer['effects'];
+  framing?: Partial<ClipLayer['framing']>;
+  curves?: Partial<ClipLayer['curves']>;
+  chroma?: ClipLayer['chroma'];
+  blend?: ClipLayer['blend'];
 }
 
 const layer = (
   assetId: string,
-  { transform, color, effects = [] }: LayerOptions = {},
+  {
+    transform,
+    color,
+    effects = [],
+    framing,
+    curves,
+    chroma = null,
+    blend = 'normal',
+  }: LayerOptions = {},
 ): ClipLayer => ({
   kind: 'clip',
   clipId: assetId,
@@ -37,7 +57,13 @@ const layer = (
   transform: { ...IDENTITY_TRANSFORM, ...transform },
   color: { ...NEUTRAL_COLOR, ...color },
   effects,
+  framing: { ...neutralFraming(), ...framing },
+  curves: { ...neutralCurves(), ...curves },
+  chroma,
+  blend,
 });
+
+type LayerEffectType = ClipLayer['effects'][number]['type'];
 
 const graph = (layers: FrameLayer[], background = '#000000'): FrameGraph => ({
   width: 1920,
@@ -313,7 +339,7 @@ test('transiciones', async ({ page }) => {
   const all = (color: Rgb) => [color, color, color, color].map((c) => near(c));
   const red: Rgb = [255, 0, 0];
   const blue: Rgb = [0, 0, 255];
-  for (const type of ['dissolve', 'dip-to-black', 'wipe-left', 'slide-left'] as const) {
+  for (const type of transitionTypeSchema.options) {
     expect(await show(type, 0), type).toEqual(all(red));
     expect(await show(type, 1), type).toEqual(all(blue));
   }
@@ -324,6 +350,15 @@ test('transiciones', async ({ page }) => {
   // Hacia la izquierda: lo nuevo aparece por la derecha.
   expect(await show('wipe-left', 0.5)).toEqual([red, red, blue, blue]);
   expect(await show('slide-left', 0.5)).toEqual([red, red, blue, blue]);
+  for (const type of ['wipe-right', 'slide-right', 'cover-right'] as const) {
+    expect(await show(type, 0.5), type).toEqual([blue, blue, red, red]);
+  }
+  expect(await show('cover-left', 0.3)).toEqual([red, red, red, blue]);
+  expect(await show('dip-to-white', 0.5)).toEqual(all([255, 255, 255]));
+  expect(await show('circle', 0.5)).toEqual([red, blue, blue, red]);
+  // El reloj avanza hacia la derecha desde arriba.
+  expect(await show('clock', 0.5)).toEqual([red, red, blue, blue]);
+  expect(await show('zoom', 0.5)).toEqual(all([127.5, 0, 127.5]));
 
   // Deslizar mueve las imágenes; la cortinilla las destapa sin moverlas.
   const ramp: TestImage = {
@@ -346,20 +381,12 @@ test('transiciones', async ({ page }) => {
 });
 
 test.describe('texto', () => {
-  const text = (style: Partial<TextStyle>, options: LayerOptions = {}): ClipLayer => ({
+  const text = (style: Partial<TextStyle>, options: LayerOptions = {}, reveal = 1): ClipLayer => ({
     ...layer('t', options),
     source: {
       kind: 'text',
-      text: {
-        content: 'Hola',
-        font: 'archivo',
-        weight: 700,
-        size: 0.2,
-        color: '#ffffff',
-        align: 'center',
-        box: null,
-        ...style,
-      },
+      text: { ...DEFAULT_TEXT, content: 'Hola', size: 0.2, ...style },
+      reveal,
     },
   });
   const show = (page: Page, source: ClipLayer, scale = 1) =>
@@ -449,6 +476,263 @@ test.describe('texto', () => {
     const blurred = await show(page, text({}, { effects: [{ type: 'blur', amount: 0.3 }] }));
     expect(bounds(blurred).left).toBeLessThan(still.left);
   });
+
+  test('contorno, sombra, espaciado, interlineado, cursiva y caja', async ({ page }) => {
+    const still = bounds(await show(page, text({})));
+    const outlined = await show(
+      page,
+      text({ color: '#000000', outline: { color: '#ffffff', width: 0.1 } }),
+    );
+    expect(bounds(outlined).left).toBeLessThan(still.left);
+    const shadow = { color: '#ffffff', opacity: 1, blur: 0, distance: 0.2, angle: 90 };
+    const shaded = bounds(await show(page, text({ color: '#000000', shadow })));
+    // A 90° cae hacia abajo: 0,2 alturas de una letra de 0,2.
+    expect(shaded.bottom - still.bottom).toBeCloseTo(0.04, 2);
+    expect(Math.abs(shaded.left - still.left)).toBeLessThan(0.01);
+
+    const wide = bounds(await show(page, text({ letterSpacing: 0.5 })));
+    // Tres huecos entre cuatro letras, y el texto sigue centrado.
+    const grown = wide.right - wide.left - (still.right - still.left);
+    expect(grown).toBeCloseTo((3 * 0.5 * 0.2 * 9) / 16, 2);
+    expect((wide.left + wide.right) / 2).toBeCloseTo((still.left + still.right) / 2, 2);
+
+    const height = async (lineHeight: number) => {
+      const { top, bottom } = bounds(
+        await show(page, text({ content: 'H\nH', size: 0.1, lineHeight })),
+      );
+      return bottom - top;
+    };
+    expect((await height(2)) - (await height(1))).toBeCloseTo(0.1, 2);
+
+    const slanted = bounds(await show(page, text({ font: 'serif', italic: true })));
+    expect(slanted.ink).not.toBe(bounds(await show(page, text({ font: 'serif' }))).ink);
+
+    const box = { color: '#000000', box: '#ffffff', boxOpacity: 0.5 };
+    const square = await show(page, text(box));
+    const { left, top } = bounds(square);
+    expect(at(square, left + 0.005, 0.5)).toEqual(near([128, 128, 128]));
+    const round = await show(page, text({ ...box, boxRadius: 1 }));
+    expect(at(square, left + 0.005, top + 0.01)[0]).toBeGreaterThan(100);
+    expect(at(round, left + 0.005, top + 0.01)[0]).toBe(0);
+  });
+
+  test('al escribirse, cada letra aparece en su sitio definitivo', async ({ page }) => {
+    const whole = bounds(await show(page, text({ content: 'HHHH' })));
+    const half = bounds(await show(page, text({ content: 'HHHH' }, {}, 0.5)));
+    expect(half.left).toBe(whole.left);
+    expect(half.right).toBeLessThan(0.51);
+    expect(bounds(await show(page, text({ content: 'HHHH' }, {}, 0))).ink).toBe(0);
+  });
+});
+
+test('encuadre: llenar, deformar, recortar, voltear y redondear', async ({ page }) => {
+  // Cuatro franjas verticales en una imagen cuadrada: roja, verde, azul y blanca.
+  const stripes: TestImage = {
+    width: 4,
+    height: 4,
+    pixels: Array.from({ length: 4 }, () => [
+      ...[255, 0, 0, 255],
+      ...[0, 255, 0, 255],
+      ...[0, 0, 255, 255],
+      ...[255, 255, 255, 255],
+    ]).flat(),
+  };
+  const show = (framing: Partial<ClipLayer['framing']>, image = stripes) =>
+    compose(page, { graph: graph([layer('f', { framing })]), images: { f: image } });
+  const black: Rgb = [0, 0, 0];
+
+  expect(at(await show({}), 0.05, 0.5)).toEqual(black);
+  const cover = await show({ fit: 'cover' });
+  expect(at(cover, 0.05, 0.05)).toEqual([255, 0, 0]);
+  expect(at(cover, 0.95, 0.95)).toEqual([255, 255, 255]);
+  const stretched = await show({ fit: 'stretch', flipX: true });
+  expect(at(stretched, 0.05, 0.5)).toEqual([255, 255, 255]);
+  expect(at(stretched, 0.95, 0.5)).toEqual([255, 0, 0]);
+
+  // Recortar por la izquierda quita lo que se ve a la izquierda, también con la imagen volteada.
+  const crop = { left: 0.5, top: 0, right: 0, bottom: 0 };
+  expect(at(await show({ fit: 'stretch', crop }), 0.1, 0.5)).toEqual([0, 0, 255]);
+  expect(at(await show({ fit: 'stretch', crop, flipX: true }), 0.1, 0.5)).toEqual([0, 255, 0]);
+  // Ajustada, la mitad de un cuadrado ocupa la mitad del ancho que antes.
+  const half = await show({ crop });
+  expect(at(half, 0.35, 0.5)).toEqual([0, 0, 0]);
+  expect(at(half, 0.38, 0.5)[2]).toBeGreaterThan(200);
+
+  const rounded = await show({ radius: 1 }, solid(0, 255, 0));
+  expect(at(rounded, 0.01, 0.02)).toEqual(black);
+  expect(at(rounded, 0.99, 0.98)).toEqual(black);
+  expect(at(rounded, 0.02, 0.5)).toEqual([0, 255, 0]);
+  expect(at(rounded, 0.5, 0.01)).toEqual([0, 255, 0]);
+});
+
+test('croma: quita el fondo, conserva la figura y limpia su borde', async ({ page }) => {
+  const chroma = { color: '#00b140', tolerance: 0.35, softness: 0.15, spill: 1 };
+  const show = async (pixels: Rgb, options: LayerOptions = { chroma }) =>
+    at(
+      await compose(page, {
+        graph: graph([layer('i', options)], '#ff00ff'),
+        images: { i: solid(...pixels) },
+      }),
+      0.5,
+      0.5,
+    );
+  const background: Rgb = [255, 0, 255];
+  expect(await show([0, 177, 64])).toEqual(background);
+  // El mismo verde en sombra también desaparece.
+  expect(await show([10, 140, 55])).toEqual(background);
+  for (const kept of [
+    [200, 150, 125],
+    [128, 128, 128],
+    [255, 255, 255],
+    [30, 60, 200],
+  ] as Rgb[]) {
+    expect(await show(kept), kept.join()).toEqual(near(kept, 3));
+  }
+  // Un gris con reflejo verde pierde el tinte, pero no se vuelve transparente del todo.
+  const [r, g, b] = await show([110, 150, 115], { chroma: { ...chroma, tolerance: 0 } });
+  expect(Math.max(r, g, b) - Math.min(r, g, b)).toBeLessThan(12);
+});
+
+test('modos de fusión', async ({ page }) => {
+  const show = async (blend: ClipLayer['blend'], opacity = 1) =>
+    at(
+      await compose(page, {
+        graph: graph([layer('abajo'), layer('arriba', { blend, transform: { opacity } })]),
+        images: { abajo: solid(200, 100, 0), arriba: solid(100, 200, 50) },
+      }),
+      0.5,
+      0.5,
+    );
+  const expected: Record<ClipLayer['blend'], Rgb> = {
+    normal: [100, 200, 50],
+    multiply: [78, 78, 0],
+    darken: [100, 100, 0],
+    'color-burn': [115, 57, 0],
+    screen: [222, 222, 50],
+    lighten: [200, 200, 50],
+    add: [255, 255, 50],
+    'color-dodge': [255, 255, 0],
+    overlay: [188, 157, 0],
+    'soft-light': [191, 135, 0],
+    'hard-light': [157, 188, 0],
+    difference: [100, 100, 50],
+  };
+  for (const blend of blendModeSchema.options) {
+    expect(await show(blend), blend).toEqual(near(expected[blend], 2));
+  }
+  expect(await show('multiply', 0.5)).toEqual(near([139, 89, 0], 2));
+
+  // Con una fusión en otra capa, las normales siguen saliendo idénticas.
+  const pixels = Array.from({ length: WIDTH * HEIGHT * 4 }, (_, i) =>
+    i % 4 === 3 ? 255 : (i * 7919) % 256,
+  );
+  const picture = await compose(page, {
+    graph: graph([layer('ruido'), layer('nada', { blend: 'screen' })]),
+    images: { ruido: { width: WIDTH, height: HEIGHT, pixels }, nada: solid(0, 0, 0) },
+  });
+  expect([...picture.data]).toEqual(pixels);
+
+  // En una transición se pasa de un modo a otro.
+  const between = await compose(page, {
+    graph: graph([
+      layer('abajo'),
+      {
+        kind: 'transition',
+        type: 'dissolve',
+        progress: 0.5,
+        from: layer('arriba'),
+        to: layer('arriba', { blend: 'multiply' }),
+      },
+    ]),
+    images: { abajo: solid(200, 100, 0), arriba: solid(100, 200, 50) },
+  });
+  expect(at(between, 0.5, 0.5)).toEqual(near([89, 139, 25], 2));
+});
+
+test('altas luces, sombras y curvas', async ({ page }) => {
+  const show = async (value: number, options: LayerOptions) =>
+    at(
+      await compose(page, {
+        graph: graph([layer('g', options)]),
+        images: { g: solid(value, value, value) },
+      }),
+      0.5,
+      0.5,
+    )[0];
+  for (const sign of [1, -1]) {
+    const shadows = { color: { shadows: sign } };
+    expect(sign * ((await show(50, shadows)) - 50)).toBeGreaterThan(15);
+    expect(Math.abs((await show(220, shadows)) - 220)).toBeLessThan(3);
+    const highlights = { color: { highlights: sign } };
+    expect(sign * ((await show(205, highlights)) - 205)).toBeGreaterThan(15);
+    expect(Math.abs((await show(35, highlights)) - 35)).toBeLessThan(3);
+    for (const end of [0, 255]) {
+      expect(await show(end, { color: { shadows: sign, highlights: sign } })).toBe(end);
+    }
+  }
+  const invert = [
+    { x: 0, y: 1 },
+    { x: 1, y: 0 },
+  ];
+  const inverted = await compose(page, {
+    graph: graph([layer('c', { curves: { red: invert } })]),
+    images: { c: solid(200, 90, 30) },
+  });
+  expect(at(inverted, 0.5, 0.5)).toEqual(near([55, 90, 30]));
+  expect(await show(80, { curves: { master: invert, green: invert } })).toBe(175);
+});
+
+test('efectos nuevos', async ({ page }) => {
+  const split: TestImage = {
+    ...solid(0, 0, 0),
+    pixels: Array.from({ length: WIDTH * HEIGHT }, (_, i) =>
+      i % WIDTH < WIDTH / 2 ? [60, 60, 60, 255] : [180, 180, 180, 255],
+    ).flat(),
+  };
+  const show = (type: LayerEffectType, amount: number, image: TestImage = split, time = 0) =>
+    compose(page, {
+      graph: graph([layer('i', { effects: [{ type, amount }] })]),
+      images: { i: image },
+      time,
+    });
+  const row = (picture: Picture) =>
+    Array.from({ length: WIDTH }, (_, x) => at(picture, (x + 0.5) / WIDTH, 0.5));
+
+  const sharp = row(await show('sharpen', 1));
+  expect(sharp[WIDTH / 2 - 1]?.[0]).toBeLessThan(40);
+  expect(sharp[WIDTH / 2]?.[0]).toBeGreaterThan(200);
+  expect(sharp[10]).toEqual([60, 60, 60]);
+
+  const glow = row(await show('glow', 1));
+  expect(glow[WIDTH - 10]?.[0]).toBeGreaterThan(200);
+
+  // Celdas grandes: dentro de cada una, todo el color es el mismo.
+  const pixels = Array.from({ length: WIDTH * HEIGHT * 4 }, (_, i) =>
+    i % 4 === 3 ? 255 : (i * 7919) % 256,
+  );
+  const noise = { width: WIDTH, height: HEIGHT, pixels };
+  const colors = new Set(row(await show('pixelate', 1, noise)).map(String));
+  expect(colors.size).toBeLessThan(20);
+  expect(colors.size).toBeGreaterThan(5);
+
+  const lens = row(await show('aberration', 1, solid(255, 255, 255)));
+  expect(lens[WIDTH / 2]).toEqual([255, 255, 255]);
+
+  const second = 705_600_000;
+  const glitch = async (time: number) => (await show('glitch', 1, split, time)).data;
+  expect([...(await glitch(0))]).toEqual([...(await glitch(second / 25))]);
+  expect([...(await glitch(0))]).not.toEqual([...(await glitch(second))]);
+});
+
+test('el fondo desenfocado llena lo que el vídeo deja vacío, sin tocar la imagen', async ({
+  page,
+}) => {
+  const picture = await compose(page, {
+    graph: graph([layer('i', { effects: [{ type: 'backdrop', amount: 0.5 }] })]),
+    images: { i: { width: 90, height: 160, pixels: [40, 160, 220, 255] } },
+  });
+  expect(at(picture, 0.02, 0.5)).toEqual(near([40, 160, 220], 2));
+  expect(at(picture, 0.5, 0.5)).toEqual([40, 160, 220]);
 });
 
 test('si se pierde el contexto gráfico, avisa y vuelve a dibujar', async ({ page }) => {

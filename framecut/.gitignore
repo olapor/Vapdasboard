@@ -10,3 +10,7 @@ playwright-report/
 # Se genera al compilar.
 apps/web/public/sw.js
 dist/
+# Cloudflare.
+.open-next/
+.wrangler/
+.dev.vars

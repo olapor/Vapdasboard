@@ -13,8 +13,9 @@
     "lint": "pnpm -r lint",
     "test": "pnpm -r test",
     "e2e": "pnpm --filter @framecut/web e2e",
+    "e2e:nube": "pnpm --filter @framecut/web e2e:nube",
     "format": "prettier --write .",
-    "verify": "prettier --check . && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm e2e"
+    "verify": "prettier --check . && pnpm typecheck && pnpm lint && pnpm test && pnpm build && pnpm e2e && pnpm e2e:nube"
   },
   "devDependencies": {
     "eslint": "^9.39.5",

@@ -9,8 +9,22 @@ import type { Track, TrackKind } from './schema';
 export const transitionTypeSchema = z.enum([
   'dissolve',
   'dip-to-black',
+  'dip-to-white',
   'wipe-left',
+  'wipe-right',
+  'wipe-up',
+  'wipe-down',
   'slide-left',
+  'slide-right',
+  'slide-up',
+  'slide-down',
+  'cover-left',
+  'cover-right',
+  'cover-up',
+  'cover-down',
+  'zoom',
+  'circle',
+  'clock',
 ]) satisfies z.ZodType<TransitionType>;
 
 /** Une el final de un clip con el principio del siguiente. Una por corte. */

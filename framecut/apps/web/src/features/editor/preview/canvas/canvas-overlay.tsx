@@ -210,9 +210,24 @@ function boxStyle({ box }: CanvasLayer, view: View) {
   };
 }
 
+/** Lo que se ve de la caja. Lo que sobresale del monitor quedaría, para la página, encima de otros botones. */
+function reachStyle(layer: CanvasLayer, view: View) {
+  const style = boxStyle(layer, view);
+  if (layer.box.rotation % 360 !== 0) return style;
+  const left = Math.min(view.width - 1, Math.max(0, style.left));
+  const top = Math.min(view.height - 1, Math.max(0, style.top));
+  return {
+    left,
+    top,
+    width: Math.max(1, Math.min(view.width, style.left + style.width) - left),
+    height: Math.max(1, Math.min(view.height, style.top + style.height) - top),
+  };
+}
+
 function Outline({ layer, view }: { layer: CanvasLayer; view: View }) {
   return (
     <div
+      data-canvas-outline
       className={cx(
         'pointer-events-none absolute outline',
         layer.track.locked ? 'outline-muted outline-dashed' : 'outline-edge',
@@ -287,7 +302,7 @@ function SelectedLayer({ layer, view, document, grab, onEdit }: SelectedLayerPro
         data-canvas-box
         aria-label={t.canvas.box(title)}
         className="absolute cursor-move"
-        style={boxStyle(layer, view)}
+        style={reachStyle(layer, view)}
         onKeyDown={(event) => {
           if (nudgeLayer(session, layer, event)) event.preventDefault();
         }}

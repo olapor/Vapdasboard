@@ -67,7 +67,7 @@ export function trimClip(clip: Clip, asset: Asset | undefined, options: TrimOpti
   );
 }
 
-/** Parte un clip en dos que juntos se ven igual que antes. Los bordes nuevos no heredan fundidos. */
+/** Parte un clip en dos que juntos se ven igual que antes. Los bordes nuevos no heredan fundidos ni animación. */
 export function splitClip(clip: Clip, time: number): [Clip, Clip] {
   const [first, second] = splitTiming(timingOf(clip), time);
   return [
@@ -77,7 +77,9 @@ export function splitClip(clip: Clip, time: number): [Clip, Clip] {
 }
 
 const withoutFade = (clip: Clip, fade: 'fadeIn' | 'fadeOut'): Clip =>
-  clip.kind === 'text' ? clip : { ...clip, audio: { ...clip.audio, [fade]: 0 } };
+  clip.kind === 'text'
+    ? { ...clip, animation: { ...clip.animation, [fade === 'fadeIn' ? 'in' : 'out']: null } }
+    : { ...clip, audio: { ...clip.audio, [fade]: 0 } };
 
 /** Los keyframes se estiran con el clip: siguen marcando el mismo momento del original. */
 export function changeClipSpeed(clip: MediaClip, speed: number, rate: FrameRate): MediaClip {

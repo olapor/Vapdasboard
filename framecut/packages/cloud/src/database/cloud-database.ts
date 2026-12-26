@@ -31,12 +31,16 @@ export type StorageDeletion = z.infer<typeof deletionSchema>;
 const outcomeSchema = z.enum(['applied', 'duplicate', 'stale', 'ignored', 'ambiguous']);
 export type EventOutcome = z.infer<typeof outcomeSchema>;
 
-const usageSchema = z.object({
-  plan: planSchema,
-  storageBytes: z.int(),
-  renderSeconds: z.int(),
-  projects: z.int(),
-});
+/** Lo que devuelven `my_usage`, para el propio usuario, y `account_usage`, para el servidor. */
+export const accountUsageSchema = z
+  .object({
+    plan: planSchema,
+    storageBytes: z.int(),
+    renderSeconds: z.int(),
+    projects: z.int(),
+  })
+  .transform(({ plan, ...usage }) => ({ plan, usage }));
+export type AccountUsage = { plan: Plan; usage: Usage };
 
 export interface UploadReservation {
   ownerId: string;
@@ -62,11 +66,8 @@ export function createCloudDatabase(call: CallFunction) {
     z.int().parse(await call(name, args));
 
   return {
-    async usage(ownerId: string): Promise<{ plan: Plan; usage: Usage }> {
-      const { plan, ...usage } = usageSchema.parse(
-        await call('account_usage', { p_owner: ownerId }),
-      );
-      return { plan, usage };
+    async usage(ownerId: string): Promise<AccountUsage> {
+      return accountUsageSchema.parse(await call('account_usage', { p_owner: ownerId }));
     },
 
     async reserveUpload(request: UploadReservation): Promise<StoredAsset> {

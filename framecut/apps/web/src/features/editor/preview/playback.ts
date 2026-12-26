@@ -285,7 +285,7 @@ export function createPlayback(editor: StoreApi<EditorState>): Playback {
   };
   if ('transferControlToOffscreen' in canvas) {
     const offscreen = canvas.transferControlToOffscreen();
-    send({ type: 'init', canvas: offscreen, fonts: pageFonts('Archivo Variable') }, [offscreen]);
+    send({ type: 'init', canvas: offscreen, fonts: pageFonts() }, [offscreen]);
   } else {
     store.setState({ engine: 'unsupported' });
   }

@@ -1,5 +1,5 @@
 import type { TextStyle } from '@framecut/core';
-import { cssFont, TEXT_LAYOUT_HEIGHT, textBlockSize } from '@framecut/engine';
+import { cssFont, letterSpacing, TEXT_LAYOUT_HEIGHT, textBlockSize } from '@framecut/engine';
 import type { Size } from '@framecut/engine';
 
 let context: CanvasRenderingContext2D | null | undefined;
@@ -20,6 +20,11 @@ export function measureText(style: TextStyle, frame: Size): Size {
   if (!context) return frame;
   const canvas = context;
   canvas.font = cssFont(style, style.size * TEXT_LAYOUT_HEIGHT);
+  if (!document.fonts.check(canvas.font, style.content)) {
+    // La página solo descarga una letra si la usa. Al llegar se avisa, y se vuelve a medir.
+    document.fonts.load(canvas.font, style.content).catch(console.error);
+  }
+  canvas.letterSpacing = `${letterSpacing(style)}px`;
   const size = textBlockSize(style, frame, (text) => canvas.measureText(text).width);
   cache.set(style, { frame: key, size });
   return size;

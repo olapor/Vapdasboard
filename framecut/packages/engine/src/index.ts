@@ -1,4 +1,7 @@
 export * from './analyze';
+export { createFilmstripReader } from './filmstrip';
+export type { FilmstripReader } from './filmstrip';
+export { grabFrame } from './grab-frame';
 export * from './limits';
 export * from './media-error';
 export * from './peaks';
@@ -14,10 +17,11 @@ export {
 export type { StereoBlock } from './audio/dsp';
 export type { LoadMedia, SourceProblem, SourceProblemReason } from './frames/media-library';
 export * from './render/compositor';
-export { contain } from './render/geometry';
+export { rasterizeText } from './render/text-image';
+export { cssFont, FONT_FAMILIES } from './render/text-layout';
+export { loadTextFonts } from './render/text-fonts';
 export type { Size } from './render/geometry';
-export { textBlockSize, TEXT_LAYOUT_HEIGHT } from './render/text-box';
-export { cssFont, LINE_HEIGHT } from './render/text-layout';
+export { letterSpacing, textBlockSize, TEXT_LAYOUT_HEIGHT } from './render/text-box';
 export { createSceneRenderer } from './render/scene-renderer';
 export type { SceneRenderer, SceneRendererOptions } from './render/scene-renderer';
 export { exportMp4 } from './export/export-mp4';

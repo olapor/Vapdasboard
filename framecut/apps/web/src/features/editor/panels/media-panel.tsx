@@ -13,6 +13,7 @@ import { AssetTile } from '../media/asset-tile';
 import { ImportStatus } from '../media/import-status';
 import { useDocument, useSession } from '../session/session-context';
 import { AddTextItems } from '../timeline/add-text-items';
+import { TitleGallery } from '../titles/title-gallery';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
@@ -62,6 +63,7 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
           <AddTextItems />
         </MenuContent>
       </Menu>
+      <TitleGallery />
     </div>
   );
 

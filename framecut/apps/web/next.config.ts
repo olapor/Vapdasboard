@@ -17,7 +17,7 @@ const securityHeaders = [
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
-  transpilePackages: ['@framecut/core'],
+  transpilePackages: ['@framecut/core', '@framecut/cloud'],
   turbopack: {
     resolveAlias: {
       // Los subtítulos automáticos solo usan el procesador. El motor con WebGPU pesa el doble.

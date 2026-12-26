@@ -5,7 +5,7 @@ import type { StripeSubscription } from './subscription-event';
 import { verifyStripeSignature } from './webhook-signature';
 
 export interface StripeWebhookDependencies {
-  config: StripeConfig;
+  config: Pick<StripeConfig, 'webhookSecret' | 'planByPrice'>;
   database: Pick<CloudDatabase, 'applySubscriptionChange'>;
   /** Consulta el estado actual a Stripe. Solo hace falta si dos eventos no se pueden ordenar. */
   fetchSubscription: (id: string) => Promise<StripeSubscription>;

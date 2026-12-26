@@ -4,6 +4,7 @@
     "lib": ["ES2023", "DOM", "DOM.Iterable", "DOM.AsyncIterable"],
     "jsx": "react-jsx",
     "allowJs": true,
+    "allowImportingTsExtensions": true,
     "incremental": true,
     "types": ["node"],
     "plugins": [{ "name": "next" }],

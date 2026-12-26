@@ -22,6 +22,7 @@ interface ImportJob {
   id: string;
   file: File;
   controller: AbortController;
+  onReady: ((asset: Asset) => void) | undefined;
   done: (imported: boolean) => void;
 }
 
@@ -34,8 +35,11 @@ interface ImporterOptions {
 export interface Importer {
   /** En curso o con algo que contar. Los que terminan bien desaparecen de aquí. */
   store: StoreApi<{ entries: readonly ImportEntry[] }>;
-  /** Se resuelve cuando terminan todos, y dice si han entrado todos. */
-  add: (files: Iterable<File>) => Promise<boolean>;
+  /**
+   * Se resuelve cuando terminan todos, y dice si han entrado todos. `onReady` recibe cada recurso en
+   * cuanto forma parte del proyecto.
+   */
+  add: (files: Iterable<File>, onReady?: (asset: Asset) => void) => Promise<boolean>;
   /** Cancela una importación en curso o retira un aviso. */
   dismiss: (id: string) => void;
   dispose: () => void;
@@ -56,7 +60,7 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
   const removeEntry = (id: string) =>
     store.setState(({ entries }) => ({ entries: entries.filter((entry) => entry.id !== id) }));
 
-  const run = async ({ id, file, controller }: ImportJob): Promise<boolean> => {
+  const run = async ({ id, file, controller, onReady }: ImportJob): Promise<boolean> => {
     const { signal } = controller;
     try {
       const { asset, thumbnail, peaks, droppedAudioCodec } = await analyze(
@@ -69,6 +73,7 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
       await mediaStore.put({ id, file, thumbnail, peaks });
       signal.throwIfAborted();
       onImported({ ...asset, id });
+      onReady?.({ ...asset, id });
       if (droppedAudioCodec) {
         update(id, ({ name }) => ({ id, name, status: 'no-audio', codec: droppedAudioCodec }));
       } else {
@@ -99,7 +104,7 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
 
   return {
     store,
-    add(files) {
+    add(files, onReady) {
       const results: Promise<boolean>[] = [];
       const jobs = [...files].map((file): ImportJob => {
         let done: ImportJob['done'] = () => undefined;
@@ -108,7 +113,7 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
             done = resolve;
           }),
         );
-        return { id: crypto.randomUUID(), file, controller: new AbortController(), done };
+        return { id: crypto.randomUUID(), file, controller: new AbortController(), onReady, done };
       });
       store.setState(({ entries }) => ({
         entries: [

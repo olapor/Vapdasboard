@@ -6,6 +6,7 @@ import { openAudio } from './audio-reader';
 import type { AudioReader } from './audio-reader';
 import { gainReader, resample, RESAMPLE_MARGIN } from './dsp';
 import type { StereoBlock } from './dsp';
+import { createTimeStretch } from './time-stretch';
 
 /** Mezclas seguidas sin usar un archivo antes de cerrar su decodificador. */
 const IDLE_MIXES = 50;
@@ -32,6 +33,8 @@ export interface AudioMixer {
 
 interface Voice {
   assetId: string;
+  /** Velocidad a la que se lee ya estirado, sin cambiar el tono. 1 si se lee tal cual. */
+  stretch: number;
   reader: Promise<AudioReader>;
   usedAt: number;
 }
@@ -51,11 +54,15 @@ export function createAudioMixer(load: LoadMedia): AudioMixer {
     );
   };
 
-  const voiceFor = ({ clipId, assetId }: AudioSegment): Voice => {
+  const voiceFor = ({ clipId, assetId, speed, keepPitch }: AudioSegment): Voice => {
+    const stretch = keepPitch ? speed : 1;
     let voice = voices.get(clipId);
-    if (voice?.assetId !== assetId) {
+    if (voice?.assetId !== assetId || voice.stretch !== stretch) {
       if (voice) close(clipId, voice);
-      voice = { assetId, reader: openAudio(library, assetId), usedAt: mixes };
+      const reader = openAudio(library, assetId).then((original) =>
+        stretch === 1 ? original : createTimeStretch(original, stretch),
+      );
+      voice = { assetId, stretch, reader, usedAt: mixes };
       voices.set(clipId, voice);
     }
     voice.usedAt = mixes;
@@ -77,11 +84,15 @@ export function createAudioMixer(load: LoadMedia): AudioMixer {
     );
     if (last <= first) return;
 
-    const reader = await voiceFor(segment).reader;
+    const voice = voiceFor(segment);
+    const reader = await voice.reader;
+    // Lo ya estirado se recorre a velocidad normal, y todo cae antes o después según lo que dure.
+    const speed = segment.speed / voice.stretch;
     const elapsed = first * sampleFlicks - segment.start;
     const position =
-      ((segment.sourceIn + elapsed * segment.speed) / FLICKS_PER_SECOND) * reader.sampleRate;
-    const step = (segment.speed * reader.sampleRate) / sampleRate;
+      ((segment.sourceIn / voice.stretch + elapsed * speed) / FLICKS_PER_SECOND) *
+      reader.sampleRate;
+    const step = (speed * reader.sampleRate) / sampleRate;
     const from = Math.floor(position) - RESAMPLE_MARGIN;
     const to = Math.ceil(position + (last - first) * step) + RESAMPLE_MARGIN;
     const input = await reader.read(from, to);

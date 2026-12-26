@@ -32,6 +32,8 @@ import { createMediaCache } from '../media/media-cache';
 import type { MediaCache } from '../media/media-cache';
 import { createPlayback } from '../preview/playback';
 import type { Playback } from '../preview/playback';
+import { createFilmstripStore } from '../timeline/filmstrip-store';
+import type { FilmstripStore } from '../timeline/filmstrip-store';
 import { openCapture } from '../record/capture';
 import { createRecorder } from '../record/recorder';
 import type { Recorder } from '../record/recorder';
@@ -73,6 +75,7 @@ export interface EditorSession {
   subtitles: SubtitleImporter;
   transcriber: Transcriber;
   media: MediaCache;
+  filmstrip: FilmstripStore;
   playback: Playback;
   exporter: Exporter;
   recorder: Recorder;
@@ -154,6 +157,10 @@ export function createEditorSession(
     keepScreenOn,
   });
   const media = createMediaCache(mediaStore);
+  const filmstrip = createFilmstripStore(mediaStore);
+  store.subscribe((state, previous) => {
+    if (state.playing !== previous.playing) filmstrip.setPaused(state.playing);
+  });
   const playback = createPlayback(store);
   const exporter = createExporter(playback.setHeld);
   const recorder = createRecorder({
@@ -210,6 +217,7 @@ export function createEditorSession(
     subtitles,
     transcriber,
     media,
+    filmstrip,
     playback,
     exporter,
     recorder,
@@ -250,6 +258,7 @@ export function createEditorSession(
       releaseProjectLock();
       importer.dispose();
       media.dispose();
+      filmstrip.dispose();
       exporter.dispose();
       recorder.dispose();
       transcriber.dispose();

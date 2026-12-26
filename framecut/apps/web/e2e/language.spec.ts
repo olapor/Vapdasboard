@@ -11,7 +11,7 @@ test.describe('navegador en inglés', () => {
     await page.getByRole('button', { name: 'New project' }).click();
     await page.getByRole('button', { name: 'Create project' }).click();
     await expect(page.getByLabel('Project name')).toHaveValue('Untitled project');
-    await expect(page.getByRole('status')).toHaveText('Saved');
+    await expect(page.locator('header').getByRole('status')).toHaveText('Saved');
     await expectAccessible(page);
 
     await page.getByRole('link', { name: 'Back to Projects' }).click();

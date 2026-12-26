@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { MAX_TEXT_LENGTH } from '@framecut/core';
 import type { ProjectDocument } from '@framecut/core';
-import { cssFont, LINE_HEIGHT, TEXT_LAYOUT_HEIGHT } from '@framecut/engine';
+import { cssFont, TEXT_LAYOUT_HEIGHT } from '@framecut/engine';
 import { useMessages } from '@/i18n';
 import { useSession } from '../../session/session-context';
 import { shownTime } from '../monitor-frame';
@@ -89,7 +89,8 @@ export function InlineTextEditor({ layer, document, view, onClose }: InlineTextE
         width: size.width * layout + 4,
         height: size.height * layout,
         font: cssFont(text, fontSize),
-        lineHeight: LINE_HEIGHT,
+        lineHeight: text.lineHeight,
+        letterSpacing: `${text.letterSpacing}em`,
         textAlign: text.align,
         color: text.color,
         caretColor: 'var(--color-edge)',

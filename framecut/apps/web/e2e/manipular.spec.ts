@@ -4,6 +4,8 @@ import { createProject, expectAccessible, openInspector, openTab, saved } from '
 import { monitor, pixel, seek, withClips } from './monitor-helpers';
 
 const box = (page: Page) => page.locator('[data-canvas-box]');
+/** La caja entera, también lo que se sale del monitor. */
+const outline = (page: Page) => page.locator('[data-canvas-outline]');
 const corner = (page: Page) => page.locator('[data-handle="corner"]');
 const undo = (page: Page) => page.getByRole('button', { name: /^Deshacer/ });
 const value = (page: Page, name: string) =>
@@ -53,13 +55,13 @@ test('tocar elige lo que está encima, y arrastrar lo mueve en un solo paso', as
   await expect(box(page)).toHaveCount(0);
   await page.mouse.click(...(await at(page, 0.5, 0.5)));
   await expect(box(page)).toHaveAccessibleName(/^naranja\.png en la imagen/);
-  const before = await rect(box(page));
+  const before = await rect(outline(page));
   const image = await frame(page);
   expect(before.width / before.height).toBeCloseTo(4 / 3, 1);
   expect(before.height).toBeCloseTo(image.height, 0);
 
   await drag(page, await at(page, 0.5, 0.5), await at(page, 0.8, 0.8));
-  const after = await rect(box(page));
+  const after = await rect(outline(page));
   expect((after.cx - before.cx) / image.width).toBeCloseTo(0.3, 1);
   expect((after.cy - before.cy) / image.height).toBeCloseTo(0.3, 1);
   // La caja está donde la imagen de verdad.
@@ -68,7 +70,7 @@ test('tocar elige lo que está encima, y arrastrar lo mueve en un solo paso', as
 
   await expect(undo(page)).toHaveAccessibleName('Deshacer: transformar clip');
   await undo(page).click();
-  await expect.poll(async () => (await rect(box(page))).cx).toBeCloseTo(before.cx, 0);
+  await expect.poll(async () => (await rect(outline(page))).cx).toBeCloseTo(before.cx, 0);
   await expect(undo(page)).toHaveAccessibleName('Deshacer: añadir clip');
 });
 
@@ -168,7 +170,7 @@ test('doble toque en un texto lo edita en la imagen', async ({ page }) => {
   await createProject(page, 'Rótulo');
   await addTitle(page);
   // La caja se ajusta al texto, no al fotograma.
-  const title = await rect(box(page));
+  const title = await rect(outline(page));
   const image = await frame(page);
   expect(title.width).toBeLessThan(image.width / 2);
   await expect.poll(() => isDark(page, 0.5, 0.2)).toBe(true);
@@ -183,7 +185,7 @@ test('doble toque en un texto lo edita en la imagen', async ({ page }) => {
   await page.keyboard.press('Control+Enter');
   await expect(field).toHaveCount(0);
   await expect(box(page)).toHaveAccessibleName(/^Hola en la imagen/);
-  expect((await rect(box(page))).height).toBeCloseTo(title.height * 2, -1);
+  expect((await rect(outline(page))).height).toBeCloseTo(title.height * 2, -1);
   await expect(undo(page)).toHaveAccessibleName('Deshacer: editar texto');
 
   // Escape descarta lo escrito, y desde el teclado también se puede abrir.

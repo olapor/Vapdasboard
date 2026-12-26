@@ -1,6 +1,5 @@
-import { clipContains, evaluate, findClip } from '@framecut/core';
+import { clipContains, evaluate, findClip, framedSize, valueAt } from '@framecut/core';
 import type { Clip, ClipLayer, ProjectDocument, Track } from '@framecut/core';
-import { contain } from '@framecut/engine';
 import type { Size } from '@framecut/engine';
 import { boxContains, layerBox } from './layer-box';
 import type { LayerBox, Placement, Point } from './layer-box';
@@ -18,11 +17,11 @@ export interface CanvasLayer {
 }
 
 /** Tamaño de una capa a escala 1. */
-function layerSize({ source }: ClipLayer, document: ProjectDocument): Size | undefined {
+function layerSize({ source, framing }: ClipLayer, document: ProjectDocument): Size | undefined {
   const { settings, assets } = document;
   if (source.kind === 'text') return measureText(source.text, settings);
   const asset = assets[source.assetId];
-  return asset && 'width' in asset ? contain(asset, settings) : undefined;
+  return asset && 'width' in asset ? framedSize(asset, settings, framing) : undefined;
 }
 
 /** Lo que se ve en un instante, de abajo arriba. En una transición, el clip al que le toca ese momento. */
@@ -33,8 +32,14 @@ export function canvasLayers(document: ProjectDocument, time: number): CanvasLay
       const found = findClip(document, layer.clipId);
       const size = layerSize(layer, document);
       if (!found || !size || !clipContains(found.clip, time)) return [];
-      const { x, y, scale, rotation } = layer.transform;
-      const placement = { x, y, scale, rotation };
+      // Donde queda en reposo: si se moviera a mitad de su animación, el desvío se guardaría como suyo.
+      const { clip } = found;
+      const placement = {
+        x: valueAt(clip, 'x', time),
+        y: valueAt(clip, 'y', time),
+        scale: valueAt(clip, 'scale', time),
+        rotation: valueAt(clip, 'rotation', time),
+      };
       const boxOf = (other: Placement) => layerBox(size, other, document.settings);
       return [{ clip: found.clip, track: found.track, placement, boxOf, box: boxOf(placement) }];
     });

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { IDENTITY_TRANSFORM } from '@framecut/core';
-import { contain, effectSize, layerMatrix, orientationMatrix } from './geometry';
+import { framedSize, IDENTITY_TRANSFORM, neutralFraming } from '@framecut/core';
+import { effectSize, layerMatrix, orientationMatrix, sourceMatrix } from './geometry';
 import type { Matrix } from './geometry';
 import { breakLines } from './text-layout';
 
@@ -20,7 +20,7 @@ const pixel = (m: Matrix, x: number, y: number) => {
 
 describe('colocación', () => {
   it('encaja la imagen entera, centrada', () => {
-    const size = contain({ width: 400, height: 300 }, HD);
+    const size = framedSize({ width: 400, height: 300 }, HD, neutralFraming());
     expect(size).toEqual({ width: 1440, height: 1080 });
     const matrix = layerMatrix(size, IDENTITY_TRANSFORM, HD);
     expect(pixel(matrix, 0, 0)).toEqual([240, 0]);
@@ -49,6 +49,23 @@ describe('colocación', () => {
     [90, true, [0, 0]],
   ] as const)('deshace un giro de %i con volteo %s', (rotation, flip, corner) => {
     expect(apply(orientationMatrix(rotation, flip), 0, 0)).toEqual(corner);
+  });
+
+  it('sin encuadre no cambia la lectura, y con él lee solo lo que queda', () => {
+    for (const rotation of [0, 90, 180, 270] as const) {
+      const plain = sourceMatrix(rotation, true, neutralFraming());
+      expect(plain.map((value) => value + 0)).toEqual(
+        orientationMatrix(rotation, true).map((value) => value + 0),
+      );
+    }
+    const crop = { left: 0.25, top: 0.5, right: 0, bottom: 0.25 };
+    const cropped = sourceMatrix(0, false, { ...neutralFraming(), crop });
+    expect(apply(cropped, 0, 0)).toEqual([0.25, 0.5]);
+    expect(apply(cropped, 1, 1)).toEqual([1, 0.75]);
+    // El recorte se refiere a la imagen ya volteada: la izquierda sigue siendo la que se ve.
+    const mirrored = sourceMatrix(0, false, { ...neutralFraming(), crop, flipX: true });
+    expect(apply(mirrored, 0, 0)).toEqual([0.75, 0.5]);
+    expect(apply(mirrored, 1, 0)).toEqual([0, 0.5]);
   });
 
   it('limita la superficie de los efectos sin deformarla', () => {

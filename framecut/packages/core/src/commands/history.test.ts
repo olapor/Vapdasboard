@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../project/asset';
 import { createMediaClip, createTextClip } from '../project/clip';
 import { createProject } from '../project/create';
+import { IDENTITY_TRANSFORM, NEUTRAL_COLOR, neutralCurves } from '../frame/graph';
 import { FLICKS_PER_SECOND } from '../time';
 import {
   closeGesture,
@@ -51,7 +52,7 @@ const initial = () => {
     duration: 9 * FLICKS_PER_SECOND,
     averageFrameRate: 25,
     videoCodec: 'H.264',
-    audio: null,
+    audio: { codec: 'AAC', channels: 2, sampleRate: 48000 },
   };
   tracks[1]?.clips.push(
     { ...clip('tres', 4 * FLICKS_PER_SECOND), assetId: 'video' },
@@ -170,6 +171,41 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.setText',
     payload: { clipId: 'texto', changes: { content: 'Adiós', box: '#112233' } },
   },
+  'clips.setFraming': {
+    type: 'clips.setFraming',
+    payload: { clipId: 'uno', changes: { fit: 'cover', flipX: true }, crop: { left: 0.2 } },
+  },
+  'clips.setBlend': { type: 'clips.setBlend', payload: { clipId: 'uno', blend: 'screen' } },
+  'clips.setChroma': {
+    type: 'clips.setChroma',
+    payload: {
+      clipId: 'uno',
+      chroma: { color: '#00ff00', tolerance: 0.3, softness: 0.1, spill: 0.5 },
+    },
+  },
+  'clips.setCurve': {
+    type: 'clips.setCurve',
+    payload: {
+      clipId: 'uno',
+      channel: 'red',
+      points: [
+        { x: 0, y: 0.1 },
+        { x: 1, y: 1 },
+      ],
+    },
+  },
+  'clips.applyFilter': {
+    type: 'clips.applyFilter',
+    payload: { clipId: 'cuatro', filter: 'noir' },
+  },
+  'clips.setTextAnimation': {
+    type: 'clips.setTextAnimation',
+    payload: {
+      clipId: 'texto',
+      edge: 'in',
+      animation: { type: 'slide-up', duration: FLICKS_PER_SECOND / 5 },
+    },
+  },
   'clips.reset': { type: 'clips.reset', payload: { clipId: 'cuatro', section: 'transform' } },
   'keyframes.add': {
     type: 'keyframes.add',
@@ -188,6 +224,60 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     payload: { from: 'tres', type: 'wipe-left', duration: FLICKS_PER_SECOND / 5 },
   },
   'transitions.remove': { type: 'transitions.remove', payload: { from: 'cuatro' } },
+  'clips.trimRipple': {
+    type: 'clips.trimRipple',
+    payload: { clipId: 'tres', edge: 'end', time: 0 },
+  },
+  'clips.insertRipple': {
+    type: 'clips.insertRipple',
+    payload: {
+      trackId: 'V1',
+      clip: createMediaClip({
+        id: 'insertado',
+        assetId: 'existente',
+        start: FLICKS_PER_SECOND,
+        duration: FLICKS_PER_SECOND,
+        sourceIn: 0,
+        sourceOut: FLICKS_PER_SECOND,
+        speed: 1,
+      }),
+    },
+  },
+  'clips.removeRanges': {
+    type: 'clips.removeRanges',
+    payload: {
+      clipId: 'uno',
+      ranges: [{ start: 0, end: FLICKS_PER_SECOND / 5 }],
+      newIds: ['trozo'],
+    },
+  },
+  'clips.detachAudio': {
+    type: 'clips.detachAudio',
+    payload: { clipId: 'tres', trackId: 'A1', newId: 'sonido' },
+  },
+  'clips.closeGaps': { type: 'clips.closeGaps', payload: { trackId: 'V1' } },
+  'clips.applyLook': {
+    type: 'clips.applyLook',
+    payload: {
+      clipIds: ['uno'],
+      look: {
+        transform: { ...IDENTITY_TRANSFORM, x: 1 },
+        color: NEUTRAL_COLOR,
+        curves: neutralCurves(),
+        blend: 'normal',
+        effects: [{ type: 'grain', amount: 1 }],
+      },
+    },
+  },
+  'clips.setVolumeCurve': {
+    type: 'clips.setVolumeCurve',
+    payload: { clipId: 'tres', curve: [{ time: 0, value: 0.5, curve: 'smooth' }] },
+  },
+  'clips.setKeepPitch': {
+    type: 'clips.setKeepPitch',
+    payload: { clipId: 'tres', keepPitch: false },
+  },
+  'tracks.move': { type: 'tracks.move', payload: { trackId: 'V1', offset: 1 } },
   'tracks.add': { type: 'tracks.add', payload: { id: 'nueva', kind: 'video' } },
   'tracks.remove': { type: 'tracks.remove', payload: { trackId: 'V1' } },
   'tracks.update': {
@@ -202,7 +292,12 @@ const background = (value: string): Command => ({
 });
 
 /** Crean algo nuevo cada vez: repetirlos sí es un cambio. */
-const ALWAYS_CHANGES = new Set<CommandType>(['clips.add', 'tracks.add']);
+const ALWAYS_CHANGES = new Set<CommandType>([
+  'clips.add',
+  'tracks.add',
+  'tracks.move',
+  'clips.removeRanges',
+]);
 
 describe.each(Object.values(samples))('$type', (command) => {
   it('es reversible y repetible', () => {

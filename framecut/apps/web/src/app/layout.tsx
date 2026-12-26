@@ -1,8 +1,9 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource-variable/archivo/wdth.css';
+import '@framecut/engine/fonts.css';
 import './globals.css';
 import { getLocale, getMessages } from '@/i18n/server';
+import { cloudFeatures } from '@/server/cloud';
 import { Providers } from './providers';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -24,7 +25,9 @@ export default async function RootLayout({ children }: { children: ReactNode }) 
   return (
     <html lang={locale}>
       <body>
-        <Providers locale={locale}>{children}</Providers>
+        <Providers locale={locale} cloud={cloudFeatures()}>
+          {children}
+        </Providers>
       </body>
     </html>
   );

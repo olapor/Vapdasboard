@@ -151,7 +151,7 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
       store.setState({ status: 'running', frames: 0, total, secondsLeft: undefined }, true);
       onRunning(true);
       releaseScreen = keepScreenOn();
-      launch({ document, settings, target: chosen.target, fonts: pageFonts('Archivo Variable') });
+      launch({ document, settings, target: chosen.target, fonts: pageFonts() });
     },
     cancel() {
       if (!isRunning(store.getState())) return;

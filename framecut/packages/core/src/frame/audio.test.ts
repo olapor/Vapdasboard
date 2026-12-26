@@ -38,6 +38,7 @@ describe('volumen y fundidos', () => {
       duration: 4 * S,
       sourceIn: 0,
       speed: 1,
+      keepPitch: true,
       gain: [
         { time: 0, value: 1 },
         { time: 4 * S, value: 1 },

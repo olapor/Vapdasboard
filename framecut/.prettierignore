@@ -3,3 +3,6 @@ pnpm-lock.yaml
 *.md
 next-env.d.ts
 dist
+.open-next
+.wrangler
+docs/pendiente

@@ -4,7 +4,9 @@ import { valueAt } from '../project/keyframes';
 import type { ProjectDocument, Track } from '../project/schema';
 import { transitionWindow } from '../project/transition';
 import type { FrameRate } from '../time';
+import { neutralFraming } from './graph';
 import type { ClipLayer, FrameGraph, FrameLayer, LayerSource } from './graph';
+import { STILL, textMotion } from './text-motion';
 
 /** Qué se ve en un instante. Función pura: mismo documento y tiempo, misma imagen. */
 export function evaluate(document: ProjectDocument, time: number): FrameGraph {
@@ -42,6 +44,7 @@ function activeTransition(track: Track, time: number, rate: FrameRate) {
 function clipLayer(document: ProjectDocument, clip: Clip, time: number): ClipLayer | undefined {
   const source = layerSource(document, clip, time);
   if (!source) return undefined;
+  const motion = clip.kind === 'text' ? textMotion(clip, time) : STILL;
   const at = (property: 'x' | 'y' | 'scale' | 'rotation' | 'opacity') =>
     valueAt(clip, property, time);
   return {
@@ -49,19 +52,25 @@ function clipLayer(document: ProjectDocument, clip: Clip, time: number): ClipLay
     clipId: clip.id,
     source,
     transform: {
-      x: at('x'),
-      y: at('y'),
-      scale: at('scale'),
+      x: at('x') + motion.x,
+      y: at('y') + motion.y,
+      scale: at('scale') * motion.scale,
       rotation: at('rotation'),
-      opacity: at('opacity'),
+      opacity: at('opacity') * motion.opacity,
     },
+    framing: clip.kind === 'media' ? clip.framing : neutralFraming(),
+    chroma: clip.kind === 'media' ? clip.chroma : null,
     color: clip.color,
+    curves: clip.curves,
     effects: clip.effects,
+    blend: clip.blend,
   };
 }
 
 function layerSource(document: ProjectDocument, clip: Clip, time: number): LayerSource | undefined {
-  if (clip.kind === 'text') return { kind: 'text', text: clip.text };
+  if (clip.kind === 'text') {
+    return { kind: 'text', text: clip.text, reveal: textMotion(clip, time).reveal };
+  }
   const asset = document.assets[clip.assetId];
   if (!asset || asset.kind === 'audio') return undefined;
   if (asset.kind === 'image') return { kind: 'image', assetId: asset.id };

@@ -85,13 +85,26 @@ Usa las claves nuevas, no las antiguas `anon` y `service_role`, que Supabase est
 
 Hacen falta dos cosas distintas:
 
-- **La web** (Next.js). Vercel es lo más sencillo, pero comprueba en sus
-  [condiciones](https://vercel.com/docs/limits/fair-use-guidelines) si el plan gratuito permite un uso comercial.
+- **La web** (Next.js): **Cloudflare Workers**, plan gratuito. Los archivos se sirven sin límite de visitas; comprueba sus
+  [límites](https://developers.cloudflare.com/workers/platform/limits/): 100 000 peticiones
+  dinámicas al día y 10 ms de CPU en cada una. En el panel, **Workers & Pages → Create application → GitHub**:
+
+  | Campo | Valor |
+  | --- | --- |
+  | Nombre | `framecut` |
+  | Rama (Settings → Build → Branch control) | `claude/bold-einstein-szeyhr` |
+  | Root directory | `framecut` |
+  | Build command | `pnpm --filter @framecut/web build:cloudflare` |
+  | Deploy command | `pnpm --filter @framecut/web deploy:cloudflare` |
+
+  Si la primera compilación usa otra rama, cámbiala y sube un commit nuevo: «Retry» repite el anterior.
+
+  Las variables de la nube se ponen en el propio Worker, en **Settings → Variables and Secrets**.
 - **Un servidor de procesos**, en contenedor, que analiza cada archivo subido, borra lo que sobra y exporta vídeos.
   Necesita FFmpeg y minutos de CPU, así que no cabe en un alojamiento de páginas. Está pendiente de decidir (D4 en
   `ARCHITECTURE.md`).
 
-En el panel del alojamiento, apartado **Environment Variables**, crea las variables de las tablas de esta guía. La
+En el panel del alojamiento crea las variables de las tablas de esta guía. La
 lista completa, sin valores, está en `framecut/.env.example`. Los nombres que empiezan por `NEXT_PUBLIC_` los ve
 cualquiera: no pongas ahí ninguna secreta. Si ocurre, el servidor se niega a arrancar y dice cuál es.
 
