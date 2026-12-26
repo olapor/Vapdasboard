@@ -25,7 +25,7 @@ import { createSceneRenderer } from '../render/scene-renderer';
 import { cancelOutput, createAacEncoder } from './aac-encoder';
 import { asExportError, ExportError } from './export-error';
 import { createNv12Reader } from './nv12-reader';
-import type { Nv12Reader } from './nv12-reader';
+import type { Nv12Picture, Nv12Reader } from './nv12-reader';
 import { findVideoEncoding } from './video-encoding';
 
 export type { StreamTargetChunk } from 'mediabunny';
@@ -48,6 +48,8 @@ const CHUNK_BYTES = 4 * 1024 ** 2;
 /** Tiempo que se da al sistema para devolver la tarjeta gráfica. */
 const RESTORE_TIMEOUT = 10_000;
 const MAX_REDRAWS = 3;
+/** Fotogramas a la vez en la tarjeta gráfica. */
+const IN_FLIGHT = 3;
 const KEY_FRAME_SECONDS = 2;
 /** Etiquetas del vídeo en alta definición, las que cualquier reproductor da por supuestas. */
 const COLOR_SPACE = { primaries: 'bt709', transfer: 'bt709', matrix: 'bt709', fullRange: false };
@@ -83,7 +85,7 @@ async function writeMp4(
 
   const release: (() => unknown)[] = [];
   try {
-    const picture = createPicture(document, settings, load);
+    const picture = createPicture(document, settings, total, load);
     release.push(picture.dispose);
     const sampleFlicks = FLICKS_PER_SECOND / sampleRate;
     // El sonido dura lo mismo que la imagen, aunque el último fotograma pase del final.
@@ -125,9 +127,8 @@ async function writeMp4(
     };
 
     for (let frame = 0; frame < total; frame++) {
-      const time = framesToFlicks(frame, frameRate);
-      await mixUntil(time);
-      const sample = await picture.draw(time);
+      await mixUntil(framesToFlicks(frame, frameRate));
+      const sample = await picture.next();
       await video.add(sample);
       sample.close();
       onProgress?.(frame + 1, total);
@@ -158,8 +159,19 @@ function failOn([problem]: readonly SourceProblem[]): void {
   if (problem) throw new SourceError(problem);
 }
 
-/** Compone el proyecto y entrega cada instante listo para codificar. */
-function createPicture(document: ProjectDocument, settings: ExportSettings, load: LoadMedia) {
+/** Un fotograma ya encargado a la tarjeta gráfica, o `undefined` si es idéntico al anterior. */
+type Pending = (() => Promise<Nv12Picture>) | undefined;
+
+/**
+ * Compone el proyecto y entrega cada fotograma, en orden, listo para codificar. Va unos cuantos por
+ * delante: mientras uno se lee, la tarjeta gráfica ya trabaja en los siguientes.
+ */
+function createPicture(
+  document: ProjectDocument,
+  settings: ExportSettings,
+  total: number,
+  load: LoadMedia,
+) {
   const { width, height, frameRate } = settings;
   const canvas = new OffscreenCanvas(width, height);
   let reader: Nv12Reader | undefined;
@@ -186,16 +198,34 @@ function createPicture(document: ProjectDocument, settings: ExportSettings, load
       setTimeout(() => reject(new ExportError('graphics-lost')), RESTORE_TIMEOUT);
     });
 
-  const compose = async (time: number) => {
+  const pending: Pending[] = [];
+  /** Fotogramas ya entregados. Los siguientes `pending.length` están encargados. */
+  let delivered = 0;
+  let last: Nv12Picture | undefined;
+
+  const order = async () => {
+    const time = framesToFlicks(delivered + pending.length, frameRate);
+    const { drawn, problems } = await renderer.renderChange(document, time);
+    failOn(problems);
+    if (!drawn) return pending.push(undefined);
+    // Justo después de dibujar: el lienzo no conserva su contenido.
+    reader ??= createNv12Reader(gl, width, height);
+    return pending.push(reader.start());
+  };
+
+  const compose = async (): Promise<Nv12Picture> => {
     for (let attempt = 1; ; attempt++) {
       try {
-        failOn(await renderer.renderNext(document, time));
-        reader ??= createNv12Reader(gl, width, height);
-        return reader.read();
+        while (pending.length < IN_FLIGHT && delivered + pending.length < total) await order();
+        const picture = (await pending[0]?.()) ?? last;
+        if (!picture) throw new Error('El primer fotograma no se ha dibujado');
+        pending.shift();
+        return picture;
       } catch (error) {
-        // El fotograma se vuelve a componer entero: el codificador no ha recibido nada de él.
+        // Se vuelve a componer todo lo encargado: el codificador no ha recibido nada de ello.
         const lost = error instanceof RenderError && error.code === 'context-lost';
         if (!lost || attempt === MAX_REDRAWS) throw error;
+        pending.length = 0;
         await restored();
       }
     }
@@ -203,13 +233,14 @@ function createPicture(document: ProjectDocument, settings: ExportSettings, load
 
   return {
     dispose: renderer.dispose,
-    async draw(time: number): Promise<VideoSample> {
-      const { data, layout } = await compose(time);
-      return new VideoSample(data, {
+    async next(): Promise<VideoSample> {
+      last = await compose();
+      const time = framesToFlicks(delivered++, frameRate);
+      return new VideoSample(last.data, {
         format: 'NV12',
         codedWidth: width,
         codedHeight: height,
-        layout,
+        layout: last.layout,
         colorSpace: COLOR_SPACE as VideoColorSpaceInit,
         timestamp: time / FLICKS_PER_SECOND,
         duration: frameDuration(frameRate) / FLICKS_PER_SECOND,

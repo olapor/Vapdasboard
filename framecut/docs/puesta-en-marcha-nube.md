@@ -47,10 +47,9 @@ Activa la verificación en dos pasos en todas las cuentas.
 **Crear las tablas**
 
 4. Abre **SQL Editor** y pulsa **New query**.
-5. En GitHub, abre la carpeta `framecut/supabase/migrations`. Abre el primer archivo, copia todo su contenido, pégalo
-   en Supabase y pulsa **Run**. Debe decir _Success_.
-6. Repite con los demás archivos, **en orden, por la fecha con la que empieza el nombre**, una sola vez cada uno. Si
-   alguno da error, para y pide ayuda antes de seguir.
+5. Abre [`supabase/instalar.sql`](../supabase/instalar.sql), copia todo su contenido, pégalo en Supabase y pulsa **Run**.
+   Debe decir _Success_.
+6. Una sola vez. Si da error, no se ha cambiado nada: pide ayuda antes de seguir.
 
 **Ajustar las cuentas**, en el apartado **Authentication**:
 

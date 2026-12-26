@@ -174,6 +174,16 @@ interface Target extends Size {
   framebuffer: WebGLFramebuffer | null;
 }
 
+/** Lo que cambia en una capa con el paso del tiempo aunque su descripción sea la misma. */
+export function timeSeed({ effects }: ClipLayer, time: number): string {
+  const steps = { grain: GRAIN_STEP, glitch: GLITCH_STEP };
+  return effects
+    .map(({ type, amount }) =>
+      amount > 0 && (type === 'grain' || type === 'glitch') ? Math.floor(time / steps[type]) : '',
+    )
+    .join();
+}
+
 /** Compone un `FrameGraph` con WebGL2. Es la misma pieza en la vista previa y al exportar. */
 export function createCompositor(
   canvas: OffscreenCanvas | HTMLCanvasElement,

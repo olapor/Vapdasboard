@@ -49,7 +49,17 @@ void main() {
 
 export interface Nv12Reader {
   /** Lo que hay en el lienzo. El resultado se reutiliza en la siguiente lectura. */
-  read: () => { data: Uint8Array<ArrayBuffer>; layout: PlaneLayout[] };
+  read: () => Nv12Picture;
+  /**
+   * Empieza a leer lo que hay en el lienzo sin parar a la tarjeta gráfica, que puede ir componiendo lo
+   * siguiente. La función devuelta espera el resultado; hay que llamarlas en orden y una sola vez.
+   */
+  start: () => () => Promise<Nv12Picture>;
+}
+
+export interface Nv12Picture {
+  data: Uint8Array<ArrayBuffer>;
+  layout: PlaneLayout[];
 }
 
 /**
@@ -78,22 +88,67 @@ export function createNv12Reader(gl: Gl, width: number, height: number): Nv12Rea
     { offset: stride * height, stride },
   ];
 
+  /** Convierte lo que hay en el lienzo y lo deja listo para leerse. */
+  const convert = () => {
+    gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
+    gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, copy.framebuffer);
+    const area = [0, 0, width, height] as const;
+    gl.blitFramebuffer(...area, ...area, gl.COLOR_BUFFER_BIT, gl.NEAREST);
+
+    gl.bindFramebuffer(gl.FRAMEBUFFER, packed.framebuffer);
+    gl.viewport(0, 0, stride / 4, rows);
+    gl.blendFunc(gl.ONE, gl.ZERO);
+    gl.bindTexture(gl.TEXTURE_2D, copy.texture);
+    program.use({});
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+  };
+  const failIfLost = () => {
+    if (gl.isContextLost()) throw new RenderError('context-lost');
+  };
+  const buffers: WebGLBuffer[] = [];
+
   return {
     read() {
-      gl.bindFramebuffer(gl.READ_FRAMEBUFFER, null);
-      gl.bindFramebuffer(gl.DRAW_FRAMEBUFFER, copy.framebuffer);
-      const area = [0, 0, width, height] as const;
-      gl.blitFramebuffer(...area, ...area, gl.COLOR_BUFFER_BIT, gl.NEAREST);
-
-      gl.bindFramebuffer(gl.FRAMEBUFFER, packed.framebuffer);
-      gl.viewport(0, 0, stride / 4, rows);
-      gl.blendFunc(gl.ONE, gl.ZERO);
-      gl.bindTexture(gl.TEXTURE_2D, copy.texture);
-      program.use({});
-      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      convert();
       gl.readPixels(0, 0, stride / 4, rows, gl.RGBA, gl.UNSIGNED_BYTE, data);
-      if (gl.isContextLost()) throw new RenderError('context-lost');
+      failIfLost();
       return { data, layout };
     },
+
+    start() {
+      convert();
+      const buffer = buffers.pop() ?? createBuffer(gl, data.length);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+      gl.readPixels(0, 0, stride / 4, rows, gl.RGBA, gl.UNSIGNED_BYTE, 0);
+      gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+      const fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      failIfLost();
+      return async () => {
+        if (fence) await signaled(gl, fence);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+        gl.getBufferSubData(gl.PIXEL_PACK_BUFFER, 0, data);
+        gl.bindBuffer(gl.PIXEL_PACK_BUFFER, null);
+        gl.deleteSync(fence);
+        failIfLost();
+        buffers.push(buffer);
+        return { data, layout };
+      };
+    },
   };
+}
+
+function createBuffer(gl: Gl, size: number): WebGLBuffer {
+  const buffer = gl.createBuffer();
+  gl.bindBuffer(gl.PIXEL_PACK_BUFFER, buffer);
+  gl.bufferData(gl.PIXEL_PACK_BUFFER, size, gl.STREAM_READ);
+  return buffer;
+}
+
+/** El navegador solo actualiza el estado entre tareas, así que hay que cederle el turno. */
+async function signaled(gl: Gl, fence: WebGLSync): Promise<void> {
+  while (gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.UNSIGNALED) {
+    if (gl.isContextLost()) return;
+    await new Promise((resolve) => setTimeout(resolve, 0));
+  }
 }

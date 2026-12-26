@@ -61,10 +61,16 @@ export class TestDatabase {
     await setup.end();
 
     const owner = new pg.Pool({ host, user: 'postgres', database });
+    // El archivo que se pega en Supabase, y no las migraciones sueltas: así se prueba lo que se instala.
+    const install = readFileSync(new URL('../instalar.sql', MIGRATIONS), 'utf8');
     const files = readdirSync(MIGRATIONS).filter((name) => name.endsWith('.sql'));
-    for (const name of files.sort()) {
-      await owner.query(readFileSync(new URL(name, MIGRATIONS), 'utf8'));
+    const missing = files.filter(
+      (name) => !install.includes(readFileSync(new URL(name, MIGRATIONS), 'utf8')),
+    );
+    if (missing.length > 0) {
+      throw new Error(`Ejecuta supabase/generar-instalar.sh: falta ${missing.join()}`);
     }
+    await owner.query(install);
     const api = new pg.Pool({ host, user: 'authenticator', database, max: 20 });
     return new TestDatabase(owner, api, async () => {
       await owner.end();
