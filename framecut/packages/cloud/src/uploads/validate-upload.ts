@@ -56,7 +56,7 @@ async function download(
 ) {
   const url = storage.signDownload({ key: task.key, contentType: 'application/octet-stream' });
   const response = await fetch(url, {
-    redirect: 'error',
+    redirect: 'manual',
     signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
   });
   if (!response.ok || !response.body) {

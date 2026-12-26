@@ -1,7 +1,8 @@
 'use client';
 
+import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { Copy, Download, EllipsisVertical, PencilLine, Trash2 } from 'lucide-react';
+import { CloudOff, Copy, Download, EllipsisVertical, PencilLine, Trash2 } from 'lucide-react';
 import type { ProjectSummary } from '@/data';
 import { useLocale, useMessages } from '@/i18n';
 import { IconButton } from '@/ui/icon-button';
@@ -15,6 +16,9 @@ interface ProjectCardProps {
   onDuplicate: () => void;
   onBackup: () => void;
   onDelete: () => void;
+  /** Solo si el proyecto está en la nube. */
+  onDetach?: (() => void) | undefined;
+  cloud?: ReactNode;
 }
 
 export function ProjectCard({
@@ -23,6 +27,8 @@ export function ProjectCard({
   onDuplicate,
   onBackup,
   onDelete,
+  onDetach,
+  cloud,
 }: ProjectCardProps) {
   const locale = useLocale();
   const t = useMessages();
@@ -75,6 +81,11 @@ export function ProjectCard({
             <MenuItem onSelect={onBackup}>
               <Download className="size-4" aria-hidden="true" /> {t.backup.save}
             </MenuItem>
+            {onDetach && (
+              <MenuItem onSelect={onDetach}>
+                <CloudOff className="size-4" aria-hidden="true" /> {t.cloud.remove}
+              </MenuItem>
+            )}
             <MenuSeparator />
             <MenuItem danger onSelect={onDelete}>
               <Trash2 className="size-4" aria-hidden="true" /> {t.projects.remove}
@@ -82,6 +93,7 @@ export function ProjectCard({
           </MenuContent>
         </Menu>
       </div>
+      {cloud}
     </li>
   );
 }

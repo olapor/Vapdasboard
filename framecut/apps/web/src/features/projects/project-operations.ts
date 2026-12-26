@@ -32,10 +32,12 @@ export async function renameProject(repository: ProjectRepository, id: string, n
   if (renamed.document !== document) await repository.save(renamed.document, revision);
 }
 
+export const withSuffix = (name: string, suffix: string) =>
+  name.slice(0, MAX_NAME_LENGTH - suffix.length) + suffix;
+
 export async function copyProject(repository: ProjectRepository, id: string, suffix: string) {
   const { document } = await loadOrThrow(repository, id);
-  const name = document.name.slice(0, MAX_NAME_LENGTH - suffix.length) + suffix;
-  await repository.create(duplicateProject(document, name, context()));
+  await repository.create(duplicateProject(document, withSuffix(document.name, suffix), context()));
 }
 
 export async function backUpProject(repository: ProjectRepository, media: MediaStore, id: string) {

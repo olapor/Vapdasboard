@@ -5,15 +5,16 @@ import pg from 'pg';
 
 interface State {
   missing?: boolean;
+  onlyAccounts?: boolean;
   postgresPort: number;
   supabaseUrl: string;
 }
 
-const control = async (baseURL: string, query = '') => {
+const control = async (baseURL: string, path = '/') => {
   const url = new URL(baseURL);
   url.port = String(Number(url.port) + 1);
   url.hostname = '127.0.0.1';
-  return (await fetch(new URL(`/${query}`, url))).json();
+  return (await fetch(new URL(path, url))).json();
 };
 
 export class Cloud {
@@ -21,6 +22,10 @@ export class Cloud {
     private readonly baseURL: string,
     private readonly state: State,
   ) {}
+
+  get onlyAccounts(): boolean {
+    return this.state.onlyAccounts === true;
+  }
 
   readonly supabaseUrl = () => this.state.supabaseUrl;
 
@@ -41,10 +46,15 @@ export class Cloud {
   }
 
   async mail(to: string): Promise<{ count: number; text?: string }> {
-    return (await control(this.baseURL, `?correo=${encodeURIComponent(to)}`)) as {
+    return (await control(this.baseURL, `/correo?correo=${encodeURIComponent(to)}`)) as {
       count: number;
       text?: string;
     };
+  }
+
+  /** Claves de los objetos que hay en el almacén. */
+  async objects(): Promise<string[]> {
+    return (await control(this.baseURL, '/bucket')) as string[];
   }
 
   /** Enlace del último correo, cuando haya llegado el número `count`. */
