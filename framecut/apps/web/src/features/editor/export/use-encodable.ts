@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { findVideoEncoding } from '@framecut/engine';
+import { canEncodeVideo } from '@framecut/engine';
 import type { ExportSettings } from '@framecut/core';
 
 type VideoSettings = Pick<ExportSettings, 'width' | 'height' | 'frameRate' | 'videoBitrate'>;
@@ -11,8 +11,8 @@ export function useEncodable(list: readonly VideoSettings[]): readonly boolean[]
   useEffect(() => {
     let current = true;
     const settings = JSON.parse(key) as VideoSettings[];
-    void Promise.all(settings.map(findVideoEncoding)).then((found) => {
-      if (current) setAnswer({ key, encodable: found.map((item) => item !== undefined) });
+    void Promise.all(settings.map(canEncodeVideo)).then((encodable) => {
+      if (current) setAnswer({ key, encodable });
     });
     return () => {
       current = false;

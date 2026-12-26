@@ -6,7 +6,12 @@ export interface VideoEncoding {
   /** Cadena completa, con perfil y nivel. */
   codec: string;
   bitrateMode: 'variable' | 'constant';
+  /** El chip de vídeo es muchas veces más rápido que el procesador. */
+  hardwareAcceleration: 'prefer-hardware' | 'no-preference';
 }
+
+/** Cuánto se espera a que el chip de vídeo codifique la imagen de prueba. */
+const TRIAL_TIMEOUT = 3_000;
 
 /** Tabla A-1 de H.264: nivel, macrobloques por segundo, macrobloques por imagen y kbit/s. */
 const LEVELS = [
@@ -48,29 +53,81 @@ export function h264Codecs(settings: VideoSettings): string[] {
   return PROFILES.map((profile) => `avc1.${profile}${level.toString(16).padStart(2, '0')}`);
 }
 
-/** Cómo codificar en este dispositivo lo que se pide, o `undefined` si no puede. */
+const encoderConfig = (settings: VideoSettings, encoding: VideoEncoding): VideoEncoderConfig => ({
+  ...encoding,
+  width: settings.width,
+  height: settings.height,
+  bitrate: settings.videoBitrate,
+  framerate: settings.frameRate.num / settings.frameRate.den,
+  avc: { format: 'avc' },
+});
+
+const isSupported = (config: VideoEncoderConfig) =>
+  VideoEncoder.isConfigSupported(config).then(
+    (support) => support.supported === true,
+    () => false,
+  );
+
+/** Si se puede exportar así, sin gastar tiempo en decidir cómo. */
+export async function canEncodeVideo(settings: VideoSettings): Promise<boolean> {
+  if (typeof VideoEncoder === 'undefined') return false;
+  for (const codec of h264Codecs(settings)) {
+    for (const bitrateMode of ['variable', 'constant'] as const) {
+      const encoding = { codec, bitrateMode, hardwareAcceleration: 'no-preference' } as const;
+      if (await isSupported(encoderConfig(settings, encoding))) return true;
+    }
+  }
+  return false;
+}
+
+/**
+ * Cómo codificar en este dispositivo lo que se pide, o `undefined` si no puede. Primero el chip de
+ * vídeo, con cualquier perfil. Si no lo hay o no responde, lo que elija el navegador.
+ */
 export async function findVideoEncoding(
   settings: VideoSettings,
 ): Promise<VideoEncoding | undefined> {
   if (typeof VideoEncoder === 'undefined') return undefined;
-  const { width, height, frameRate, videoBitrate: bitrate } = settings;
-  for (const codec of h264Codecs(settings)) {
-    for (const bitrateMode of ['variable', 'constant'] as const) {
-      const config: VideoEncoderConfig = {
-        codec,
-        width,
-        height,
-        bitrate,
-        bitrateMode,
-        framerate: frameRate.num / frameRate.den,
-        avc: { format: 'avc' },
-      };
-      const supported = await VideoEncoder.isConfigSupported(config).then(
-        (support) => support.supported === true,
-        () => false,
-      );
-      if (supported) return { codec, bitrateMode };
+  for (const hardwareAcceleration of ['prefer-hardware', 'no-preference'] as const) {
+    for (const codec of h264Codecs(settings)) {
+      for (const bitrateMode of ['variable', 'constant'] as const) {
+        const encoding = { codec, bitrateMode, hardwareAcceleration };
+        const config = encoderConfig(settings, encoding);
+        if (!(await isSupported(config))) continue;
+        // Hay controladores que dicen que sí y fallan al empezar, con el archivo ya a medias.
+        if (hardwareAcceleration === 'prefer-hardware' && !(await encodes(config))) continue;
+        return encoding;
+      }
     }
   }
   return undefined;
+}
+
+/** Codifica una imagen negra con el mismo formato que la exportación. */
+async function encodes(config: VideoEncoderConfig): Promise<boolean> {
+  const { width, height } = config;
+  let chunks = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const encoder = new VideoEncoder({ output: () => chunks++, error: () => undefined });
+  try {
+    encoder.configure(config);
+    const frame = new VideoFrame(new Uint8Array((width * height * 3) / 2), {
+      format: 'NV12',
+      codedWidth: width,
+      codedHeight: height,
+      timestamp: 0,
+    });
+    encoder.encode(frame, { keyFrame: true });
+    frame.close();
+    const late = new Promise<never>((_, reject) => {
+      timer = setTimeout(() => reject(new Error('El chip de vídeo no responde')), TRIAL_TIMEOUT);
+    });
+    await Promise.race([encoder.flush(), late]);
+    return chunks > 0;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+    if (encoder.state !== 'closed') encoder.close();
+  }
 }

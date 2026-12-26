@@ -100,6 +100,7 @@ async function writeMp4(
       fullCodecString: encoding.codec,
       quality: new Quality({ bitrate: videoBitrate, bitrateMode: encoding.bitrateMode }),
       keyFrameInterval: KEY_FRAME_SECONDS,
+      hardwareAcceleration: encoding.hardwareAcceleration,
     });
     const output = new Output({
       format: new Mp4OutputFormat({ fastStart: 'reserve' }),
