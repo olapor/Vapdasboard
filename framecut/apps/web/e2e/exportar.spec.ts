@@ -444,3 +444,29 @@ test('con el dedo: se comparte, cabe a 390 px y todo mide al menos 44 px', async
     'Monitor.mp4 true',
   ]);
 });
+
+test('avisa si el navegador no usa la tarjeta gráfica', async ({ page }) => {
+  onlyDesktop();
+  await page.addInitScript(() => {
+    const read = WebGL2RenderingContext.prototype.getParameter;
+    WebGL2RenderingContext.prototype.getParameter = function (name: number) {
+      const forced = localStorage.getItem('grafica');
+      // UNMASKED_RENDERER_WEBGL
+      return name === 0x9246 && forced ? forced : (Reflect.apply(read, this, [name]) as unknown);
+    };
+  });
+  const note = dialog(page).getByText('no está usando la tarjeta gráfica');
+  await withClips(page, 'h264-aac.mp4');
+  for (const [name, count] of [
+    ['ANGLE (Google, Vulkan (SwiftShader Device))', 1],
+    ['ANGLE (NVIDIA, GeForce RTX 3060 Direct3D11)', 0],
+  ] as const) {
+    await page.evaluate((value) => localStorage.setItem('grafica', value), name);
+    await exportButton(page).click();
+    await expect(dialog(page)).toBeVisible();
+    await expect(note).toHaveCount(count);
+    await expectAccessible(page);
+    await page.keyboard.press('Escape');
+    await expect(dialog(page)).toBeHidden();
+  }
+});

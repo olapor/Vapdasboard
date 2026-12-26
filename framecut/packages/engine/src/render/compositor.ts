@@ -236,6 +236,16 @@ export function createCompositor(
   };
 }
 
+/** Si el navegador dibuja con la tarjeta gráfica. Sin ella funciona igual, pero mucho más despacio. */
+export function hasGraphicsCard(): boolean {
+  const gl = new OffscreenCanvas(1, 1).getContext('webgl2') as Gl | null;
+  if (!gl) return false;
+  const found = !isSoftware(gl);
+  // Los navegadores limitan cuántos contextos puede haber a la vez.
+  gl.getExtension('WEBGL_lose_context')?.loseContext();
+  return found;
+}
+
 function isSoftware(gl: Gl): boolean {
   const info = gl.getExtension('WEBGL_debug_renderer_info');
   const name = String(gl.getParameter(info ? info.UNMASKED_RENDERER_WEBGL : gl.RENDERER));

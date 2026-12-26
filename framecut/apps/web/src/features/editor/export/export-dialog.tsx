@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useStore } from 'zustand';
 import { projectDuration } from '@framecut/core';
+import { hasGraphicsCard } from '@framecut/engine';
 import { useMessages } from '@/i18n';
 import { Dialog } from '@/ui/dialog';
 import { Segmented } from '@/ui/segmented';
@@ -12,6 +13,15 @@ import type { ExportJob } from './export.worker';
 import { GifForm } from './gif-form';
 import type { GifChoice } from './gif-form';
 import { ExportDone, ExportFailed, ExportRunning } from './export-status';
+
+/** Se mira al abrir la ventana: cambiarlo exige reiniciar el navegador. */
+function GraphicsNote() {
+  const t = useMessages();
+  const [found] = useState(hasGraphicsCard);
+  return found ? null : (
+    <p className="rounded-ctl bg-raised px-3 py-2.5">{t.export.noGraphicsCard}</p>
+  );
+}
 
 interface ExportDialogProps {
   open: boolean;
@@ -66,6 +76,7 @@ export function ExportDialog({ open, onOpenChange }: ExportDialogProps) {
               ]}
               onChange={setFormat}
             />
+            <GraphicsNote />
             {format === 'gif' ? (
               <GifForm
                 choice={gif}

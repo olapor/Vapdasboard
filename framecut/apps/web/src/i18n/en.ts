@@ -1050,6 +1050,8 @@ export const en: Messages = {
     format: 'Format',
     moreFrames: (fps: string) =>
       `This project runs at ${fps}. More frames take longer and weigh more, and only show if your videos already have them.`,
+    noGraphicsCard:
+      'This browser isn’t using the graphics card, so this will take much longer. In Chrome or Edge: Settings → System → turn on graphics acceleration and restart the browser.',
     localNote: 'The video is created on this device. Your files are not sent anywhere.',
     progress: 'Export progress',
     frames: (done: string, total: string) => `${done} of ${total} frames`,

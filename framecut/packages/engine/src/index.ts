@@ -24,6 +24,7 @@ export type { Size } from './render/geometry';
 export { letterSpacing, textBlockSize, TEXT_LAYOUT_HEIGHT } from './render/text-box';
 export { createSceneRenderer } from './render/scene-renderer';
 export type { SceneRenderer, SceneRendererOptions } from './render/scene-renderer';
+export { hasGraphicsCard } from './render/compositor';
 export { exportMp4 } from './export/export-mp4';
 export type { ExportMp4Options, StreamTargetChunk } from './export/export-mp4';
 export { exportGif } from './export/gif/export-gif';
