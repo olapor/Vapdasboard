@@ -107,3 +107,34 @@ test('las plantillas de título crean textos con estilo y animación', async ({ 
   await page.getByRole('button', { name: 'Quitar animación' }).click();
   await expect(page.getByLabel('Entrada', { exact: true })).toHaveValue('');
 });
+
+test('el monitor dibuja cada tipo de letra propio, y no uno del sistema', async ({
+  page,
+}, info) => {
+  test.skip(info.project.name !== 'escritorio', 'No depende del tamaño de pantalla');
+  test.setTimeout(60_000);
+  const failures: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') failures.push(message.text());
+  });
+  await withClips(page, 'naranja.png');
+  await page.getByRole('button', { name: 'Texto', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Título', exact: true }).click();
+  await page.getByLabel('Contenido').fill('Rgam');
+  await page.getByRole('textbox', { name: 'Tamaño (%)' }).fill('40');
+  await page.getByRole('textbox', { name: 'Tamaño (%)' }).press('Enter');
+  const picture = () =>
+    page
+      .locator('[data-editor-panel="monitor"] canvas')
+      .evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const seen = new Set<string>();
+  const fonts = await page.getByLabel('Tipo de letra').locator('option').count();
+  for (let index = 0; index < fonts; index++) {
+    await page.getByLabel('Tipo de letra').selectOption({ index });
+    // Una letra que no se carga cae en la del sistema, y varias saldrían iguales.
+    await expect.poll(async () => seen.has(await picture()), `letra ${index}`).toBe(false);
+    seen.add(await picture());
+  }
+  expect(seen.size).toBe(14);
+  expect(failures).toEqual([]);
+});

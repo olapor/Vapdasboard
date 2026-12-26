@@ -6,7 +6,7 @@ import { build } from 'vite';
 import { FIXTURES } from './documents';
 import { SANDBOX } from './render-helpers';
 
-const FONTS = join(import.meta.dirname, '../node_modules/@fontsource-variable/archivo');
+const ENGINE = join(import.meta.dirname, '../../../packages/engine');
 const HARNESS = join(import.meta.dirname, '../../web/e2e/harness/page.ts');
 
 /** La parte que se usa del banco. Sus tipos son de navegador y aquí no se pueden importar. */
@@ -53,14 +53,23 @@ export async function engineFrames(
     });
     await page.route('http://localhost/fuentes/**', async (route) => {
       const path = new URL(route.request().url()).pathname.replace('/fuentes/', '');
+      if (path === 'todas.css') {
+        // Sin compilador que las resuelva, las rutas de los paquetes se apuntan a esta misma dirección.
+        const sheet = await readFile(join(ENGINE, 'src/fonts.css'), 'utf8');
+        await route.fulfill({
+          body: sheet.replaceAll("@import '", "@import '/fuentes/"),
+          contentType: 'text/css',
+        });
+        return;
+      }
       await route.fulfill({
-        body: await readFile(join(FONTS, path)),
+        body: await readFile(join(ENGINE, 'node_modules', path)),
         contentType: path.endsWith('.css') ? 'text/css' : 'font/woff2',
       });
     });
     await page.goto('http://localhost/banco');
     // El banco no trae las fuentes de la aplicación.
-    await page.addStyleTag({ url: '/fuentes/wdth.css' });
+    await page.addStyleTag({ url: '/fuentes/todas.css' });
     await page.evaluate('Promise.all([...document.fonts].map((font) => font.load()))');
     await page.addScriptTag({ content: code });
     const { pictures, problems } = await page.evaluate(
