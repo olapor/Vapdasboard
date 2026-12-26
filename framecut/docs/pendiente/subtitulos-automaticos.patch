@@ -1,0 +1,2304 @@
+diff --git a/framecut/apps/web/e2e/automaticos.spec.ts b/framecut/apps/web/e2e/automaticos.spec.ts
+new file mode 100644
+index 0000000..3d5fec9
+--- /dev/null
++++ b/framecut/apps/web/e2e/automaticos.spec.ts
+@@ -0,0 +1,94 @@
++import { expect, test } from '@playwright/test';
++import type { Page } from '@playwright/test';
++import { createProject, expectAccessible, importFiles, openTab } from './helpers';
++
++const MODEL = 'https://huggingface.co/**';
++
++async function openDialog(page: Page) {
++  await openTab(page, 'Subtítulos');
++  await page.getByRole('button', { name: 'Subtítulos automáticos', exact: true }).click();
++  return page.getByRole('dialog', { name: 'Subtítulos automáticos' });
++}
++
++async function projectWithVoice(page: Page) {
++  await createProject(page, 'Entrevista');
++  await openTab(page, 'Medios');
++  await importFiles(page, 'voz.mp3');
++  await page.getByRole('button', { name: 'Añadir voz.mp3 a la timeline' }).click();
++}
++
++test('avisa de la descarga, y se cancela o se repite si falla', async ({ page }) => {
++  await createProject(page, 'Mudo');
++  let dialog = await openDialog(page);
++  await expect(dialog.getByText('no hay nada que suene')).toBeVisible();
++  await expect(dialog.getByRole('button', { name: /^Descargar/ })).toBeDisabled();
++
++  await page.goto('/');
++  await projectWithVoice(page);
++  const asked: string[] = [];
++  await page.route(MODEL, (route) => {
++    asked.push(route.request().url());
++    return route.abort();
++  });
++  dialog = await openDialog(page);
++  await expect(dialog.getByText('94 MB de huggingface.co')).toBeVisible();
++  await expect(dialog.getByLabel('Idioma en el que se habla')).toHaveValue('es');
++  await expectAccessible(page);
++  // Hasta que no se pide, no se descarga nada.
++  expect(asked).toEqual([]);
++  await dialog.getByRole('button', { name: 'Descargar 94 MB y empezar' }).click();
++  await expect(page.getByText('No se ha podido descargar el modelo de voz')).toBeVisible();
++  expect(asked.length).toBeGreaterThan(0);
++  await page.getByRole('button', { name: 'Descartar el aviso' }).click();
++
++  await page.unroute(MODEL);
++  await page.route(MODEL, () => undefined); // No contesta nunca.
++  dialog = await openDialog(page);
++  await dialog.getByRole('button', { name: /^Descargar/ }).click();
++  await expect(page.getByRole('progressbar', { name: /subtítulos automáticos/ })).toBeVisible();
++  await expectAccessible(page);
++  await page.getByRole('button', { name: 'Cancelar subtítulos automáticos' }).click();
++  await expect(page.getByRole('progressbar')).toHaveCount(0);
++  await expect(page.getByText('Este proyecto no tiene subtítulos')).toBeVisible();
++});
++
++test('escribe lo que se oye con el modelo de verdad, y luego sin conexión', async ({
++  page,
++  context,
++}) => {
++  test.skip(!process.env.CON_MODELO, 'Descarga 94 MB: se pide con CON_MODELO=1');
++  test.setTimeout(300_000);
++  context.on('requestfailed', (r) => console.log('MAL', r.url(), r.failure()?.errorText));
++  context.on('requestfinished', (r) => { if (/hugg|hf|wasm/.test(r.url())) console.log('BIEN', r.url().slice(0, 120)); });
++  context.on('request', (r) => { if (/hugg|hf|wasm/.test(r.url())) console.log('PIDE', r.url().slice(0, 120)); });
++  page.on('console', (m) => console.log('NAV', m.text().slice(0, 600)));
++  await projectWithVoice(page);
++  let dialog = await openDialog(page);
++  await dialog.getByRole('button', { name: /^Descargar/ }).click();
++  const notice = page.getByText(/^Subtítulos automáticos: \d+ subtítulos en la pista/);
++  await expect(notice).toBeVisible({ timeout: 40_000 });
++  const read = async () => {
++    const fields = page.getByRole('textbox', { name: /^Texto del subtítulo/ });
++    return Promise.all((await fields.all()).map((field) => field.inputValue()));
++  };
++  const first = await read();
++  console.log(first);
++  expect(first.join(' ').toLowerCase()).toContain('arco');
++  // El sonido empieza tras tres segundos de silencio.
++  const start = page.getByRole('textbox', { name: 'Entrada del subtítulo 1', exact: true });
++  await expect(start).toHaveValue(/^00:00:0[23]:/);
++
++  await page.getByRole('button', { name: 'Descartar el aviso' }).click();
++  await page.getByRole('button', { name: /^Deshacer/ }).click();
++  await expect(page.getByText('Este proyecto no tiene subtítulos')).toBeVisible();
++  await context.setOffline(true);
++  dialog = await openDialog(page);
++  await expect(dialog.getByText('ya está descargado')).toBeVisible();
++  await dialog.getByRole('button', { name: 'Empezar' }).click();
++  await expect(notice).toBeVisible({ timeout: 100_000 });
++  expect(await read()).toEqual(first);
++
++  dialog = await openDialog(page);
++  await dialog.getByRole('button', { name: 'Borrar el modelo (94 MB)' }).click();
++  await expect(dialog.getByRole('button', { name: /^Descargar/ })).toBeVisible();
++});
+diff --git a/framecut/apps/web/e2e/fixtures/voz.mp3 b/framecut/apps/web/e2e/fixtures/voz.mp3
+new file mode 100644
+index 0000000000000000000000000000000000000000..5b57dbc969556a93c2b58e6e0b0bd7427fe98edb
+GIT binary patch
+literal 68459
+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
+Qs;a80s;a80s;a80s+erl%>V!Z
+
+literal 0
+HcmV?d00001
+
+diff --git a/framecut/apps/web/next.config.ts b/framecut/apps/web/next.config.ts
+index e180ca7..1cc7c70 100644
+--- a/framecut/apps/web/next.config.ts
++++ b/framecut/apps/web/next.config.ts
+@@ -18,6 +18,12 @@ const securityHeaders = [
+ const nextConfig: NextConfig = {
+   poweredByHeader: false,
+   transpilePackages: ['@framecut/core'],
++  turbopack: {
++    resolveAlias: {
++      // Los subtítulos automáticos solo usan el procesador. El motor con WebGPU pesa el doble.
++      'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
++    },
++  },
+   experimental: {
+     // Al fundir módulos, Turbopack repite los de mediabunny en varios trozos. Sus clases quedan
+     // duplicadas, sus `instanceof` fallan y ningún vídeo se puede leer.
+diff --git a/framecut/apps/web/package.json b/framecut/apps/web/package.json
+index a526d0a..e95aced 100644
+--- a/framecut/apps/web/package.json
++++ b/framecut/apps/web/package.json
+@@ -16,9 +16,11 @@
+     "@fontsource-variable/archivo": "^6.0.0",
+     "@framecut/core": "workspace:*",
+     "@framecut/engine": "workspace:*",
++    "@huggingface/transformers": "4.3.2",
+     "idb": "^8.0.4",
+     "lucide-react": "^1.96.0",
+     "next": "^16.5.3",
++    "onnxruntime-web": "1.31.0-dev.20260914-8d85527a0",
+     "radix-ui": "^1.9.1",
+     "react": "^19.3.1",
+     "react-dom": "^19.3.1",
+diff --git a/framecut/apps/web/scripts/service-worker.mjs b/framecut/apps/web/scripts/service-worker.mjs
+index 5c8c5ee..63463fb 100644
+--- a/framecut/apps/web/scripts/service-worker.mjs
++++ b/framecut/apps/web/scripts/service-worker.mjs
+@@ -7,7 +7,8 @@ const root = path.join(import.meta.dirname, '..');
+ const build = path.join(root, '.next');
+ 
+ const assets = readdirSync(path.join(build, 'static'), { recursive: true, withFileTypes: true })
+-  .filter((entry) => entry.isFile() && !entry.name.endsWith('.map'))
++  // El motor de los subtítulos automáticos pesa mucho: lo descarga y lo guarda quien los pide.
++  .filter((entry) => entry.isFile() && !/\.(map|wasm)$/.test(entry.name))
+   .map((entry) => path.relative(build, path.join(entry.parentPath, entry.name)))
+   .map((file) => `/_next/${file.split(path.sep).join('/')}`)
+   .sort();
+diff --git a/framecut/apps/web/src/features/editor/captions/auto-captions-dialog.tsx b/framecut/apps/web/src/features/editor/captions/auto-captions-dialog.tsx
+new file mode 100644
+index 0000000..ea9cabf
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/captions/auto-captions-dialog.tsx
+@@ -0,0 +1,104 @@
++import { useEffect, useState } from 'react';
++import { useStore } from 'zustand';
++import { audioSegments } from '@framecut/core';
++import { useLocale, useMessages } from '@/i18n';
++import { Button } from '@/ui/button';
++import { Dialog } from '@/ui/dialog';
++import { Field } from '@/ui/field';
++import { formatBytes } from '../media/format';
++import { useDocument, useSession } from '../session/session-context';
++import {
++  isSpeechModelSaved,
++  removeSpeechModel,
++  SPEECH_BYTES,
++  SPEECH_LANGUAGES,
++} from './speech-model';
++import type { SpeechLanguage } from './speech-model';
++import { isTranscribing } from './transcriber';
++
++interface AutoCaptionsDialogProps {
++  open: boolean;
++  onClose: () => void;
++}
++
++export function AutoCaptionsDialog({ open, onClose }: AutoCaptionsDialogProps) {
++  const t = useMessages();
++  return (
++    <Dialog open={open} onOpenChange={onClose} title={t.captions.auto.open}>
++      <Choices onClose={onClose} />
++    </Dialog>
++  );
++}
++
++function Choices({ onClose }: { onClose: () => void }) {
++  const { auto } = useMessages().captions;
++  const locale = useLocale();
++  const { transcriber } = useSession();
++  const busy = useStore(transcriber.store, isTranscribing);
++  const silent = useDocument((document) => audioSegments(document).length === 0);
++  const [language, setLanguage] = useState<SpeechLanguage>(locale);
++  /** `undefined` mientras se mira. */
++  const [saved, setSaved] = useState<boolean>();
++  useEffect(() => {
++    let current = true;
++    void isSpeechModelSaved()
++      .catch(() => false)
++      .then((found) => {
++        if (current) setSaved(found);
++      });
++    return () => {
++      current = false;
++    };
++  }, []);
++
++  const names = new Intl.DisplayNames(locale, { type: 'language' });
++  const size = formatBytes(SPEECH_BYTES, locale);
++  const problem = busy ? auto.busy : silent ? auto.noSound : undefined;
++  return (
++    <div className="flex flex-col gap-4">
++      <p>{auto.intro}</p>
++      <Field label={auto.language}>
++        {(id) => (
++          <select
++            id={id}
++            className="field"
++            value={language}
++            onChange={(event) => setLanguage(event.target.value as SpeechLanguage)}
++          >
++            {SPEECH_LANGUAGES.map((code) => (
++              <option key={code} value={code}>
++                {names.of(code)}
++              </option>
++            ))}
++          </select>
++        )}
++      </Field>
++      <div className="flex flex-col gap-2 text-muted">
++        <p>{auto.privacy}</p>
++        {saved !== undefined && <p>{saved ? auto.ready : auto.download(size)}</p>}
++        <p>{auto.advice}</p>
++      </div>
++      {problem && <p role="alert">{problem}</p>}
++      <div className="flex flex-wrap justify-end gap-2">
++        {saved && !busy && (
++          <Button
++            variant="secondary"
++            className="mr-auto"
++            onClick={() => void removeSpeechModel().then(() => setSaved(false), console.error)}
++          >
++            {auto.removeModel(size)}
++          </Button>
++        )}
++        <Button
++          disabled={problem !== undefined || saved === undefined}
++          onClick={() => {
++            transcriber.start(language, auto.name);
++            onClose();
++          }}
++        >
++          {saved === false ? auto.downloadAndStart(size) : auto.start}
++        </Button>
++      </div>
++    </div>
++  );
++}
+diff --git a/framecut/apps/web/src/features/editor/captions/auto-captions-status.tsx b/framecut/apps/web/src/features/editor/captions/auto-captions-status.tsx
+new file mode 100644
+index 0000000..a46dc26
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/captions/auto-captions-status.tsx
+@@ -0,0 +1,69 @@
++import { X } from 'lucide-react';
++import { useStore } from 'zustand';
++import { secondsToFlicks } from '@framecut/core';
++import { useLocale, useMessages } from '@/i18n';
++import { IconButton } from '@/ui/icon-button';
++import { Progress } from '@/ui/progress';
++import { formatPercent } from '../export/export-status';
++import { formatBytes, formatDuration } from '../media/format';
++import { useSession } from '../session/session-context';
++
++/** Cómo van los subtítulos automáticos. No tapa nada: mientras tanto se puede seguir editando. */
++export function AutoCaptionsStatus() {
++  const t = useMessages();
++  const locale = useLocale();
++  const { auto, dismiss } = t.captions;
++  const { transcriber } = useSession();
++  const state = useStore(transcriber.store);
++  if (state.status === 'idle') return null;
++
++  const row =
++    'flex w-full shrink-0 items-start gap-1 rounded-ctl bg-raised py-1 pr-1 pl-3 text-left';
++  if (state.status === 'failed') {
++    return (
++      <div className={row}>
++        <p role="alert" className="min-w-0 grow py-1.5 text-danger">
++          {auto.errors[state.code]}
++        </p>
++        <IconButton label={dismiss} onClick={transcriber.dismiss}>
++          <X className="size-4" aria-hidden="true" />
++        </IconButton>
++      </div>
++    );
++  }
++
++  const describe = (): [string, number] => {
++    switch (state.status) {
++      case 'preparing':
++        return [auto.preparing, 0];
++      case 'downloading': {
++        const [done, total] = [state.loaded, state.total].map((n) => formatBytes(n, locale));
++        return [auto.downloading(done ?? '', total ?? ''), state.loaded / state.total];
++      }
++      case 'listening':
++        return [auto.listening, state.done / state.total];
++    }
++  };
++  const [text, value] = describe();
++  const left = state.status === 'listening' ? state.secondsLeft : undefined;
++  return (
++    <div className={row}>
++      <div className="flex min-w-0 grow flex-col gap-1.5 py-1.5">
++        <p className="tabular-nums">{text}</p>
++        <Progress
++          label={auto.progress}
++          value={value}
++          text={`${text}. ${formatPercent(value, locale)}`}
++        />
++        {left !== undefined && (
++          <p className="text-xs text-muted tabular-nums">
++            {t.export.timeLeft(formatDuration(secondsToFlicks(left)))}
++          </p>
++        )}
++      </div>
++      <IconButton label={auto.cancel} onClick={transcriber.cancel}>
++        <X className="size-4" aria-hidden="true" />
++      </IconButton>
++    </div>
++  );
++}
+diff --git a/framecut/apps/web/src/features/editor/captions/speech-model.ts b/framecut/apps/web/src/features/editor/captions/speech-model.ts
+new file mode 100644
+index 0000000..f066c82
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/captions/speech-model.ts
+@@ -0,0 +1,29 @@
++/**
++ * Whisper base cuantizado, con licencia Apache 2.0. Va fijado a una versión: si publicaran otra, ni cambiarían
++ * los resultados ni habría que descargarlo de nuevo.
++ */
++export const SPEECH_MODEL = 'onnx-community/whisper-base';
++export const SPEECH_MODEL_REVISION = '27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c';
++
++/** Dónde se guardan el modelo y el motor. Sin el prefijo de la aplicación, para que no se borre con ella. */
++export const SPEECH_CACHE = 'framecut-voz-1';
++
++/** Modelo, vocabulario y motor. */
++export const SPEECH_BYTES = 94_000_000;
++
++/** Idiomas en los que este tamaño de modelo da un resultado aprovechable. */
++export const SPEECH_LANGUAGES = [
++  ...['es', 'en', 'ca', 'gl', 'pt', 'fr', 'it', 'de', 'nl', 'pl', 'ro', 'sv', 'ru', 'uk', 'tr'],
++  ...['ar', 'hi', 'id', 'zh', 'ja', 'ko'],
++] as const;
++export type SpeechLanguage = (typeof SPEECH_LANGUAGES)[number];
++
++/** Se apunta al terminar la descarga: con ella a medias no hay nada que usar. */
++export const SPEECH_READY = '/modelo-de-voz-completo';
++
++export async function isSpeechModelSaved(): Promise<boolean> {
++  if (!('caches' in window) || !(await caches.has(SPEECH_CACHE))) return false;
++  return (await (await caches.open(SPEECH_CACHE)).match(SPEECH_READY)) !== undefined;
++}
++
++export const removeSpeechModel = () => caches.delete(SPEECH_CACHE);
+diff --git a/framecut/apps/web/src/features/editor/captions/subtitle-importer.ts b/framecut/apps/web/src/features/editor/captions/subtitle-importer.ts
+index 5fd8a0b..a1d27c6 100644
+--- a/framecut/apps/web/src/features/editor/captions/subtitle-importer.ts
++++ b/framecut/apps/web/src/features/editor/captions/subtitle-importer.ts
+@@ -1,7 +1,7 @@
+ import { createStore } from 'zustand/vanilla';
+ import type { StoreApi } from 'zustand/vanilla';
+ import { parseSubtitles, subtitleClips } from '@framecut/core';
+-import type { Command, ExecuteOptions, ProjectDocument } from '@framecut/core';
++import type { Command, Cue, ExecuteOptions, ProjectDocument } from '@framecut/core';
+ import { decodeSubtitles } from './decode-subtitles';
+ 
+ export type SubtitleNotice =
+@@ -18,6 +18,8 @@ export interface SubtitleImporter {
+   /** Resultado de los últimos archivos añadidos. */
+   store: StoreApi<{ notices: readonly SubtitleNotice[] }>;
+   add: (files: readonly File[]) => Promise<void>;
++  /** Coloca subtítulos que no vienen de un archivo. `false` si no hay ninguno. */
++  place: (name: string, cues: readonly Cue[]) => boolean;
+   dismiss: () => void;
+ }
+ 
+@@ -33,12 +35,16 @@ export function createSubtitleImporter({
+   const store = createStore<{ notices: readonly SubtitleNotice[] }>(() => ({ notices: [] }));
+   const createId = () => crypto.randomUUID();
+ 
+-  const place = async (file: File): Promise<SubtitleNotice> => {
++  const read = async (file: File): Promise<SubtitleNotice> => {
+     const { name } = file;
+     if (file.size > MAX_BYTES) return { status: 'failed', name };
+     const { cues, discarded } = parseSubtitles(
+       decodeSubtitles(new Uint8Array(await file.arrayBuffer())),
+     );
++    return place(name, cues, discarded);
++  };
++
++  const place = (name: string, cues: readonly Cue[], discarded = 0): SubtitleNotice => {
+     const clips = subtitleClips(cues, document().settings.frameRate, createId);
+     const [first] = clips;
+     if (!first) return { status: 'failed', name };
+@@ -61,7 +67,7 @@ export function createSubtitleImporter({
+       const notices: SubtitleNotice[] = [];
+       for (const file of files) {
+         notices.push(
+-          await place(file).catch((error: unknown) => {
++          await read(file).catch((error: unknown) => {
+             console.error(error);
+             return { status: 'failed' as const, name: file.name };
+           }),
+@@ -69,6 +75,12 @@ export function createSubtitleImporter({
+       }
+       store.setState({ notices });
+     },
++    place(name, cues) {
++      const notice = place(name, cues);
++      if (notice.status === 'failed') return false;
++      store.setState({ notices: [notice] });
++      return true;
++    },
+     dismiss: () => store.setState({ notices: [] }),
+   };
+ }
+diff --git a/framecut/apps/web/src/features/editor/captions/transcribe.worker.ts b/framecut/apps/web/src/features/editor/captions/transcribe.worker.ts
+new file mode 100644
+index 0000000..4d012b3
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/captions/transcribe.worker.ts
+@@ -0,0 +1,149 @@
++import { env, pipeline } from '@huggingface/transformers';
++import type { AutomaticSpeechRecognitionPipeline } from '@huggingface/transformers';
++import {
++  audibleStretch,
++  createAudioMixer,
++  SPEECH_MARGIN,
++  SPEECH_MIX_RATE,
++  SPEECH_RATE,
++  toSpeech,
++} from '@framecut/engine';
++import { FLICKS_PER_SECOND, settleChunks } from '@framecut/core';
++import type { AudioSegment, SpokenChunk } from '@framecut/core';
++import { mediaStore } from '@/data';
++import { SPEECH_CACHE, SPEECH_MODEL, SPEECH_MODEL_REVISION, SPEECH_READY } from './speech-model';
++import type { SpeechLanguage } from './speech-model';
++
++export interface TranscribeRequest {
++  segments: AudioSegment[];
++  language: SpeechLanguage;
++}
++
++export type TranscribeFailure = 'network' | 'failed';
++
++export type TranscribeResponse =
++  | { type: 'downloading'; loaded: number; total: number }
++  | { type: 'preparing' }
++  /** En segundos de la timeline. */
++  | { type: 'listening'; done: number; total: number }
++  | { type: 'done'; chunks: SpokenChunk[] }
++  | { type: 'failed'; code: TranscribeFailure };
++
++/** Lo máximo que Whisper escucha de una vez. */
++const WINDOW_SECONDS = 30;
++
++const send = (response: TranscribeResponse) => self.postMessage(response);
++
++/** Lo que hay que descargar no ha llegado. Se distingue porque tiene arreglo: volver a probar. */
++class DownloadError extends Error {}
++
++const download = async (...args: Parameters<typeof fetch>): Promise<Response> => {
++  try {
++    const response = await fetch(...args);
++    // La biblioteca pregunta por archivos opcionales, y de esos no hace falta quejarse.
++    if (response.ok || response.status === 404) return response;
++    throw new Error(`${response.status} ${response.statusText}`);
++  } catch (error) {
++    failedDownload = true;
++    throw new DownloadError(String(error));
++  }
++};
++let failedDownload = false;
++
++async function loadRuntime(): Promise<ArrayBuffer> {
++  // Se sirve desde la propia aplicación: por defecto vendría de un tercero.
++  const url = new URL('onnxruntime-web/ort-wasm-simd-threaded.wasm', import.meta.url);
++  const cache = await caches.open(SPEECH_CACHE);
++  const saved = await cache.match(url);
++  if (saved) return saved.arrayBuffer();
++  const response = await download(url);
++  if (!response.ok) throw new DownloadError(response.statusText);
++  await cache.put(url, response.clone());
++  return response.arrayBuffer();
++}
++
++async function loadModel(): Promise<AutomaticSpeechRecognitionPipeline> {
++  const cache = await caches.open(SPEECH_CACHE);
++  const saved = (await cache.match(SPEECH_READY)) !== undefined;
++  env.cacheKey = SPEECH_CACHE;
++  env.useWasmCache = false;
++  env.allowLocalModels = false;
++  env.fetch = download;
++  const { wasm } = env.backends.onnx;
++  if (!wasm) throw new Error('Falta el motor');
++  wasm.wasmBinary = await loadRuntime();
++  const model = await pipeline('automatic-speech-recognition', SPEECH_MODEL, {
++    revision: SPEECH_MODEL_REVISION,
++    device: 'wasm',
++    dtype: 'q8',
++    progress_callback: (progress) => {
++      if (progress.status !== 'progress_total' || saved) return;
++      const { loaded, total } = progress;
++      send(loaded < total ? { type: 'downloading', loaded, total } : { type: 'preparing' });
++    },
++  });
++  await cache.put(SPEECH_READY, new Response(''));
++  return model;
++}
++
++async function transcribe({ segments, language }: TranscribeRequest): Promise<SpokenChunk[]> {
++  send({ type: 'preparing' });
++  const model = await loadModel();
++  const mixer = createAudioMixer(async (assetId) => (await mediaStore.get(assetId))?.file);
++  const total =
++    Math.max(...segments.map(({ start, duration }) => start + duration)) / FLICKS_PER_SECOND;
++
++  const listen = async (from: number): Promise<Float32Array> => {
++    const seconds = Math.min(WINDOW_SECONDS, total - from);
++    const mix = await mixer.mix(
++      segments,
++      SPEECH_MIX_RATE,
++      Math.round(from * SPEECH_MIX_RATE) - SPEECH_MARGIN,
++      Math.ceil(seconds * SPEECH_MIX_RATE) + 2 * SPEECH_MARGIN,
++    );
++    return toSpeech(mix);
++  };
++
++  const chunks: SpokenChunk[] = [];
++  let at = 0;
++  while (at < total) {
++    send({ type: 'listening', done: at, total });
++    let samples = await listen(at);
++    let stretch = audibleStretch(samples);
++    if (!stretch) {
++      at += WINDOW_SECONDS;
++      continue;
++    }
++    const skipped = stretch.from / SPEECH_RATE;
++    if (skipped > 1) {
++      // Tras un silencio se vuelve a leer, para darle al modelo un tramo entero.
++      at += skipped;
++      samples = await listen(at);
++      stretch = audibleStretch(samples) ?? stretch;
++    }
++    const heard = samples.slice(0, stretch.to);
++    const seconds = heard.length / SPEECH_RATE;
++    const output = await model(heard, { language, task: 'transcribe', return_timestamps: true });
++    const found = (Array.isArray(output) ? output[0] : output)?.chunks ?? [];
++    const last = stretch.ended || at + seconds >= total - 0.1;
++    const { settled, next } = settleChunks(found as SpokenChunk[], seconds, last);
++    for (const { timestamp, text } of settled) {
++      const [from, to] = timestamp;
++      chunks.push({ timestamp: [at + from, at + Math.min(to ?? seconds, seconds)], text });
++    }
++    at += next;
++  }
++  send({ type: 'listening', done: total, total });
++  mixer.dispose();
++  return chunks;
++}
++
++self.onmessage = ({ data }: MessageEvent<TranscribeRequest>) => {
++  transcribe(data).then(
++    (chunks) => send({ type: 'done', chunks }),
++    (error: unknown) => {
++      console.error(error);
++      send({ type: 'failed', code: failedDownload ? 'network' : 'failed' });
++    },
++  );
++};
+diff --git a/framecut/apps/web/src/features/editor/captions/transcriber.test.ts b/framecut/apps/web/src/features/editor/captions/transcriber.test.ts
+new file mode 100644
+index 0000000..627dceb
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/captions/transcriber.test.ts
+@@ -0,0 +1,90 @@
++import { expect, it, vi } from 'vitest';
++import { createMediaClip, createProject, execute, createEditState } from '@framecut/core';
++import type { Asset, Cue } from '@framecut/core';
++import type { TranscribeResponse } from './transcribe.worker';
++import { createTranscriber, isTranscribing } from './transcriber';
++
++const voice: Asset = {
++  ...{ kind: 'audio', id: 'voz', name: 'voz.mp3', bytes: 1, duration: 1000 },
++  audio: { codec: 'MP3', channels: 1, sampleRate: 22050 },
++};
++
++function setup({ sound = true } = {}) {
++  let edit = createEditState(
++    createProject({ name: 'P' }, { createId: () => 'p', now: new Date(0) }),
++  );
++  if (sound) {
++    edit = execute(edit, { type: 'assets.add', payload: { assets: [voice] } });
++    edit = execute(edit, { type: 'tracks.add', payload: { id: 'a', kind: 'audio' } });
++    const clip = createMediaClip({
++      ...{ id: 'c', assetId: 'voz', start: 0, duration: 1000 },
++      ...{ sourceIn: 0, sourceOut: 1000, speed: 1 },
++    });
++    edit = execute(edit, { type: 'clips.add', payload: { items: [{ trackId: 'a', clip }] } });
++  }
++  const worker = {
++    postMessage: vi.fn(),
++    terminate: vi.fn(),
++    onmessage: undefined as ((event: { data: TranscribeResponse }) => void) | undefined,
++  };
++  const release = vi.fn();
++  const place = vi.fn((_name: string, cues: readonly Cue[]) => cues.length > 0);
++  const transcriber = createTranscriber({
++    document: () => edit.document,
++    place,
++    keepScreenOn: () => release,
++    createWorker: () => worker as unknown as Worker,
++  });
++  return {
++    transcriber,
++    worker,
++    place,
++    release,
++    status: () => transcriber.store.getState(),
++    reply: (data: TranscribeResponse) => worker.onmessage?.({ data }),
++  };
++}
++
++it('coloca lo que se ha oído y libera la memoria', () => {
++  const { transcriber, worker, place, release, status, reply } = setup();
++  transcriber.start('es', 'Automáticos');
++  expect(worker.postMessage).toHaveBeenCalledOnce();
++  reply({ type: 'downloading', loaded: 1, total: 4 });
++  expect(status()).toMatchObject({ status: 'downloading', loaded: 1 });
++  reply({ type: 'listening', done: 0, total: 9 });
++  expect(isTranscribing(status())).toBe(true);
++  reply({ type: 'done', chunks: [{ timestamp: [0, 2], text: ' Hola.' }] });
++  expect(place).toHaveBeenCalledWith('Automáticos', [expect.objectContaining({ text: 'Hola.' })]);
++  expect(status()).toEqual({ status: 'idle' });
++  expect(worker.terminate).toHaveBeenCalledOnce();
++  expect(release).toHaveBeenCalledOnce();
++});
++
++it('avisa si nadie habla o si falla, y se puede volver a empezar', () => {
++  const { transcriber, worker, status, reply } = setup();
++  transcriber.start('es', '');
++  reply({ type: 'done', chunks: [{ timestamp: [0, 2], text: '[Música]' }] });
++  expect(status()).toEqual({ status: 'failed', code: 'silence' });
++  transcriber.start('es', '');
++  reply({ type: 'failed', code: 'network' });
++  expect(status()).toEqual({ status: 'failed', code: 'network' });
++  transcriber.dismiss();
++  expect(status()).toEqual({ status: 'idle' });
++  expect(worker.terminate).toHaveBeenCalledTimes(2);
++});
++
++it('al cancelar para el Worker y no toca el proyecto', () => {
++  const { transcriber, worker, place, status } = setup();
++  transcriber.start('es', '');
++  transcriber.cancel();
++  expect(worker.terminate).toHaveBeenCalledOnce();
++  expect(place).not.toHaveBeenCalled();
++  expect(status()).toEqual({ status: 'idle' });
++});
++
++it('sin sonido no arranca', () => {
++  const { transcriber, worker, status } = setup({ sound: false });
++  transcriber.start('es', '');
++  expect(worker.postMessage).not.toHaveBeenCalled();
++  expect(status()).toEqual({ status: 'idle' });
++});
+diff --git a/framecut/apps/web/src/features/editor/captions/transcriber.ts b/framecut/apps/web/src/features/editor/captions/transcriber.ts
+new file mode 100644
+index 0000000..f2873f4
+--- /dev/null
++++ b/framecut/apps/web/src/features/editor/captions/transcriber.ts
+@@ -0,0 +1,102 @@
++import { createStore } from 'zustand/vanilla';
++import type { StoreApi } from 'zustand/vanilla';
++import { audioSegments, transcriptCues } from '@framecut/core';
++import type { Cue, ProjectDocument } from '@framecut/core';
++import { createRemainingTime } from '../export/remaining-time';
++import type { SpeechLanguage } from './speech-model';
++import type { TranscribeFailure, TranscribeRequest, TranscribeResponse } from './transcribe.worker';
++
++export type TranscriberState =
++  | { status: 'idle' }
++  | { status: 'downloading'; loaded: number; total: number }
++  | { status: 'preparing' }
++  | { status: 'listening'; done: number; total: number; secondsLeft: number | undefined }
++  | { status: 'failed'; code: TranscribeFailure | 'silence' };
++
++export interface Transcriber {
++  store: StoreApi<TranscriberState>;
++  /** Escucha el proyecto tal como está ahora: se puede seguir editando. `name` sale en el aviso final. */
++  start: (language: SpeechLanguage, name: string) => void;
++  cancel: () => void;
++  dismiss: () => void;
++  dispose: () => void;
++}
++
++interface TranscriberOptions {
++  document: () => ProjectDocument;
++  place: (name: string, cues: readonly Cue[]) => boolean;
++  keepScreenOn: () => () => void;
++  createWorker?: () => Worker;
++}
++
++export const isTranscribing = ({ status }: TranscriberState) =>
++  status !== 'idle' && status !== 'failed';
++
++export function createTranscriber({
++  document,
++  place,
++  keepScreenOn,
++  createWorker = () =>
++    new Worker(new URL('./transcribe.worker.ts', import.meta.url), { type: 'module' }),
++}: TranscriberOptions): Transcriber {
++  const store = createStore<TranscriberState>(() => ({ status: 'idle' }));
++  let worker: Worker | undefined;
++  let releaseScreen: () => void = () => undefined;
++
++  /** Al cerrar el Worker se libera toda la memoria del modelo, que no es poca. */
++  const stop = (state: TranscriberState) => {
++    worker?.terminate();
++    worker = undefined;
++    releaseScreen();
++    releaseScreen = () => undefined;
++    store.setState(state, true);
++  };
++
++  return {
++    store,
++    start(language, name) {
++      const segments = audioSegments(document());
++      if (worker || segments.length === 0) return;
++      const remaining = createRemainingTime();
++      store.setState({ status: 'preparing' }, true);
++      releaseScreen = keepScreenOn();
++      worker = createWorker();
++      worker.onmessage = ({ data }: MessageEvent<TranscribeResponse>) => {
++        switch (data.type) {
++          case 'downloading':
++            store.setState({ status: 'downloading', loaded: data.loaded, total: data.total }, true);
++            break;
++          case 'preparing':
++            store.setState({ status: 'preparing' }, true);
++            break;
++          case 'listening': {
++            const secondsLeft = remaining(data.done, data.total, performance.now());
++            store.setState(
++              { status: 'listening', done: data.done, total: data.total, secondsLeft },
++              true,
++            );
++            break;
++          }
++          case 'done':
++            stop({ status: 'idle' });
++            if (!place(name, transcriptCues(data.chunks))) {
++              store.setState({ status: 'failed', code: 'silence' }, true);
++            }
++            break;
++          case 'failed':
++            stop({ status: 'failed', code: data.code });
++        }
++      };
++      worker.onerror = (event) => {
++        console.error('Han fallado los subtítulos automáticos', event.message);
++        stop({ status: 'failed', code: 'failed' });
++      };
++      worker.postMessage({ segments, language } satisfies TranscribeRequest);
++    },
++    cancel: () => stop({ status: 'idle' }),
++    dismiss() {
++      if (!worker) store.setState({ status: 'idle' }, true);
++    },
++    dispose: () => stop({ status: 'idle' }),
++  };
++}
+diff --git a/framecut/apps/web/src/features/editor/panels/captions-panel.tsx b/framecut/apps/web/src/features/editor/panels/captions-panel.tsx
+index 573c322..b454f40 100644
+--- a/framecut/apps/web/src/features/editor/panels/captions-panel.tsx
++++ b/framecut/apps/web/src/features/editor/panels/captions-panel.tsx
+@@ -1,10 +1,12 @@
+ import { useEffect, useRef, useState } from 'react';
+-import { Download, Paintbrush, Plus, Upload } from 'lucide-react';
++import { AudioLines, Download, Paintbrush, Plus, Upload } from 'lucide-react';
+ import { useMessages } from '@/i18n';
+ import { Button } from '@/ui/button';
+ import { Field } from '@/ui/field';
+ import { IconButton } from '@/ui/icon-button';
+ import { addCaption, captionTrack, exportCaptions } from '../captions/caption-actions';
++import { AutoCaptionsDialog } from '../captions/auto-captions-dialog';
++import { AutoCaptionsStatus } from '../captions/auto-captions-status';
+ import { CaptionRow } from '../captions/caption-row';
+ import { SubtitleNotice } from '../captions/subtitle-notice';
+ import { SUBTITLE_TYPES } from '../media/add-files';
+@@ -18,6 +20,7 @@ export function CaptionsPanel(props: PanelProps) {
+   const session = useSession();
+   const input = useRef<HTMLInputElement>(null);
+   const list = useRef<HTMLUListElement>(null);
++  const [auto, setAuto] = useState(false);
+   const [chosen, setChosen] = useState<string>();
+   /** El recién añadido: hay que esperar a que exista su campo para llevarle el foco. */
+   const [added, setAdded] = useState<string>();
+@@ -59,6 +62,7 @@ export function CaptionsPanel(props: PanelProps) {
+           event.target.value = ''; // Permite volver a elegir el mismo archivo.
+         }}
+       />
++      <AutoCaptionsDialog open={auto} onClose={() => setAuto(false)} />
+       {empty ? (
+         <div className="min-h-0 grow overflow-y-auto p-3">
+           <div className="flex min-h-full flex-col items-center justify-center gap-3 p-3 text-center text-balance">
+@@ -67,9 +71,13 @@ export function CaptionsPanel(props: PanelProps) {
+             <Button onClick={() => input.current?.click()}>
+               <Upload className="size-4" aria-hidden="true" /> {t.captions.import}
+             </Button>
++            <Button variant="secondary" onClick={() => setAuto(true)}>
++              <AudioLines className="size-4" aria-hidden="true" /> {t.captions.auto.open}
++            </Button>
+             <Button variant="secondary" onClick={add}>
+               <Plus className="size-4" aria-hidden="true" /> {t.captions.add}
+             </Button>
++            <AutoCaptionsStatus />
+             <SubtitleNotice />
+           </div>
+         </div>
+@@ -94,6 +102,9 @@ export function CaptionsPanel(props: PanelProps) {
+               >
+                 <Paintbrush className="size-4" aria-hidden="true" />
+               </IconButton>
++              <IconButton label={t.captions.auto.open} onClick={() => setAuto(true)}>
++                <AudioLines className="size-4" aria-hidden="true" />
++              </IconButton>
+               <IconButton label={t.captions.import} onClick={() => input.current?.click()}>
+                 <Upload className="size-4" aria-hidden="true" />
+               </IconButton>
+@@ -130,6 +141,7 @@ export function CaptionsPanel(props: PanelProps) {
+               </Field>
+             )}
+             {locked && <p className="text-muted">{t.clip.locked}</p>}
++            <AutoCaptionsStatus />
+             <SubtitleNotice />
+           </div>
+           <div className="min-h-0 grow overflow-y-auto">
+diff --git a/framecut/apps/web/src/features/editor/session/editor-session.ts b/framecut/apps/web/src/features/editor/session/editor-session.ts
+index a4a75cc..c9ef16f 100644
+--- a/framecut/apps/web/src/features/editor/session/editor-session.ts
++++ b/framecut/apps/web/src/features/editor/session/editor-session.ts
+@@ -21,6 +21,8 @@ import { createExporter } from '../export/exporter';
+ import type { Exporter } from '../export/exporter';
+ import { createSubtitleImporter } from '../captions/subtitle-importer';
+ import type { SubtitleImporter } from '../captions/subtitle-importer';
++import { createTranscriber } from '../captions/transcriber';
++import type { Transcriber } from '../captions/transcriber';
+ import { analyzeInWorker } from '../media/analyze-in-worker';
+ import { createImporter } from '../media/importer';
+ import type { Importer } from '../media/importer';
+@@ -69,6 +71,7 @@ export interface EditorSession {
+   /** Qué se ve en la biblioteca. Se conserva al cambiar de pestaña, no al cerrar el proyecto. */
+   library: StoreApi<LibraryView>;
+   subtitles: SubtitleImporter;
++  transcriber: Transcriber;
+   media: MediaCache;
+   playback: Playback;
+   exporter: Exporter;
+@@ -145,6 +148,11 @@ export function createEditorSession(
+     execute: run,
+     onImported: (clipId) => store.setState({ selection: { kind: 'clips', ids: [clipId] } }),
+   });
++  const transcriber = createTranscriber({
++    document: () => store.getState().edit.document,
++    place: subtitles.place,
++    keepScreenOn,
++  });
+   const media = createMediaCache(mediaStore);
+   const playback = createPlayback(store);
+   const exporter = createExporter(playback.setHeld);
+@@ -200,6 +208,7 @@ export function createEditorSession(
+     importer,
+     library: createStore<LibraryView>(() => ALL_ASSETS),
+     subtitles,
++    transcriber,
+     media,
+     playback,
+     exporter,
+@@ -243,6 +252,7 @@ export function createEditorSession(
+       media.dispose();
+       exporter.dispose();
+       recorder.dispose();
++      transcriber.dispose();
+       playback.dispose();
+       // Los archivos siguen protegidos hasta que el documento que los menciona está guardado.
+       void autosaver.flush().finally(releaseEditingLock);
+diff --git a/framecut/apps/web/src/i18n/en.ts b/framecut/apps/web/src/i18n/en.ts
+index 3551502..f1e3311 100644
+--- a/framecut/apps/web/src/i18n/en.ts
++++ b/framecut/apps/web/src/i18n/en.ts
+@@ -356,6 +356,35 @@ export const en: Messages = {
+         : `${count} were discarded because they had no text or their times were reversed.`,
+     failed: (name) => `There are no readable SRT or VTT captions in “${name}”.`,
+     dismiss: 'Dismiss this message',
++    auto: {
++      open: 'Automatic captions',
++      intro:
++        'Listens to everything that plays in the project and writes what is said, with its timing, on a new track.',
++      language: 'Spoken language',
++      download: (size) =>
++        `The first time, ${size} are downloaded from huggingface.co. After that they stay on this device and it works offline.`,
++      ready: 'The speech model is already on this device.',
++      privacy: 'The sound never leaves this device.',
++      advice:
++        'Check the result: it gets proper names wrong and struggles with noise. If there is music, mute its track first.',
++      noSound: 'Nothing in the timeline makes a sound.',
++      busy: 'They are already being made.',
++      start: 'Start',
++      downloadAndStart: (size) => `Download ${size} and start`,
++      removeModel: (size) => `Delete the model (${size})`,
++      progress: 'Automatic captions progress',
++      downloading: (done, total) => `Downloading the model: ${done} of ${total}`,
++      preparing: 'Preparing the model…',
++      listening: 'Listening to the project',
++      cancel: 'Cancel automatic captions',
++      name: 'Automatic captions',
++      errors: {
++        network: 'The speech model could not be downloaded. Check your connection and try again.',
++        silence: 'Nobody was heard speaking.',
++        failed:
++          'The captions could not be made. The device may be short of memory: close other tabs and try again.',
++      },
++    },
+   },
+ 
+   timeline: {
+diff --git a/framecut/apps/web/src/i18n/es.ts b/framecut/apps/web/src/i18n/es.ts
+index bab3ec9..b0213cb 100644
+--- a/framecut/apps/web/src/i18n/es.ts
++++ b/framecut/apps/web/src/i18n/es.ts
+@@ -365,6 +365,36 @@ export const es = {
+         : `Se han descartado ${count} sin texto o con los tiempos al revés.`,
+     failed: (name: string) => `En «${name}» no hay subtítulos SRT o VTT que se puedan leer.`,
+     dismiss: 'Descartar el aviso',
++    auto: {
++      open: 'Subtítulos automáticos',
++      intro:
++        'Escucha todo lo que suena en el proyecto y escribe lo que se dice, con sus tiempos, en una pista nueva.',
++      language: 'Idioma en el que se habla',
++      download: (size: string) =>
++        `La primera vez se descargan ${size} de huggingface.co. Después quedan en este dispositivo y funciona sin conexión.`,
++      ready: 'El modelo de voz ya está descargado en este dispositivo.',
++      privacy: 'El sonido no sale de aquí: se escucha en este dispositivo.',
++      advice:
++        'Conviene repasar el resultado: se equivoca con nombres propios y cuando hay ruido. Si hay música, silencia antes su pista.',
++      noSound: 'En la timeline no hay nada que suene.',
++      busy: 'Ya se están preparando.',
++      start: 'Empezar',
++      downloadAndStart: (size: string) => `Descargar ${size} y empezar`,
++      removeModel: (size: string) => `Borrar el modelo (${size})`,
++      progress: 'Progreso de los subtítulos automáticos',
++      downloading: (done: string, total: string) => `Descargando el modelo: ${done} de ${total}`,
++      preparing: 'Preparando el modelo…',
++      listening: 'Escuchando el proyecto',
++      cancel: 'Cancelar subtítulos automáticos',
++      name: 'Subtítulos automáticos',
++      errors: {
++        network:
++          'No se ha podido descargar el modelo de voz. Comprueba la conexión y vuelve a probar.',
++        silence: 'No se ha oído a nadie hablar.',
++        failed:
++          'No se han podido hacer los subtítulos. Puede que al dispositivo le falte memoria: cierra otras pestañas y vuelve a probar.',
++      },
++    },
+   },
+ 
+   timeline: {
+diff --git a/framecut/packages/core/src/index.ts b/framecut/packages/core/src/index.ts
+index 4a2f867..5d9a254 100644
+--- a/framecut/packages/core/src/index.ts
++++ b/framecut/packages/core/src/index.ts
+@@ -14,6 +14,7 @@ export * from './frame/evaluate';
+ export * from './frame/graph';
+ export * from './subtitles/clips';
+ export * from './subtitles/parse';
++export * from './subtitles/transcript';
+ export { clipContains } from './timeline/edit';
+ export * from './timeline/timecode';
+ export * from './timeline/timing';
+diff --git a/framecut/packages/core/src/subtitles/transcript.test.ts b/framecut/packages/core/src/subtitles/transcript.test.ts
+new file mode 100644
+index 0000000..9f99d75
+--- /dev/null
++++ b/framecut/packages/core/src/subtitles/transcript.test.ts
+@@ -0,0 +1,48 @@
++import { expect, it } from 'vitest';
++import { FLICKS_PER_SECOND } from '../time';
++import { settleChunks, transcriptCues } from './transcript';
++import type { SpokenChunk } from './transcript';
++
++const chunk = (from: number, to: number | null, text: string): SpokenChunk => ({
++  timestamp: [from, to],
++  text,
++});
++
++it('deja para el tramo siguiente la frase que se queda a medias', () => {
++  const chunks = [chunk(0, 12, 'Uno.'), chunk(12, 26, 'Dos.'), chunk(26, null, 'Tres y')];
++  expect(settleChunks(chunks, 30, false)).toEqual({ settled: chunks.slice(0, 2), next: 26 });
++  expect(settleChunks(chunks, 30, true)).toEqual({ settled: chunks, next: 30 });
++});
++
++it('siempre avanza', () => {
++  expect(settleChunks([], 30, false).next).toBe(30);
++  expect(settleChunks([chunk(0, null, 'Sin fin')], 30, false).next).toBe(30);
++  const early = [chunk(0, 0.2, 'Eh'), chunk(0.2, null, 'Sin fin')];
++  expect(settleChunks(early, 30, false).next).toBe(30);
++});
++
++it('parte las frases largas sin perder ni cambiar palabras, y sin huecos', () => {
++  const text =
++    'El arco iris es un fenómeno óptico, que consiste en la aparición de un arco de luz multicolor; se ve en el cielo cuando los rayos del sol atraviesan pequeñas gotas de agua.';
++  const cues = transcriptCues([chunk(10, 20, ` ${text}`)]);
++  expect(cues.length).toBeGreaterThan(2);
++  expect(cues.map((cue) => cue.text).join(' ')).toBe(text);
++  for (const [index, cue] of cues.entries()) {
++    expect(cue.text.length).toBeLessThanOrEqual(84);
++    expect(cue.start).toBe(cues[index - 1]?.end ?? 10 * FLICKS_PER_SECOND);
++  }
++  expect(cues.at(-1)?.end).toBe(20 * FLICKS_PER_SECOND);
++});
++
++it('parte también lo que se escribe sin espacios', () => {
++  const text = '今日はとても天気がいいので散歩に行きました。'.repeat(8);
++  const cues = transcriptCues([chunk(0, 25, text)]);
++  expect(cues.length).toBeGreaterThan(3);
++  expect(cues.map((cue) => cue.text).join('')).toBe(text);
++});
++
++it('descarta lo que no es voz y los atascos del modelo', () => {
++  const heard = ['[Música]', '(Aplausos)', '♪ ♪', '...', 'No.', 'No.', 'No.', 'No.', 'Sí.'];
++  const cues = transcriptCues(heard.map((text, index) => chunk(index, index + 1, text)));
++  expect(cues.map(({ text }) => text)).toEqual(['No.', 'No.', 'Sí.']);
++});
+diff --git a/framecut/packages/core/src/subtitles/transcript.ts b/framecut/packages/core/src/subtitles/transcript.ts
+new file mode 100644
+index 0000000..b0f8cfa
+--- /dev/null
++++ b/framecut/packages/core/src/subtitles/transcript.ts
+@@ -0,0 +1,82 @@
++import { FLICKS_PER_SECOND } from '../time';
++import type { Cue } from './parse';
++
++/** Lo que dice el modelo de un tramo de sonido. En segundos desde el principio del tramo. */
++export interface SpokenChunk {
++  /** El final es `null` si la frase seguía cuando se acabó el tramo. */
++  timestamp: readonly [number, number | null];
++  text: string;
++}
++
++/** Dos líneas cómodas de leer. */
++const MAX_CHARACTERS = 72;
++const MAX_SECONDS = 6;
++
++/** Lo que Whisper escribe cuando no hay voz: «[Música]», «(Aplausos)», «♪». */
++const NOT_SPEECH = /^(?:\[.*\]|\(.*\)|\*.*\*|[♪♫\s.…-]*)$/su;
++
++/**
++ * Separa lo que ya se puede dar por bueno en un tramo de `seconds`. Una frase cortada por el final del tramo
++ * se deja para el siguiente, que empieza donde empezaba ella: `next` dice dónde.
++ */
++export function settleChunks(
++  chunks: readonly SpokenChunk[],
++  seconds: number,
++  /** Detrás de este tramo no sigue hablando nadie. */
++  complete: boolean,
++): { settled: SpokenChunk[]; next: number } {
++  const last = chunks.at(-1);
++  // Si la frase empieza con el tramo, repetirla no serviría de nada: es más larga que él.
++  const cut = !complete && last && last.timestamp[0] >= 1 && chunks.length > 1;
++  if (cut) return { settled: chunks.slice(0, -1), next: Math.min(seconds, last.timestamp[0]) };
++  return { settled: [...chunks], next: seconds };
++}
++
++/** Trozos que no conviene partir. Sin espacios, como en chino o japonés, cada carácter es uno. */
++const words = (text: string) =>
++  text.split(/(?<=\s)/u).flatMap((word) => (word.length > MAX_CHARACTERS / 2 ? [...word] : [word]));
++
++/** Reparte un texto en `parts` trozos parecidos, mejor tras un signo de puntuación. */
++function split(text: string, parts: number): string[] {
++  const target = text.length / parts;
++  const pieces = [''];
++  for (const word of words(text)) {
++    const piece = pieces.at(-1) ?? '';
++    const long = piece.length + word.trimEnd().length > Math.max(target * 1.15, 1);
++    const paused = piece.length > target * 0.6 && /[.,;:!?…。、！？]\s*$/u.test(piece);
++    if (piece !== '' && (long || paused)) pieces.push(word);
++    else pieces[pieces.length - 1] = piece + word;
++  }
++  return pieces.map((piece) => piece.trim()).filter((piece) => piece !== '');
++}
++
++/**
++ * Convierte lo que se ha oído, con sus tiempos ya en segundos de la timeline, en subtítulos que da tiempo a
++ * leer. El modelo solo da los tiempos de cada frase: al partirla, se reparten según lo escrito.
++ */
++export function transcriptCues(chunks: readonly SpokenChunk[]): Cue[] {
++  let repeated = 0;
++  let previous = '';
++  return chunks.flatMap(({ timestamp: [from, to], text: raw }) => {
++    const text = raw.replaceAll(/\s+/g, ' ').trim();
++    repeated = text === previous ? repeated + 1 : 0;
++    previous = text;
++    // A la tercera vez seguida no lo dice nadie: es el modelo, que se ha quedado atascado.
++    if (NOT_SPEECH.test(text) || repeated > 1) return [];
++    const seconds = Math.max(0.1, (to ?? from + 2) - from);
++    const parts = Math.max(
++      Math.ceil(text.length / MAX_CHARACTERS),
++      Math.min(Math.ceil(seconds / MAX_SECONDS), Math.ceil(text.length / 12)),
++    );
++    const pieces = split(text, parts);
++    const length = pieces.reduce((sum, piece) => sum + piece.length, 0);
++    const at = (characters: number) =>
++      Math.round((from + (seconds * characters) / length) * FLICKS_PER_SECOND);
++    let read = 0;
++    return pieces.map((piece): Cue => {
++      const start = at(read);
++      read += piece.length;
++      return { start, end: at(read), text: piece };
++    });
++  });
++}
+diff --git a/framecut/packages/engine/src/audio/speech.test.ts b/framecut/packages/engine/src/audio/speech.test.ts
+new file mode 100644
+index 0000000..ade2f9c
+--- /dev/null
++++ b/framecut/packages/engine/src/audio/speech.test.ts
+@@ -0,0 +1,40 @@
++import { expect, it } from 'vitest';
++import { audibleStretch, SPEECH_MARGIN, SPEECH_MIX_RATE, SPEECH_RATE, toSpeech } from './speech';
++
++const tone = (hertz: number, seconds: number) =>
++  Float32Array.from({ length: seconds * SPEECH_MIX_RATE + 2 * SPEECH_MARGIN }, (_, i) =>
++    Math.sin((2 * Math.PI * hertz * (i - SPEECH_MARGIN)) / SPEECH_MIX_RATE),
++  );
++const peak = (samples: Float32Array) => samples.reduce((max, v) => Math.max(max, Math.abs(v)), 0);
++
++it('baja a 16 kHz sin mover la voz ni cambiar su volumen', () => {
++  const left = tone(440, 0.5);
++  const output = toSpeech({ left, right: left });
++  expect(output).toHaveLength(SPEECH_RATE / 2);
++  const expected = output.map((_, i) => Math.sin((2 * Math.PI * 440 * i) / SPEECH_RATE));
++  expect(peak(output.map((value, i) => value - (expected[i] ?? 0)))).toBeLessThan(0.01);
++});
++
++it('quita lo agudo, que si no se oiría como otra nota', () => {
++  const left = tone(11000, 0.2);
++  expect(peak(toSpeech({ left, right: left }))).toBeLessThan(0.01);
++});
++
++it('encuentra el primer tramo con sonido y dónde acaba', () => {
++  const samples = new Float32Array(10 * SPEECH_RATE);
++  expect(audibleStretch(samples)).toBeUndefined();
++  samples.fill(0.1, 2 * SPEECH_RATE, 3 * SPEECH_RATE);
++  // Una pausa corta no lo parte.
++  samples.fill(0.1, 4 * SPEECH_RATE, 5 * SPEECH_RATE);
++  samples.fill(0.1, 8 * SPEECH_RATE, 9 * SPEECH_RATE);
++  expect(audibleStretch(samples)).toEqual({
++    from: 1.8 * SPEECH_RATE,
++    to: 5.2 * SPEECH_RATE,
++    ended: true,
++  });
++  expect(audibleStretch(samples.subarray(7 * SPEECH_RATE, 9 * SPEECH_RATE))).toEqual({
++    from: 0.8 * SPEECH_RATE,
++    to: 2 * SPEECH_RATE,
++    ended: false,
++  });
++});
+diff --git a/framecut/packages/engine/src/audio/speech.ts b/framecut/packages/engine/src/audio/speech.ts
+new file mode 100644
+index 0000000..e7fff7b
+--- /dev/null
++++ b/framecut/packages/engine/src/audio/speech.ts
+@@ -0,0 +1,70 @@
++import type { StereoBlock } from './dsp';
++
++/** La que esperan los modelos de voz. */
++export const SPEECH_RATE = 16000;
++const FACTOR = 3;
++/** Frecuencia a la que hay que mezclar para `toSpeech`. */
++export const SPEECH_MIX_RATE = SPEECH_RATE * FACTOR;
++/** Muestras de más, a cada lado, que necesita `toSpeech`. */
++export const SPEECH_MARGIN = 48;
++
++/**
++ * Paso bajo a 7 kHz. Sin él, lo agudo se doblaría sobre la voz al bajar la frecuencia. Seno cardinal con
++ * ventana de Blackman, de suma 1.
++ */
++const LOW_PASS = (() => {
++  const cut = 7000 / SPEECH_MIX_RATE;
++  const taps = Array.from({ length: SPEECH_MARGIN * 2 + 1 }, (_, index) => {
++    const x = index - SPEECH_MARGIN;
++    const phase = (Math.PI * index) / SPEECH_MARGIN;
++    const blackman = 0.42 - 0.5 * Math.cos(phase) + 0.08 * Math.cos(2 * phase);
++    return (x === 0 ? 2 * cut : Math.sin(2 * Math.PI * cut * x) / (Math.PI * x)) * blackman;
++  });
++  const sum = taps.reduce((total, tap) => total + tap, 0);
++  return Float32Array.from(taps, (tap) => tap / sum);
++})();
++
++/** Pasa a un canal de 16 kHz una mezcla de 48 kHz con `SPEECH_MARGIN` muestras de más a cada lado. */
++export function toSpeech({ left, right }: StereoBlock): Float32Array {
++  const output = new Float32Array(
++    Math.max(0, Math.ceil((left.length - 2 * SPEECH_MARGIN) / FACTOR)),
++  );
++  for (let i = 0; i < output.length; i++) {
++    let sum = 0;
++    for (let tap = 0; tap < LOW_PASS.length; tap++) {
++      const at = i * FACTOR + tap;
++      sum += (LOW_PASS[tap] ?? 0) * ((left[at] ?? 0) + (right[at] ?? 0));
++    }
++    output[i] = sum / 2;
++  }
++  return output;
++}
++
++/** Tramos de 50 ms. Por debajo de este volumen (unos −50 dB) no se entiende nada. */
++const BLOCK = SPEECH_RATE / 20;
++const AUDIBLE = 0.003;
++/** Silencio que separa dos tramos. Una pausa al hablar es más corta. */
++const PAUSE = 1.5 * SPEECH_RATE;
++const PADDING = 0.2 * SPEECH_RATE;
++
++/**
++ * Primer tramo con sonido. Con silencios largos, el modelo se inventa frases y pierde la cuenta del tiempo.
++ * `ended` indica que detrás hay una pausa, y no el final de lo que se le ha dado.
++ */
++export function audibleStretch(
++  samples: Float32Array,
++): { from: number; to: number; ended: boolean } | undefined {
++  let from: number | undefined;
++  let heard = 0;
++  for (let at = 0; at < samples.length; at += BLOCK) {
++    const block = samples.subarray(at, at + BLOCK);
++    const power = block.reduce((sum, value) => sum + value * value, 0) / block.length;
++    if (power >= AUDIBLE ** 2) {
++      from ??= Math.max(0, at - PADDING);
++      heard = at + block.length;
++    } else if (from !== undefined && at + BLOCK - heard >= PAUSE) {
++      return { from, to: heard + PADDING, ended: true };
++    }
++  }
++  return from === undefined ? undefined : { from, to: samples.length, ended: false };
++}
+diff --git a/framecut/packages/engine/src/index.ts b/framecut/packages/engine/src/index.ts
+index 6bc3300..481d9c3 100644
+--- a/framecut/packages/engine/src/index.ts
++++ b/framecut/packages/engine/src/index.ts
+@@ -4,6 +4,13 @@ export * from './media-error';
+ export * from './peaks';
+ export { createAudioMixer } from './audio/audio-mixer';
+ export type { AudioMix, AudioMixer } from './audio/audio-mixer';
++export {
++  audibleStretch,
++  SPEECH_MARGIN,
++  SPEECH_MIX_RATE,
++  SPEECH_RATE,
++  toSpeech,
++} from './audio/speech';
+ export type { StereoBlock } from './audio/dsp';
+ export type { LoadMedia, SourceProblem, SourceProblemReason } from './frames/media-library';
+ export * from './render/compositor';
