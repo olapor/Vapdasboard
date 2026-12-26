@@ -122,6 +122,10 @@ abrirlo, verás «Tu cuenta».
 
 ## Paso 3. Cloudflare R2 (proyectos en la nube)
 
+**Antes de nada**, ejecuta en el **SQL Editor** de Supabase el contenido de
+[`20261226120000_validation_without_hash.sql`](../supabase/migrations/20261226120000_validation_without_hash.sql). Solo lo
+necesitas si creaste las tablas con una versión anterior de esta guía. Si da error, ya lo tenías: no ha cambiado nada.
+
 1. Crea la cuenta en [dash.cloudflare.com](https://dash.cloudflare.com) y entra en **R2**.
 2. Pulsa **Create bucket.** Pon un nombre sin datos personales y elige la zona donde estén tus usuarios.
 3. No actives el acceso público (`r2.dev`) ni un dominio propio en el bucket. Los vídeos se descargan solo con enlaces
