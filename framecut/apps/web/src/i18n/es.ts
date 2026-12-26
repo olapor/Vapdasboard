@@ -145,6 +145,7 @@ export const es = {
       'keyframes.setCurve': 'cambiar curva',
       'transitions.set': 'cambiar transición',
       'transitions.remove': 'quitar transición',
+      'captions.matchStyle': 'igualar subtítulos',
       'tracks.add': 'añadir pista',
       'tracks.remove': 'eliminar pista',
       'tracks.update': 'cambiar pista',
@@ -277,6 +278,33 @@ export const es = {
     saveFrame: 'Guardar este fotograma',
     frameSaved: 'Fotograma guardado en tus descargas.',
     frameFailed: 'No se ha podido guardar el fotograma. Comprueba que no falte ningún archivo.',
+  },
+
+  captions: {
+    title: 'Subtítulos',
+    empty: 'Este proyecto no tiene subtítulos',
+    emptyHint: 'Importa un archivo SRT o VTT, o escríbelos aquí.',
+    emptyTrack: 'Esta pista no tiene textos.',
+    import: 'Importar SRT o VTT',
+    export: 'Exportar SRT',
+    add: 'Añadir en el cabezal',
+    matchStyle: 'Dar a todos el estilo del seleccionado',
+    matchHint: 'Elige antes el subtítulo que sirve de modelo.',
+    track: 'Pista',
+    list: 'Lista de subtítulos',
+    text: (number: number) => `Texto del subtítulo ${number}`,
+    from: (number: number) => `Entrada del subtítulo ${number}`,
+    to: (number: number) => `Salida del subtítulo ${number}`,
+    remove: (number: number) => `Eliminar el subtítulo ${number}`,
+    orderError: 'La salida tiene que ser posterior a la entrada.',
+    imported: (name: string, count: number, track: string) =>
+      `${name}: ${count === 1 ? 'un subtítulo' : `${count} subtítulos`} en la pista ${track}.`,
+    discarded: (count: number) =>
+      count === 1
+        ? 'Se ha descartado uno sin texto o con los tiempos al revés.'
+        : `Se han descartado ${count} sin texto o con los tiempos al revés.`,
+    failed: (name: string) => `En «${name}» no hay subtítulos SRT o VTT que se puedan leer.`,
+    dismiss: 'Descartar el aviso',
   },
 
   timeline: {

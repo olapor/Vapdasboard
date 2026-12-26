@@ -144,6 +144,7 @@ export const en: Messages = {
       'keyframes.setCurve': 'change curve',
       'transitions.set': 'change transition',
       'transitions.remove': 'remove transition',
+      'captions.matchStyle': 'match captions',
       'tracks.add': 'add track',
       'tracks.remove': 'delete track',
       'tracks.update': 'change track',
@@ -269,6 +270,33 @@ export const en: Messages = {
     saveFrame: 'Save this frame',
     frameSaved: 'Frame saved to your downloads.',
     frameFailed: 'The frame could not be saved. Check that no file is missing.',
+  },
+
+  captions: {
+    title: 'Captions',
+    empty: 'This project has no captions',
+    emptyHint: 'Import an SRT or VTT file, or type them here.',
+    emptyTrack: 'This track has no text.',
+    import: 'Import SRT or VTT',
+    export: 'Export SRT',
+    add: 'Add at the playhead',
+    matchStyle: 'Give them all the selected style',
+    matchHint: 'First select the caption to use as a model.',
+    track: 'Track',
+    list: 'Caption list',
+    text: (number) => `Text of caption ${number}`,
+    from: (number) => `Start of caption ${number}`,
+    to: (number) => `End of caption ${number}`,
+    remove: (number) => `Delete caption ${number}`,
+    orderError: 'The end must come after the start.',
+    imported: (name, count, track) =>
+      `${name}: ${count === 1 ? 'one caption' : `${count} captions`} on track ${track}.`,
+    discarded: (count) =>
+      count === 1
+        ? 'One was discarded because it had no text or its times were reversed.'
+        : `${count} were discarded because they had no text or their times were reversed.`,
+    failed: (name) => `There are no readable SRT or VTT captions in “${name}”.`,
+    dismiss: 'Dismiss this message',
   },
 
   timeline: {

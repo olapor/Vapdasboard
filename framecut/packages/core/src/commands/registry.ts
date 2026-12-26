@@ -18,6 +18,7 @@ import {
 } from '../timeline/track';
 import type { Clip } from '../project/clip';
 import type { ProjectDocument } from '../project/schema';
+import { captionCommands } from './caption-commands';
 import { clipCommands } from './clip-commands';
 import { define } from './define';
 import { editableClip } from './editable-clip';
@@ -26,6 +27,7 @@ import { transitionCommands } from './transition-commands';
 export const commandRegistry = {
   ...clipCommands,
   ...transitionCommands,
+  ...captionCommands,
   'project.rename': define({
     payload: z.strictObject({ name: projectNameSchema }),
     apply: (draft, { name }) => {

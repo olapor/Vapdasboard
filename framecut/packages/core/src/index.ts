@@ -12,6 +12,8 @@ export * from './export/settings';
 export * from './frame/audio';
 export * from './frame/evaluate';
 export * from './frame/graph';
+export * from './subtitles/clips';
+export * from './subtitles/parse';
 export { clipContains } from './timeline/edit';
 export * from './timeline/timecode';
 export * from './timeline/timing';

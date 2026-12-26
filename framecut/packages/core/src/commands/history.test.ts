@@ -88,6 +88,13 @@ const initial = () => {
         preset: 'title',
         content: 'Hola',
       }),
+      createTextClip({
+        id: 'rotulo',
+        start: 2 * FLICKS_PER_SECOND,
+        duration: FLICKS_PER_SECOND,
+        preset: 'subtitle',
+        content: 'Adiós',
+      }),
     ],
     transitions: [],
   });
@@ -107,6 +114,7 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
   },
   'assets.add': { type: 'assets.add', payload: { assets: [image('nuevo')] } },
   'assets.remove': { type: 'assets.remove', payload: { ids: ['existente'] } },
+  'captions.matchStyle': { type: 'captions.matchStyle', payload: { clipId: 'texto' } },
   'clips.add': {
     type: 'clips.add',
     payload: {

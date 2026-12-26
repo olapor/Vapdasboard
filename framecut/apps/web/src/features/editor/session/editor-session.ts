@@ -16,6 +16,8 @@ import { holdEditingLock } from '@/data/media-store';
 import { forgetUnsaved, keepUnsaved } from '@/data/rescue';
 import { createExporter } from '../export/exporter';
 import type { Exporter } from '../export/exporter';
+import { createSubtitleImporter } from '../captions/subtitle-importer';
+import type { SubtitleImporter } from '../captions/subtitle-importer';
 import { analyzeInWorker } from '../media/analyze-in-worker';
 import { createImporter } from '../media/importer';
 import type { Importer } from '../media/importer';
@@ -56,6 +58,7 @@ export interface EditorState {
 export interface EditorSession {
   store: StoreApi<EditorState>;
   importer: Importer;
+  subtitles: SubtitleImporter;
   media: MediaCache;
   playback: Playback;
   exporter: Exporter;
@@ -126,6 +129,11 @@ export function createEditorSession(
     mediaStore,
     onImported: (asset) => run({ type: 'assets.add', payload: { assets: [asset] } }),
   });
+  const subtitles = createSubtitleImporter({
+    document: () => store.getState().edit.document,
+    execute: run,
+    onImported: (clipId) => store.setState({ selection: { kind: 'clips', ids: [clipId] } }),
+  });
   const media = createMediaCache(mediaStore);
   const playback = createPlayback(store);
   const exporter = createExporter(playback.setHeld);
@@ -163,6 +171,7 @@ export function createEditorSession(
   return {
     store,
     importer,
+    subtitles,
     media,
     playback,
     exporter,
