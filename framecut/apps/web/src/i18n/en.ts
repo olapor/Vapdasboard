@@ -22,6 +22,8 @@ export const en: Messages = {
   crash: {
     title: 'Something went wrong on this screen',
     body: 'Everything already saved is still in this browser.',
+    outdated: 'There is a new version',
+    outdatedBody: 'The page refreshes itself. Then repeat your last step.',
   },
 
   formats: {

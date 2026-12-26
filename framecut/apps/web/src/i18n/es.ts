@@ -21,6 +21,8 @@ export const es = {
   crash: {
     title: 'Algo ha fallado en esta pantalla',
     body: 'Lo que ya estaba guardado sigue en este navegador.',
+    outdated: 'Hay una versión nueva',
+    outdatedBody: 'La página se actualiza sola. Después, repite el último paso.',
   },
 
   formats: {

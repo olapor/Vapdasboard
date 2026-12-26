@@ -243,3 +243,20 @@ test('el modo sin conexión no guarda nada de la sesión', async ({ page, cloud,
   await expect(page).toHaveURL('/');
   await expect(page.getByRole('heading', { name: 'Proyectos' })).toBeVisible();
 });
+
+test('si se publica otra versión con el formulario abierto, la página se actualiza sola', async ({
+  page,
+}) => {
+  await page.goto('/registro');
+  let stale = true;
+  await page.route('**/registro', (route) => {
+    if (route.request().method() !== 'POST' || !stale) return route.fallback();
+    stale = false;
+    return route.fulfill({ status: 404, headers: { 'x-nextjs-action-not-found': '1' }, body: '' });
+  });
+  const reloaded = page.waitForEvent('load');
+  await submitCredentials(page, 'Crear cuenta', newEmail(), PASSWORD);
+  await reloaded;
+  await submitCredentials(page, 'Crear cuenta', newEmail(), PASSWORD);
+  await expect(page.getByRole('heading', { name: 'Revisa tu correo' })).toBeVisible();
+});
