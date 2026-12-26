@@ -3,7 +3,11 @@ import type { NextConfig } from 'next';
 const securityHeaders = [
   { key: 'X-Content-Type-Options', value: 'nosniff' },
   { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
-  { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
+  // Lo justo para grabar, y solo desde esta página: nada que se incruste en ella lo hereda.
+  {
+    key: 'Permissions-Policy',
+    value: 'camera=(self), microphone=(self), display-capture=(self), geolocation=()',
+  },
   // La política completa, con nonce para scripts, corresponde a la Fase 10.
   {
     key: 'Content-Security-Policy',

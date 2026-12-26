@@ -43,12 +43,8 @@ export async function freezeFrame(session: EditorSession): Promise<boolean> {
   if (!file) return false;
   const still = await grab({ file, seconds: flicksToSeconds(sourceTime(clip, playhead)) });
   if (!still) return false;
-  const asset = await new Promise<Asset>((resolve) => {
-    const image = new File([still], `${name.replace(/\.[^.]+$/, '')}.png`, { type: 'image/png' });
-    session.importer.add([image], resolve);
-  });
-  insertStill(session, clip.id, asset, playhead);
-  return true;
+  const image = new File([still], `${name.replace(/\.[^.]+$/, '')}.png`, { type: 'image/png' });
+  return session.importer.add([image], (asset) => insertStill(session, clip.id, asset, playhead));
 }
 
 function insertStill(session: EditorSession, clipId: string, asset: Asset, time: number): void {

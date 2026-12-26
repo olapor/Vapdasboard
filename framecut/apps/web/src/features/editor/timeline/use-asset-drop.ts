@@ -73,7 +73,7 @@ function pointAt(
 /** Coloca cada archivo según termina de importarse, uno detrás de otro. */
 function importAt(session: EditorSession, files: File[], { time, trackId }: DropPoint): void {
   let next = time;
-  session.importer.add(files, (asset) => {
+  void session.importer.add(files, (asset) => {
     next = insertAsset(session, asset, next, trackId);
   });
 }

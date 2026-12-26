@@ -306,6 +306,45 @@ export const es = {
     frameFailed: 'No se ha podido guardar el fotograma. Comprueba que no falte ningún archivo.',
   },
 
+  record: {
+    action: 'Grabar',
+    title: 'Grabar',
+    modes: { voice: 'Voz', camera: 'Cámara', screen: 'Pantalla' },
+    hints: {
+      voice: 'Una locución o una nota, con el micrófono.',
+      camera: 'Tú, o lo que tengas delante.',
+      screen: 'Una ventana, una pestaña o la pantalla entera.',
+    },
+    withMicrophone: 'Grabar también el micrófono',
+    privacy: 'Se graba en este dispositivo. No se envía a ningún sitio.',
+    waiting: 'Esperando a que des permiso en el navegador…',
+    preview: 'Vista de lo que se va a grabar',
+    microphone: 'Micrófono',
+    camera: 'Cámara',
+    unnamed: (number: number) => `Dispositivo ${number}`,
+    level: 'Nivel de entrada',
+    noSound: 'Sin sonido',
+    start: 'Empezar a grabar',
+    back: 'Volver',
+    countdown: (left: number) => `La grabación empieza en ${left}`,
+    recording: 'Grabando',
+    finish: 'Terminar',
+    discard: 'Descartar',
+    saving: 'Guardando la grabación…',
+    fileName: { voice: 'Voz', camera: 'Cámara', screen: 'Pantalla' },
+    problems: {
+      denied:
+        'El navegador no tiene permiso. Actívalo en el icono junto a la dirección, o en los ajustes del sistema, y vuelve a intentarlo.',
+      'no-device': 'No se ha encontrado ese micrófono o esa cámara.',
+      busy: 'El dispositivo se ha desconectado o lo está usando otro programa.',
+      unsupported: 'Este navegador no puede grabar vídeo. Prueba con una versión reciente.',
+      failed: 'La grabación ha fallado. Comprueba el espacio libre y vuelve a intentarlo.',
+      interrupted: 'La grabación se ha cortado. Lo grabado hasta entonces está en Medios.',
+      'not-imported':
+        'La grabación no ha entrado en Medios, así que se ha enviado a tus descargas.',
+    },
+  },
+
   captions: {
     title: 'Subtítulos',
     empty: 'Este proyecto no tiene subtítulos',

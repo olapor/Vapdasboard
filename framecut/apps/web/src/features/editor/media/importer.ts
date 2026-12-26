@@ -18,6 +18,14 @@ type Analyze = (
   signal: AbortSignal,
 ) => Promise<MediaAnalysis>;
 
+interface ImportJob {
+  id: string;
+  file: File;
+  controller: AbortController;
+  onReady: ((asset: Asset) => void) | undefined;
+  done: (imported: boolean) => void;
+}
+
 interface ImporterOptions {
   analyze: Analyze;
   mediaStore: MediaStore;
@@ -27,8 +35,11 @@ interface ImporterOptions {
 export interface Importer {
   /** En curso o con algo que contar. Los que terminan bien desaparecen de aquí. */
   store: StoreApi<{ entries: readonly ImportEntry[] }>;
-  /** `onReady` recibe cada recurso cuando ya forma parte del proyecto. */
-  add: (files: Iterable<File>, onReady?: (asset: Asset) => void) => void;
+  /**
+   * Se resuelve cuando terminan todos, y dice si han entrado todos. `onReady` recibe cada recurso en
+   * cuanto forma parte del proyecto.
+   */
+  add: (files: Iterable<File>, onReady?: (asset: Asset) => void) => Promise<boolean>;
   /** Cancela una importación en curso o retira un aviso. */
   dismiss: (id: string) => void;
   dispose: () => void;
@@ -39,12 +50,7 @@ const CONCURRENCY = 2;
 
 export function createImporter({ analyze, mediaStore, onImported }: ImporterOptions): Importer {
   const store = createStore<{ entries: readonly ImportEntry[] }>(() => ({ entries: [] }));
-  const queue: {
-    id: string;
-    file: File;
-    controller: AbortController;
-    onReady: ((asset: Asset) => void) | undefined;
-  }[] = [];
+  const queue: ImportJob[] = [];
   const active = new Map<string, AbortController>();
 
   const update = (id: string, change: (entry: ImportEntry) => ImportEntry) =>
@@ -54,7 +60,7 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
   const removeEntry = (id: string) =>
     store.setState(({ entries }) => ({ entries: entries.filter((entry) => entry.id !== id) }));
 
-  const run = async ({ id, file, controller, onReady }: (typeof queue)[number]) => {
+  const run = async ({ id, file, controller, onReady }: ImportJob): Promise<boolean> => {
     const { signal } = controller;
     try {
       const { asset, thumbnail, peaks, droppedAudioCodec } = await analyze(
@@ -73,11 +79,13 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
       } else {
         removeEntry(id);
       }
+      return true;
     } catch (error) {
-      if (signal.aborted) return;
+      if (signal.aborted) return false;
       if (!(error instanceof MediaError)) console.error(error);
       const known = error instanceof MediaError ? error : new MediaError('damaged');
       update(id, ({ name }) => ({ id, name, status: 'failed', error: known }));
+      return false;
     }
   };
 
@@ -86,8 +94,9 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
       const job = queue.shift();
       if (!job) return;
       active.set(job.id, job.controller);
-      void run(job).finally(() => {
+      void run(job).then((imported) => {
         active.delete(job.id);
+        job.done(imported);
         pump();
       });
     }
@@ -96,12 +105,16 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
   return {
     store,
     add(files, onReady) {
-      const jobs = [...files].map((file) => ({
-        id: crypto.randomUUID(),
-        file,
-        controller: new AbortController(),
-        onReady,
-      }));
+      const results: Promise<boolean>[] = [];
+      const jobs = [...files].map((file): ImportJob => {
+        let done: ImportJob['done'] = () => undefined;
+        results.push(
+          new Promise((resolve) => {
+            done = resolve;
+          }),
+        );
+        return { id: crypto.randomUUID(), file, controller: new AbortController(), onReady, done };
+      });
       store.setState(({ entries }) => ({
         entries: [
           ...entries,
@@ -115,10 +128,11 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
       }));
       queue.push(...jobs);
       pump();
+      return Promise.all(results).then((all) => all.every(Boolean));
     },
     dismiss(id) {
       const waiting = queue.findIndex((job) => job.id === id);
-      if (waiting !== -1) queue.splice(waiting, 1);
+      if (waiting !== -1) queue.splice(waiting, 1)[0]?.done(false);
       active.get(id)?.abort();
       removeEntry(id);
     },
