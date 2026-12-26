@@ -1,0 +1,158 @@
+@import 'tailwindcss';
+
+/*
+ * Identidad FRAMECUT. Los grises son neutros puros: un entorno con tinte altera la percepción del
+ * color del vídeo. El ámbar procede de los códigos de borde de la película de cine y se reserva para
+ * foco, selección y acción principal.
+ */
+@theme {
+  --color-*: initial;
+  --color-transparent: transparent;
+  --color-current: currentColor;
+
+  --color-well: #0d0d0d;
+  --color-stage: #141414;
+  --color-panel: #1c1c1c;
+  --color-raised: #272727;
+  --color-hover: #333333;
+  --color-line: #303030;
+  /* Contorno de controles: ≥ 3:1 sobre panel (WCAG 1.4.11). */
+  --color-control: #757575;
+
+  --color-ink: #ededed;
+  --color-muted: #a8a8a8;
+
+  --color-edge: #ffb020;
+  --color-edge-strong: #ffc454;
+  --color-on-edge: #1c1200;
+  --color-danger: #ff8375;
+  --color-danger-fill: #b3301f;
+
+  --color-track-video: #84aede;
+  --color-track-audio: #74c3a0;
+  --color-track-text: #cda3dc;
+
+  --color-clip-video: #2b3d52;
+  --color-clip-audio: #1f3c31;
+  /* No «clip-text»: `bg-clip-text` ya significa otra cosa en Tailwind. */
+  --color-text-clip: #453050;
+  --color-locked: #191512;
+
+  --font-sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
+  --radius-ctl: 4px;
+  --radius-box: 8px;
+}
+
+@layer base {
+  html {
+    color-scheme: dark;
+    background: var(--color-stage);
+    -webkit-text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-stage text-sm text-ink antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-edge);
+    outline-offset: 2px;
+  }
+  ::selection {
+    background: var(--color-edge);
+    color: var(--color-on-edge);
+  }
+  button:not(:disabled),
+  select,
+  [role='menuitem'] {
+    cursor: pointer;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      transition-duration: 0.01ms !important;
+      animation-duration: 0.01ms !important;
+    }
+  }
+}
+
+@utility font-wide {
+  font-stretch: 118%;
+}
+
+/* Campo de formulario. 16 px en táctil: por debajo, iOS amplía la página al enfocarlo. */
+@utility field {
+  @apply h-9 w-full rounded-ctl border border-control bg-well px-2.5 text-sm text-ink;
+  @apply pointer-coarse:h-11 pointer-coarse:text-base;
+  @apply aria-invalid:border-danger;
+}
+
+/*
+ * Deslizador. `--from` y `--to` marcan el tramo relleno, que en los ajustes con signo parte del
+ * centro. La zona activa ocupa todo el alto: con el dedo no hay que acertar en la línea.
+ */
+@utility slider {
+  @apply h-7 w-full appearance-none bg-transparent pointer-coarse:h-11;
+  cursor: pointer;
+  /* Desplazar el panel con el dedo sobre un deslizador no debe moverlo. */
+  touch-action: pan-y;
+  --track: linear-gradient(
+    to right,
+    var(--color-line) var(--from),
+    var(--color-muted) var(--from) var(--to),
+    var(--color-line) var(--to)
+  );
+  &::-webkit-slider-runnable-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  &::-moz-range-track {
+    height: 4px;
+    border-radius: 2px;
+    background: var(--track);
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 14px;
+    height: 14px;
+    margin-top: -5px;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  &::-moz-range-thumb {
+    width: 14px;
+    height: 14px;
+    border: 0;
+    border-radius: 50%;
+    background: var(--color-ink);
+  }
+  @media (pointer: coarse) {
+    &::-webkit-slider-thumb {
+      width: 24px;
+      height: 24px;
+      margin-top: -10px;
+    }
+    &::-moz-range-thumb {
+      width: 24px;
+      height: 24px;
+    }
+  }
+}
+
+/* Tira de fotogramas en horizontal. Quieta enseña uno y al señalarla se reproduce. */
+@utility film-strip {
+  background-image: var(--strip);
+  background-size: calc(var(--frames) * 100%) 100%;
+  background-position-x: var(--still);
+  .group:is(:hover, :focus-visible) & {
+    animation: film-strip 1.1s steps(calc(var(--frames) - 1), jump-none) infinite;
+  }
+}
+@keyframes film-strip {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}
