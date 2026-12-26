@@ -24,20 +24,22 @@ export function subtitleClips(
     if (previous && start <= previous.start) {
       previous.text += `\n${cue.text}`;
       previous.end = Math.max(previous.end, end);
+      delete previous.words;
       continue;
     }
     if (previous && previous.end > start) previous.end = start;
-    placed.push({ start, end, text: cue.text });
+    placed.push({ ...cue, start, end });
   }
-  return placed.map(({ start, end, text }) =>
-    createTextClip({
+  return placed.map(({ start, end, text, words }) => ({
+    ...createTextClip({
       id: createId(),
       start,
       duration: end - start,
       preset: 'subtitle',
       content: text.slice(0, MAX_TEXT_LENGTH),
     }),
-  );
+    ...(words && { words: words.map((time) => Math.max(0, time - start)) }),
+  }));
 }
 
 const pad = (value: number, length = 2) => String(value).padStart(length, '0');

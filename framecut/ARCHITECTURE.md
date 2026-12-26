@@ -116,6 +116,7 @@ Regla de dependencias: `web → engine → core`, `render → engine → core` y
 | Vite (solo desarrollo)  | Banco de pruebas             | 4    | Compila el motor en una página vacía para comprobar píxeles; no llega a producción. Ya venía con Vitest |
 | @mediabunny/aac-encoder | AAC al exportar              | 6    | Chrome de Linux y Firefox no codifican AAC. MPL-2.0; lleva dentro el codificador de FFmpeg (LGPL-2.1)   |
 | Fontsource              | Letras de los textos         | 5    | Doce familias libres (OFL 1.1; Permanent Marker, Apache 2.0) servidas con la aplicación                 |
+| Transformers.js 4       | Subtítulos automáticos       | 9    | Whisper en el dispositivo, sin servidor ni coste. Apache 2.0; su motor, ONNX Runtime Web, MIT           |
 | Supabase                | Cuentas                      | 7    | Requisito                                                                                               |
 | `pg` (solo desarrollo)  | Pruebas de base de datos     | 7    | Contra un Postgres temporal. R2 y Stripe se usan sin SDK: basta firmar peticiones                       |
 | Stripe                  | Pagos                        | 8    | Requisito                                                                                               |
@@ -356,6 +357,21 @@ si la suma pasa del máximo, se recorta.
 monitor de 810×456: entre 27 y 30 imágenes distintas por segundo, con esperas de hasta 0,1 s. Imagen y sonido difieren
 menos de 30 ms. Se repite con `E2E_PERF=1 pnpm exec playwright test fluidez`. Falta medirlo en teléfonos reales.
 
+### Subtítulos automáticos
+
+`transcribe.worker.ts` mezcla el proyecto con el mismo código que la vista previa, lo baja a 16 kHz y se lo pasa a
+Whisper base por tramos de hasta 30 s, sin los silencios. El sonido no sale del dispositivo.
+
+- El modelo (unos 80 MB) se descarga de Hugging Face, fijado a una versión, solo cuando se pide y con aviso. El motor
+  WebAssembly (14 MB) lo sirve la propia aplicación; ni uno ni otro van en la carga inicial ni en el service worker.
+  Los dos se guardan en la caché `framecut-voz-1`, que se puede borrar desde el mismo cuadro.
+- `onnxruntime-web/webgpu` se sustituye en `next.config.ts` por la versión para el procesador: pesa la mitad y con el
+  modelo cuantizado no se pierde nada. Trabaja con un solo hilo, porque la página no está aislada (COOP y COEP).
+- Todo lo que decide es puro y está en `core/subtitles/transcript.ts`: dónde cortar cada tramo, qué descartar y cómo
+  repartir las palabras en subtítulos.
+- `clip.words` guarda cuándo empieza cada palabra. Si al editar el texto cambia el número de palabras, se deja de usar.
+- Cuando la política de seguridad limite `connect-src`, tendrá que admitir `huggingface.co` y `*.hf.co`.
+
 ## 9. Exportación (Fase 6)
 
 |                     | Local                                     | Servidor                |
@@ -535,7 +551,7 @@ imprescindibles antes del lanzamiento, porque sus códecs difieren.
 | 6 Exportación            | `ffprobe` confirma lo pedido y la imagen coincide con la previsualización      | Núcleo      |
 | 7 Cuentas y nube         | Las pruebas de aislamiento entre usuarios pasan                                | Negocio     |
 | 8 Suscripciones          | El plan solo cambia por webhook y las cuotas se aplican en servidor            | Negocio     |
-| 9 IA                     | Por definir; subtítulos automáticos es la primera candidata                    | Expansión   |
+| 9 IA                     | Subtítulos automáticos hechos; lo demás, por definir                    | Expansión   |
 | 10 Lanzamiento           | Carga, auditoría de seguridad, copias restauradas de verdad, monitorización    | Lanzamiento |
 
 Decisiones que necesitan respuesta del propietario:

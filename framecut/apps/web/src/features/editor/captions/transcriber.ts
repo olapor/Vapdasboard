@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
 import { audioSegments, transcriptCues } from '@framecut/core';
-import type { Cue, ProjectDocument } from '@framecut/core';
+import type { CaptionLength, Cue, ProjectDocument } from '@framecut/core';
 import { createRemainingTime } from '../export/remaining-time';
 import type { SpeechLanguage } from './speech-model';
 import type { TranscribeFailure, TranscribeRequest, TranscribeResponse } from './transcribe.worker';
@@ -16,7 +16,7 @@ export type TranscriberState =
 export interface Transcriber {
   store: StoreApi<TranscriberState>;
   /** Escucha el proyecto tal como está ahora: se puede seguir editando. `name` sale en el aviso final. */
-  start: (language: SpeechLanguage, name: string) => void;
+  start: (language: SpeechLanguage, length: CaptionLength, name: string) => void;
   cancel: () => void;
   dismiss: () => void;
   dispose: () => void;
@@ -54,7 +54,7 @@ export function createTranscriber({
 
   return {
     store,
-    start(language, name) {
+    start(language, length, name) {
       const segments = audioSegments(document());
       if (worker || segments.length === 0) return;
       const remaining = createRemainingTime();
@@ -79,7 +79,7 @@ export function createTranscriber({
           }
           case 'done':
             stop({ status: 'idle' });
-            if (!place(name, transcriptCues(data.chunks))) {
+            if (!place(name, transcriptCues(data.words, length))) {
               store.setState({ status: 'failed', code: 'silence' }, true);
             }
             break;

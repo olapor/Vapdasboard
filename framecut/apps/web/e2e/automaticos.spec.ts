@@ -26,7 +26,7 @@ test('avisa de la descarga, y se cancela o se repite si falla', async ({ page })
   await page.goto('/');
   await projectWithVoice(page);
   const asked: string[] = [];
-  await page.route(MODEL, (route) => {
+  await page.context().route(MODEL, (route) => {
     asked.push(route.request().url());
     return route.abort();
   });
@@ -58,25 +58,20 @@ test('escribe lo que se oye con el modelo de verdad, y luego sin conexión', asy
 }) => {
   test.skip(!process.env.CON_MODELO, 'Descarga 94 MB: se pide con CON_MODELO=1');
   test.setTimeout(300_000);
-  context.on('requestfailed', (r) => console.log('MAL', r.url(), r.failure()?.errorText));
-  context.on('requestfinished', (r) => { if (/hugg|hf|wasm/.test(r.url())) console.log('BIEN', r.url().slice(0, 120)); });
-  context.on('request', (r) => { if (/hugg|hf|wasm/.test(r.url())) console.log('PIDE', r.url().slice(0, 120)); });
-  page.on('console', (m) => console.log('NAV', m.text().slice(0, 600)));
   await projectWithVoice(page);
   let dialog = await openDialog(page);
   await dialog.getByRole('button', { name: /^Descargar/ }).click();
   const notice = page.getByText(/^Subtítulos automáticos: \d+ subtítulos en la pista/);
-  await expect(notice).toBeVisible({ timeout: 40_000 });
+  await expect(notice).toBeVisible({ timeout: 200_000 });
   const read = async () => {
     const fields = page.getByRole('textbox', { name: /^Texto del subtítulo/ });
     return Promise.all((await fields.all()).map((field) => field.inputValue()));
   };
   const first = await read();
-  console.log(first);
   expect(first.join(' ').toLowerCase()).toContain('arco');
   // El sonido empieza tras tres segundos de silencio.
   const start = page.getByRole('textbox', { name: 'Entrada del subtítulo 1', exact: true });
-  await expect(start).toHaveValue(/^00:00:0[23]:/);
+  await expect(start).toHaveValue(/^00:00:03:/);
 
   await page.getByRole('button', { name: 'Descartar el aviso' }).click();
   await page.getByRole('button', { name: /^Deshacer/ }).click();

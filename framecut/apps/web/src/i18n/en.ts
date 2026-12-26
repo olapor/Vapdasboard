@@ -386,6 +386,8 @@ export const en: Messages = {
       intro:
         'Listens to everything that plays in the project and writes what is said, with its timing, on a new track.',
       language: 'Spoken language',
+      length: 'Text in each caption',
+      lengths: { phrases: 'Phrases', short: 'A few words, for vertical videos' },
       download: (size) =>
         `The first time, ${size} are downloaded from huggingface.co. After that they stay on this device and it works offline.`,
       ready: 'The speech model is already on this device.',

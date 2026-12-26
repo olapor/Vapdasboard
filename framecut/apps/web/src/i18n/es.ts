@@ -396,6 +396,8 @@ export const es = {
       intro:
         'Escucha todo lo que suena en el proyecto y escribe lo que se dice, con sus tiempos, en una pista nueva.',
       language: 'Idioma en el que se habla',
+      length: 'Texto de cada subtítulo',
+      lengths: { phrases: 'Frases', short: 'Pocas palabras, para vídeos verticales' },
       download: (size: string) =>
         `La primera vez se descargan ${size} de huggingface.co. Después quedan en este dispositivo y funciona sin conexión.`,
       ready: 'El modelo de voz ya está descargado en este dispositivo.',

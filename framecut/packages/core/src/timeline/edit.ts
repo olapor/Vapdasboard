@@ -34,7 +34,13 @@ function withTiming(clip: Clip, timing: ClipTiming): Clip {
   const keyframes =
     shift === 0 ? clip.keyframes : mapKeyframes(clip.keyframes, (time) => time + shift);
   return clip.kind === 'text'
-    ? { ...clip, start, duration, keyframes }
+    ? {
+        ...clip,
+        start,
+        duration,
+        keyframes,
+        ...(clip.words && shift !== 0 && { words: clip.words.map((time) => time + shift) }),
+      }
     : {
         ...clip,
         start,

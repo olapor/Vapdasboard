@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { audioSegments } from '@framecut/core';
+import type { CaptionLength } from '@framecut/core';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Dialog } from '@/ui/dialog';
@@ -36,7 +37,10 @@ function Choices({ onClose }: { onClose: () => void }) {
   const { transcriber } = useSession();
   const busy = useStore(transcriber.store, isTranscribing);
   const silent = useDocument((document) => audioSegments(document).length === 0);
+  const portrait = useDocument(({ settings }) => settings.height > settings.width);
   const [language, setLanguage] = useState<SpeechLanguage>(locale);
+  // En vertical se llevan los de pocas palabras; en horizontal, las frases.
+  const [length, setLength] = useState<CaptionLength>(portrait ? 'short' : 'phrases');
   /** `undefined` mientras se mira. */
   const [saved, setSaved] = useState<boolean>();
   useEffect(() => {
@@ -73,6 +77,22 @@ function Choices({ onClose }: { onClose: () => void }) {
           </select>
         )}
       </Field>
+      <Field label={auto.length}>
+        {(id) => (
+          <select
+            id={id}
+            className="field"
+            value={length}
+            onChange={(event) => setLength(event.target.value as CaptionLength)}
+          >
+            {(['phrases', 'short'] as const).map((value) => (
+              <option key={value} value={value}>
+                {auto.lengths[value]}
+              </option>
+            ))}
+          </select>
+        )}
+      </Field>
       <div className="flex flex-col gap-2 text-muted">
         <p>{auto.privacy}</p>
         {saved !== undefined && <p>{saved ? auto.ready : auto.download(size)}</p>}
@@ -92,7 +112,7 @@ function Choices({ onClose }: { onClose: () => void }) {
         <Button
           disabled={problem !== undefined || saved === undefined}
           onClick={() => {
-            transcriber.start(language, auto.name);
+            transcriber.start(language, length, auto.name);
             onClose();
           }}
         >

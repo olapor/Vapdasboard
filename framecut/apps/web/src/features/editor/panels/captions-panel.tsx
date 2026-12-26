@@ -84,8 +84,8 @@ export function CaptionsPanel(props: PanelProps) {
       ) : (
         <>
           <div className="flex shrink-0 flex-col gap-2 border-b border-line p-2">
-            <div className="flex flex-wrap items-center">
-              <Button variant="secondary" className="mr-auto" onClick={add}>
+            <div className="flex flex-wrap items-center justify-between">
+              <Button variant="secondary" className="w-full" onClick={add}>
                 <Plus className="size-4" aria-hidden="true" /> {t.captions.add}
               </Button>
               <IconButton

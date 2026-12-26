@@ -8,8 +8,8 @@ import {
   SPEECH_RATE,
   toSpeech,
 } from '@framecut/engine';
-import { FLICKS_PER_SECOND, settleChunks } from '@framecut/core';
-import type { AudioSegment, SpokenChunk } from '@framecut/core';
+import { FLICKS_PER_SECOND, settleWords, withoutEcho } from '@framecut/core';
+import type { AudioSegment, SpokenWord } from '@framecut/core';
 import { mediaStore } from '@/data';
 import { SPEECH_CACHE, SPEECH_MODEL, SPEECH_MODEL_REVISION, SPEECH_READY } from './speech-model';
 import type { SpeechLanguage } from './speech-model';
@@ -26,39 +26,52 @@ export type TranscribeResponse =
   | { type: 'preparing' }
   /** En segundos de la timeline. */
   | { type: 'listening'; done: number; total: number }
-  | { type: 'done'; chunks: SpokenChunk[] }
+  | { type: 'done'; words: SpokenWord[] }
   | { type: 'failed'; code: TranscribeFailure };
+
+/** El motor. Se sirve desde la propia aplicación. */
+const RUNTIME = new URL('onnxruntime-web/ort-wasm-simd-threaded.wasm', import.meta.url);
 
 /** Lo máximo que Whisper escucha de una vez. */
 const WINDOW_SECONDS = 30;
 
+/** La última puede venir sin final. */
+interface HeardWord {
+  timestamp: [number, number | null];
+  text: string;
+}
+
 const send = (response: TranscribeResponse) => self.postMessage(response);
 
 /** Lo que hay que descargar no ha llegado. Se distingue porque tiene arreglo: volver a probar. */
-class DownloadError extends Error {}
+let failedDownload = false;
 
-const download = async (...args: Parameters<typeof fetch>): Promise<Response> => {
+/**
+ * La biblioteca pregunta antes por los archivos de la última versión, y aquí todo sale de la fijada. Así, además,
+ * lo guardado basta para trabajar sin conexión.
+ */
+const download = async (input: string | URL, init?: RequestInit): Promise<Response> => {
+  const url = String(input).replace('/resolve/main/', `/resolve/${SPEECH_MODEL_REVISION}/`);
+  const saved = await (await caches.open(SPEECH_CACHE)).match(url, { ignoreVary: true });
+  if (saved) return saved;
   try {
-    const response = await fetch(...args);
+    const response = await fetch(url, init);
     // La biblioteca pregunta por archivos opcionales, y de esos no hace falta quejarse.
     if (response.ok || response.status === 404) return response;
     throw new Error(`${response.status} ${response.statusText}`);
   } catch (error) {
     failedDownload = true;
-    throw new DownloadError(String(error));
+    throw error;
   }
 };
-let failedDownload = false;
 
 async function loadRuntime(): Promise<ArrayBuffer> {
-  // Se sirve desde la propia aplicación: por defecto vendría de un tercero.
-  const url = new URL('onnxruntime-web/ort-wasm-simd-threaded.wasm', import.meta.url);
   const cache = await caches.open(SPEECH_CACHE);
-  const saved = await cache.match(url);
+  const saved = await cache.match(RUNTIME);
   if (saved) return saved.arrayBuffer();
-  const response = await download(url);
-  if (!response.ok) throw new DownloadError(response.statusText);
-  await cache.put(url, response.clone());
+  const response = await download(RUNTIME);
+  if (!response.ok) throw new Error(response.statusText);
+  await cache.put(RUNTIME, response.clone());
   return response.arrayBuffer();
 }
 
@@ -71,6 +84,9 @@ async function loadModel(): Promise<AutomaticSpeechRecognitionPipeline> {
   env.fetch = download;
   const { wasm } = env.backends.onnx;
   if (!wasm) throw new Error('Falta el motor');
+  // Sin esto, la biblioteca pediría a un tercero la otra mitad del motor, que aquí ya va incluida.
+  wasm.wasmPaths = { wasm: RUNTIME.href };
+  wasm.numThreads = 1;
   wasm.wasmBinary = await loadRuntime();
   const model = await pipeline('automatic-speech-recognition', SPEECH_MODEL, {
     revision: SPEECH_MODEL_REVISION,
@@ -86,7 +102,7 @@ async function loadModel(): Promise<AutomaticSpeechRecognitionPipeline> {
   return model;
 }
 
-async function transcribe({ segments, language }: TranscribeRequest): Promise<SpokenChunk[]> {
+async function transcribe({ segments, language }: TranscribeRequest): Promise<SpokenWord[]> {
   send({ type: 'preparing' });
   const model = await loadModel();
   const mixer = createAudioMixer(async (assetId) => (await mediaStore.get(assetId))?.file);
@@ -104,7 +120,7 @@ async function transcribe({ segments, language }: TranscribeRequest): Promise<Sp
     return toSpeech(mix);
   };
 
-  const chunks: SpokenChunk[] = [];
+  const words: SpokenWord[] = [];
   let at = 0;
   while (at < total) {
     send({ type: 'listening', done: at, total });
@@ -123,24 +139,28 @@ async function transcribe({ segments, language }: TranscribeRequest): Promise<Sp
     }
     const heard = samples.slice(0, stretch.to);
     const seconds = heard.length / SPEECH_RATE;
-    const output = await model(heard, { language, task: 'transcribe', return_timestamps: true });
-    const found = (Array.isArray(output) ? output[0] : output)?.chunks ?? [];
+    const output = await model(heard, { language, task: 'transcribe', return_timestamps: 'word' });
+    const heardWords = ((Array.isArray(output) ? output[0] : output)?.chunks ?? []) as HeardWord[];
+    const found = heardWords.map(({ timestamp: [start, end], text }) => ({
+      start: Math.min(start, seconds),
+      end: Math.min(end ?? seconds, seconds),
+      text,
+    }));
     const last = stretch.ended || at + seconds >= total - 0.1;
-    const { settled, next } = settleChunks(found as SpokenChunk[], seconds, last);
-    for (const { timestamp, text } of settled) {
-      const [from, to] = timestamp;
-      chunks.push({ timestamp: [at + from, at + Math.min(to ?? seconds, seconds)], text });
+    const { settled, next } = settleWords(found, seconds, last);
+    for (const { start, end, text } of withoutEcho(settled, words.at(-1))) {
+      words.push({ start: at + start, end: at + end, text });
     }
     at += next;
   }
   send({ type: 'listening', done: total, total });
   mixer.dispose();
-  return chunks;
+  return words;
 }
 
 self.onmessage = ({ data }: MessageEvent<TranscribeRequest>) => {
   transcribe(data).then(
-    (chunks) => send({ type: 'done', chunks }),
+    (words) => send({ type: 'done', words }),
     (error: unknown) => {
       console.error(error);
       send({ type: 'failed', code: failedDownload ? 'network' : 'failed' });

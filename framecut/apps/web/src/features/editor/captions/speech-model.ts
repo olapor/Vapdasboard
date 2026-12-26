@@ -1,9 +1,9 @@
 /**
- * Whisper base cuantizado, con licencia Apache 2.0. Va fijado a una versión: si publicaran otra, ni cambiarían
+ * Whisper base (OpenAI, Apache 2.0) cuantizado, en la variante que dice cuándo suena cada palabra. Va fijado a una versión: si publicaran otra, ni cambiarían
  * los resultados ni habría que descargarlo de nuevo.
  */
-export const SPEECH_MODEL = 'onnx-community/whisper-base';
-export const SPEECH_MODEL_REVISION = '27a07b4b52b3a4c5886134bb4320e93e1a4bbc7c';
+export const SPEECH_MODEL = 'onnx-community/whisper-base_timestamped';
+export const SPEECH_MODEL_REVISION = '608c49e61301901684bc36cac8f74b95ff6b5a8e';
 
 /** Dónde se guardan el modelo y el motor. Sin el prefijo de la aplicación, para que no se borre con ella. */
 export const SPEECH_CACHE = 'framecut-voz-1';

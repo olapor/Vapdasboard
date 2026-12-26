@@ -47,13 +47,13 @@ function setup({ sound = true } = {}) {
 
 it('coloca lo que se ha oído y libera la memoria', () => {
   const { transcriber, worker, place, release, status, reply } = setup();
-  transcriber.start('es', 'Automáticos');
+  transcriber.start('es', 'phrases', 'Automáticos');
   expect(worker.postMessage).toHaveBeenCalledOnce();
   reply({ type: 'downloading', loaded: 1, total: 4 });
   expect(status()).toMatchObject({ status: 'downloading', loaded: 1 });
   reply({ type: 'listening', done: 0, total: 9 });
   expect(isTranscribing(status())).toBe(true);
-  reply({ type: 'done', chunks: [{ timestamp: [0, 2], text: ' Hola.' }] });
+  reply({ type: 'done', words: [{ start: 0, end: 2, text: ' Hola.' }] });
   expect(place).toHaveBeenCalledWith('Automáticos', [expect.objectContaining({ text: 'Hola.' })]);
   expect(status()).toEqual({ status: 'idle' });
   expect(worker.terminate).toHaveBeenCalledOnce();
@@ -62,10 +62,10 @@ it('coloca lo que se ha oído y libera la memoria', () => {
 
 it('avisa si nadie habla o si falla, y se puede volver a empezar', () => {
   const { transcriber, worker, status, reply } = setup();
-  transcriber.start('es', '');
-  reply({ type: 'done', chunks: [{ timestamp: [0, 2], text: '[Música]' }] });
+  transcriber.start('es', 'phrases', '');
+  reply({ type: 'done', words: [{ start: 0, end: 2, text: '[Música]' }] });
   expect(status()).toEqual({ status: 'failed', code: 'silence' });
-  transcriber.start('es', '');
+  transcriber.start('es', 'phrases', '');
   reply({ type: 'failed', code: 'network' });
   expect(status()).toEqual({ status: 'failed', code: 'network' });
   transcriber.dismiss();
@@ -75,7 +75,7 @@ it('avisa si nadie habla o si falla, y se puede volver a empezar', () => {
 
 it('al cancelar para el Worker y no toca el proyecto', () => {
   const { transcriber, worker, place, status } = setup();
-  transcriber.start('es', '');
+  transcriber.start('es', 'phrases', '');
   transcriber.cancel();
   expect(worker.terminate).toHaveBeenCalledOnce();
   expect(place).not.toHaveBeenCalled();
@@ -84,7 +84,7 @@ it('al cancelar para el Worker y no toca el proyecto', () => {
 
 it('sin sonido no arranca', () => {
   const { transcriber, worker, status } = setup({ sound: false });
-  transcriber.start('es', '');
+  transcriber.start('es', 'phrases', '');
   expect(worker.postMessage).not.toHaveBeenCalled();
   expect(status()).toEqual({ status: 'idle' });
 });
