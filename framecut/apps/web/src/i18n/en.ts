@@ -275,6 +275,26 @@ export const en: Messages = {
     },
   },
 
+  library: {
+    titles: {
+      media: 'Media',
+      text: 'Text',
+      effects: 'Effects',
+      transitions: 'Transitions',
+      filters: 'Filters',
+      captions: 'Captions',
+      timeline: 'Timeline',
+      inspector: 'Inspector',
+    },
+    textHint: 'Tap a style to place it at the playhead. You can change everything afterwards.',
+    noClip: 'Tap a clip in the timeline, or move the playhead over one, then choose its look here.',
+    noCut: 'Put two clips side by side on a video track, then choose how one leads to the other.',
+    appliesTo: (name) => `Applies to ${name}`,
+    appliesToMany: (count) => `Applies to the ${count} selected clips`,
+    appliesToCut: (from, to) => `Between ${from} and ${to}`,
+    everyCut: 'On every cut',
+  },
+
   monitor: {
     title: 'Monitor',
     emptyFrame: (width, height, color) =>
@@ -610,9 +630,6 @@ export const en: Messages = {
 
   text: {
     add: 'Text',
-    templates: 'Templates',
-    templatesTitle: 'Title templates',
-    templatesHint: 'Added at the playhead. You can change everything later in the inspector.',
     presets: {
       title: 'Title',
       subtitle: 'Subtitle',

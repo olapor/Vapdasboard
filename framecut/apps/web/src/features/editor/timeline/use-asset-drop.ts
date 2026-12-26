@@ -15,6 +15,11 @@ export function useAssetDrop(headerWidth: number) {
   const session = useSession();
   return {
     onDragOver: (event: DragEvent<HTMLElement>) => {
+      if (session.store.getState().libraryDrop) {
+        event.preventDefault();
+        event.dataTransfer.dropEffect = 'copy';
+        return;
+      }
       const command = commandAt(session, event, headerWidth, PREVIEW_ID);
       if (!session.store.getState().draggedAssetId) return;
       event.preventDefault();
@@ -25,7 +30,15 @@ export function useAssetDrop(headerWidth: number) {
       if (!event.currentTarget.contains(event.relatedTarget as Node | null)) session.preview(null);
     },
     onDrop: (event: DragEvent<HTMLElement>) => {
-      const { draggedAssetId, edit } = session.store.getState();
+      const { draggedAssetId, libraryDrop, edit } = session.store.getState();
+      if (libraryDrop) {
+        event.preventDefault();
+        session.setLibraryDrop(null);
+        const clip = event.target instanceof Element && event.target.closest('[data-clip-id]');
+        const { time } = pointAt(session, event, headerWidth);
+        libraryDrop({ time, clipId: (clip && clip.getAttribute('data-clip-id')) || undefined });
+        return;
+      }
       const asset = draggedAssetId ? edit.document.assets[draggedAssetId] : undefined;
       if (event.dataTransfer.files.length > 0) {
         // Archivos del dispositivo: van a donde se sueltan, además de a la biblioteca.

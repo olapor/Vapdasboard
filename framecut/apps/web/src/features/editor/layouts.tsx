@@ -1,16 +1,29 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { Tabs } from 'radix-ui';
-import { Captions, Clapperboard, GalleryVerticalEnd, SlidersHorizontal } from 'lucide-react';
+import {
+  Blend,
+  Captions,
+  Clapperboard,
+  GalleryVerticalEnd,
+  SlidersHorizontal,
+  SwatchBook,
+  Type,
+  WandSparkles,
+} from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
 import { CaptionsPanel } from './panels/captions-panel';
+import { EffectsPanel } from './panels/effects-panel';
+import { FiltersPanel } from './panels/filters-panel';
 import { InspectorPanel } from './panels/inspector-panel';
 import { MediaPanel } from './panels/media-panel';
 import { MonitorPanel } from './panels/monitor-panel';
+import { TextPanel } from './panels/text-panel';
 import { TimelinePanel } from './panels/timeline-panel';
+import { TransitionsPanel } from './panels/transitions-panel';
 import { LAYOUT_IDS, useWorkspace } from './workspace-store';
 
 interface LayoutProps {
@@ -60,11 +73,11 @@ function DesktopColumns({ dragging }: LayoutProps) {
         <>
           <Panel
             id="medios"
-            minSize={200}
-            defaultSize={280}
+            minSize={272}
+            defaultSize={360}
             groupResizeBehavior="preserve-pixel-size"
           >
-            <PanelTabs dragging={dragging} tabs={['media', 'captions']} />
+            <PanelTabs dragging={dragging} tabs={LIBRARY} />
           </Panel>
           <ResizeHandle label={t.editor.resize.media} />
         </>
@@ -103,9 +116,9 @@ function ResizeHandle({ label, vertical = false }: { label: string; vertical?: b
 
 export function TabletLayout({ dragging }: LayoutProps) {
   return (
-    <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(16rem,20rem)] grid-rows-[minmax(0,3fr)_minmax(9rem,2fr)] gap-1">
+    <div className="grid h-full grid-cols-[minmax(0,1fr)_minmax(20rem,24rem)] grid-rows-[minmax(0,3fr)_minmax(9rem,2fr)] gap-1">
       <MonitorPanel />
-      <PanelTabs dragging={dragging} tabs={['media', 'captions', 'inspector']} />
+      <PanelTabs dragging={dragging} tabs={['inspector', ...LIBRARY]} />
       <div className="col-span-2 min-h-0">
         <TimelinePanel />
       </div>
@@ -117,15 +130,27 @@ export function PhoneLayout({ dragging }: LayoutProps) {
   return (
     <div className="grid h-full grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,2fr)_minmax(0,3fr)] gap-1 landscape:grid-cols-2 landscape:grid-rows-1">
       <MonitorPanel />
-      <PanelTabs dragging={dragging} tabs={['media', 'timeline', 'captions', 'inspector']} bottom />
+      <PanelTabs
+        dragging={dragging}
+        // Lo que más se usa cabe sin desplazar la barra.
+        tabs={['media', 'timeline', 'inspector', ...LIBRARY.filter((tab) => tab !== 'media')]}
+        bottom
+      />
     </div>
   );
 }
 
-type TabId = 'media' | 'captions' | 'timeline' | 'inspector';
+/** Categorías de lo que se puede añadir o aplicar, en el orden en que se suele montar un vídeo. */
+const LIBRARY = ['media', 'text', 'effects', 'transitions', 'filters', 'captions'] as const;
+
+type TabId = (typeof LIBRARY)[number] | 'timeline' | 'inspector';
 
 const TAB_ICONS: Record<TabId, LucideIcon> = {
   media: Clapperboard,
+  text: Type,
+  effects: WandSparkles,
+  transitions: Blend,
+  filters: SwatchBook,
   captions: Captions,
   timeline: GalleryVerticalEnd,
   inspector: SlidersHorizontal,
@@ -133,30 +158,45 @@ const TAB_ICONS: Record<TabId, LucideIcon> = {
 
 interface PanelTabsProps extends LayoutProps {
   tabs: readonly TabId[];
-  /** Barra inferior con iconos, al alcance del pulgar. */
+  /** Barra inferior desplazable, al alcance del pulgar. Si no, las categorías van en una columna. */
   bottom?: boolean;
 }
 
 function PanelTabs({ tabs, dragging, bottom = false }: PanelTabsProps) {
   const t = useMessages();
   const [active, setActive] = useState<string>('media');
+  const list = useRef<HTMLDivElement>(null);
   const panels: Record<TabId, ReactNode> = {
     media: <MediaPanel titleHidden dragging={dragging} />,
+    text: <TextPanel titleHidden />,
+    effects: <EffectsPanel titleHidden />,
+    transitions: <TransitionsPanel titleHidden />,
+    filters: <FiltersPanel titleHidden />,
     captions: <CaptionsPanel titleHidden />,
     timeline: <TimelinePanel titleHidden />,
     inspector: <InspectorPanel titleHidden />,
   };
+  useEffect(() => {
+    // La categoría elegida nunca queda a medias fuera de la barra.
+    list.current
+      ?.querySelector('[data-state="active"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [active]);
   return (
     <Tabs.Root
       value={active}
       onValueChange={setActive}
-      className={cx('flex h-full min-h-0 flex-col', bottom && 'flex-col-reverse')}
+      orientation={bottom ? 'horizontal' : 'vertical'}
+      className={cx('flex h-full min-h-0', bottom && 'flex-col-reverse')}
     >
       <Tabs.List
+        ref={list}
         aria-label={t.editor.panels}
         className={cx(
-          'flex shrink-0 bg-panel',
-          bottom ? 'border-t border-line pb-[env(safe-area-inset-bottom)]' : 'border-b border-line',
+          'flex shrink-0 [scrollbar-width:none] bg-panel',
+          bottom
+            ? 'overflow-x-auto overscroll-x-contain border-t border-line pb-[env(safe-area-inset-bottom)]'
+            : 'w-18 flex-col overflow-y-auto border-r border-well',
         )}
       >
         {tabs.map((tab) => {
@@ -166,19 +206,20 @@ function PanelTabs({ tabs, dragging, bottom = false }: PanelTabsProps) {
               key={tab}
               value={tab}
               className={cx(
-                'flex min-h-11 flex-1 items-center justify-center font-medium text-muted -outline-offset-2 data-[state=active]:text-edge',
-                bottom ? 'min-h-14 flex-col gap-0.5 text-xs' : 'gap-2',
+                'flex min-h-14 shrink-0 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium text-muted -outline-offset-2 hover:text-ink data-[state=active]:bg-raised data-[state=active]:text-edge',
+                // El ancho deja una categoría a medias: así se ve que hay más.
+                bottom ? 'min-w-[4.6rem] grow px-1' : 'w-full',
               )}
             >
-              {bottom && <Icon className="size-5" aria-hidden="true" />}
-              {t[tab].title}
+              <Icon className="size-5" aria-hidden="true" />
+              {t.library.titles[tab]}
             </Tabs.Trigger>
           );
         })}
       </Tabs.List>
       {tabs.map((tab) => (
         // El panel de dentro ya recibe el foco; dos paradas seguidas de tabulación serían ruido.
-        <Tabs.Content key={tab} value={tab} tabIndex={-1} className="min-h-0 grow">
+        <Tabs.Content key={tab} value={tab} tabIndex={-1} className="min-h-0 min-w-0 grow">
           {panels[tab]}
         </Tabs.Content>
       ))}

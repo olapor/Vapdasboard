@@ -1,6 +1,13 @@
 import { expect, test } from '@playwright/test';
 import type { CDPSession, Locator, Page } from '@playwright/test';
-import { createProject, expectAccessible, openInspector, openTab, saved } from './helpers';
+import {
+  addTitle,
+  createProject,
+  expectAccessible,
+  openInspector,
+  openTab,
+  saved,
+} from './helpers';
 import { monitor, pixel, seek, withClips } from './monitor-helpers';
 
 const box = (page: Page) => page.locator('[data-canvas-box]');
@@ -37,10 +44,8 @@ const inspectorValue = async (page: Page, name: string) => {
   return Number(await value(page, name).first().inputValue());
 };
 
-async function addTitle(page: Page) {
-  await openTab(page, 'Medios');
-  await page.getByRole('button', { name: 'Texto', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Título', exact: true }).click();
+async function addSelectedTitle(page: Page) {
+  await addTitle(page);
   await expect(box(page)).toBeVisible();
 }
 
@@ -168,7 +173,7 @@ test('respeta keyframes, pistas bloqueadas y pistas ocultas', async ({ page }) =
 
 test('doble toque en un texto lo edita en la imagen', async ({ page }) => {
   await createProject(page, 'Rótulo');
-  await addTitle(page);
+  await addSelectedTitle(page);
   // La caja se ajusta al texto, no al fotograma.
   const title = await rect(outline(page));
   const image = await frame(page);

@@ -7,7 +7,16 @@ export interface PanelProps {
 }
 
 interface PanelFrameProps extends PanelProps {
-  id: 'media' | 'captions' | 'monitor' | 'inspector' | 'timeline';
+  id:
+    | 'media'
+    | 'text'
+    | 'effects'
+    | 'transitions'
+    | 'filters'
+    | 'captions'
+    | 'monitor'
+    | 'inspector'
+    | 'timeline';
   title: string;
   children: ReactNode;
   className?: string | undefined;

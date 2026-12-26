@@ -1,10 +1,9 @@
 import { useRef } from 'react';
-import { Circle, Plus, Type } from 'lucide-react';
+import { Circle, Plus } from 'lucide-react';
 import { useStore } from 'zustand';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { cx } from '@/ui/cx';
-import { Menu, MenuContent, MenuTrigger } from '@/ui/menu';
 import { SubtitleNotice } from '../captions/subtitle-notice';
 import { addFiles, SUBTITLE_TYPES } from '../media/add-files';
 import { filterAssets, usedAssets } from '../media/library';
@@ -12,8 +11,6 @@ import { LibraryToolbar } from '../media/library-toolbar';
 import { AssetTile } from '../media/asset-tile';
 import { ImportStatus } from '../media/import-status';
 import { useDocument, useSession } from '../session/session-context';
-import { AddTextItems } from '../timeline/add-text-items';
-import { TitleGallery } from '../titles/title-gallery';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
@@ -53,17 +50,6 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
         <Circle className="size-3.5 fill-danger text-danger" aria-hidden="true" />
         {t.record.action}
       </Button>
-      <Menu>
-        <MenuTrigger asChild>
-          <Button variant="secondary">
-            <Type className="size-4" aria-hidden="true" /> {t.text.add}
-          </Button>
-        </MenuTrigger>
-        <MenuContent align="start">
-          <AddTextItems />
-        </MenuContent>
-      </Menu>
-      <TitleGallery />
     </div>
   );
 
