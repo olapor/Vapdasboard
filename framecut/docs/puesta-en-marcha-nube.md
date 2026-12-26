@@ -20,7 +20,7 @@ Editar en el dispositivo nunca pide cuenta, tampoco con todo encendido.
 | Servicio          | ¿Se puede empezar gratis?                          | Precios vigentes                                                                       |
 | ----------------- | -------------------------------------------------- | -------------------------------------------------------------------------------------- |
 | **Supabase**      | Tiene plan gratuito                                | [supabase.com/pricing](https://supabase.com/pricing)                                   |
-| **Alojamiento**   | Depende de cuál (paso 2)                           | [vercel.com/pricing](https://vercel.com/pricing), si se elige Vercel                  |
+| **Alojamiento**   | Cloudflare Workers tiene plan gratuito | [developers.cloudflare.com/workers/platform/pricing](https://developers.cloudflare.com/workers/platform/pricing/) |
 | **Cloudflare R2** | Incluye una cantidad gratuita; puede pedir tarjeta | [developers.cloudflare.com/r2/pricing](https://developers.cloudflare.com/r2/pricing/) |
 | **Stripe**        | Tiene modo de prueba, sin dinero real              | [stripe.com/es/pricing](https://stripe.com/es/pricing)                                 |
 
@@ -31,7 +31,7 @@ o aviso de gasto** si el servicio lo ofrece. Los nombres de los menús también 
 
 1. **Una clave secreta es como la llave de casa.** No la pegues en un chat, en un correo ni en el código. El
    repositorio es público: cualquiera lo lee.
-2. **Solo va en un sitio:** la sección de variables de entorno del alojamiento.
+2. **Solo va en un sitio:** **Variables and Secrets** de tu Worker, en Cloudflare, con el tipo **Secret**.
 3. **Si se te escapa, no la borres sin más:** genera otra en el mismo panel y anula la antigua.
 
 Activa la verificación en dos pasos en todas las cuentas.
@@ -80,26 +80,43 @@ la web, en unos cinco minutos.
 
 ## Paso 2. Alojamiento (publicar la web)
 
-Con Vercel, que es lo más sencillo. Comprueba antes en sus
-[condiciones](https://vercel.com/docs/limits/fair-use-guidelines) si el plan gratuito permite tu uso: si cobras a
-clientes, normalmente no.
+La web está en **Cloudflare Workers**, plan gratuito. Comprueba sus
+[límites](https://developers.cloudflare.com/workers/platform/limits/): 100 000 peticiones dinámicas al día y 10 ms de CPU en
+cada una.
 
-1. Entra en [vercel.com](https://vercel.com) con tu cuenta de GitHub y pulsa **Add New → Project**.
-2. Elige este repositorio. En **Root Directory** pulsa **Edit** y elige `framecut/apps/web`.
-3. Abre **Environment Variables** y añade las tres de Supabase. Escribe el nombre exacto a la izquierda y el valor a la
-   derecha.
-4. Pulsa **Deploy** y espera. Al terminar te da la dirección de la web.
-5. Vuelve al punto 7 del paso 1 y pon esa dirección en Supabase.
-6. Si usas un dominio propio, añade además la variable `SITE_URL` con tu dirección, por ejemplo `https://TU-WEB`. En otro
-   alojamiento es obligatoria.
+**Si aún no está publicada.** En el panel, **Workers & Pages → Create application → GitHub**:
 
-**Cada vez que cambies una variable** hay que volver a publicar: **Deployments → ⋯ → Redeploy**.
+| Campo                                    | Valor                                                  |
+| ---------------------------------------- | ------------------------------------------------------ |
+| Nombre                                   | `framecut`                                             |
+| Rama (Settings → Build → Branch control) | `claude/bold-einstein-szeyhr`                          |
+| Root directory                           | `framecut`                                             |
+| Build command                            | `pnpm --filter @framecut/web build:cloudflare`         |
+| Deploy command                           | `pnpm --filter @framecut/web deploy:cloudflare`        |
 
-**Si algo falta, no se rompe nada:** esa parte se queda apagada. En Vercel, abre **Logs**: el aviso empieza por
-«Configuración de la nube incompleta» y dice qué variable falta o está mal. Nunca escribe su valor.
+Si la primera compilación usa otra rama, cámbiala y sube un commit nuevo: «Retry» repite el anterior.
 
-Ninguna variable empieza por `NEXT_PUBLIC_`, porque esas las ve cualquiera. Si pones ahí una clave secreta, la web se niega a arrancar y
-dice cuál es.
+**Encender las cuentas**
+
+1. En el panel de Cloudflare, abre **Workers & Pages → framecut → Settings → Variables and Secrets**. No es lo mismo que las
+   variables de **Build**: ahí no sirven.
+2. Pulsa **Add** cuatro veces, una por cada fila. Copia el nombre tal cual:
+
+| Nombre                     | Tipo   | Valor                                                                      |
+| -------------------------- | ------ | -------------------------------------------------------------------------- |
+| `SITE_URL`                 | Text   | La dirección de la web, con `https://` y sin nada detrás de la última letra |
+| `SUPABASE_URL`             | Text   | La de Supabase                                                             |
+| `SUPABASE_PUBLISHABLE_KEY` | Text   | La que empieza por `sb_publishable_`                                       |
+| `SUPABASE_SECRET_KEY`      | Secret | La que empieza por `sb_secret_`                                            |
+
+3. Pulsa **Deploy**. No hace falta volver a compilar.
+4. Comprueba que esa misma dirección está en **Site URL** de Supabase (punto 7 del paso 1).
+
+**Si algo falta, no se rompe nada:** las cuentas se quedan apagadas. En el Worker, abre **Logs** y recarga la web: el aviso
+empieza por «Configuración de la nube incompleta» y dice qué variable falta o está mal. Nunca escribe su valor.
+
+Ninguna variable empieza por `NEXT_PUBLIC_`, porque esas las ve cualquiera. Si pones ahí una clave secreta, la web deja de
+funcionar a propósito y el registro dice cuál es.
 
 **Compruébalo:** abre la web, pulsa **Entrar → Crear cuenta** y usa un correo tuyo. Tiene que llegarte un enlace y, al
 abrirlo, verás «Tu cuenta».
@@ -127,7 +144,7 @@ abrirlo, verás «Tu cuenta».
 
 5. En la página principal de R2, abre la gestión de **API Tokens** y crea uno con permiso **Object Read & Write**, limitado a **ese
    bucket**. El secreto se enseña una sola vez.
-6. Añade estas variables en el alojamiento y vuelve a publicar:
+6. Añade estas variables en el mismo sitio que las de Supabase y pulsa **Deploy**:
 
 | En Cloudflare     | Variable               | ¿Secreta?                         |
 | ----------------- | ---------------------- | --------------------------------- |
@@ -156,7 +173,7 @@ unos 500 MB, que es el máximo del plan Free; para vender planes con archivos ma
    una suscripción por cliente, actívala.
 5. En **Developers → Webhooks**, crea uno hacia `https://TU-WEB/api/stripe/webhook` con estos tres eventos y ninguno
    más: `customer.subscription.created`, `customer.subscription.updated` y `customer.subscription.deleted`.
-6. Añade estas variables en el alojamiento y vuelve a publicar:
+6. Añade estas variables en el mismo sitio que las de Supabase y pulsa **Deploy**:
 
 | En Stripe                  | Variable                                                              | ¿Secreta? |
 | -------------------------- | --------------------------------------------------------------------- | --------- |

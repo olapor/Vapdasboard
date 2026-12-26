@@ -1,5 +1,7 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { startS3Double } from '../../../../packages/cloud/test/s3-double.ts';
 import { startStripeDouble } from '../../../../packages/cloud/test/stripe-double.ts';
@@ -7,6 +9,9 @@ import { startMailbox } from './mailbox.ts';
 import { PUBLISHABLE_KEY, SECRET_KEY, startSupabase } from './supabase.ts';
 
 /*
+ * Con `FRAMECUT_RUNTIME=workers` usa `wrangler dev` y la compilación de Cloudflare, que es donde se publica;
+ * con `FRAMECUT_ONLY_ACCOUNTS=1` pone solo las claves de Supabase.
+ *
  * Arranca la aplicación compilada con la nube encendida, contra servicios de este mismo equipo. Escucha en
  * `E2E_PORT`; en el puerto siguiente, las pruebas consultan el correo y los datos de conexión.
  */
@@ -53,15 +58,15 @@ async function start() {
   const bucket = await startS3Double();
   cleanups.push(() => void bucket.close());
 
-  const app = spawn('pnpm', ['exec', 'next', 'start', '--port', String(port)], {
-    cwd: path.join(import.meta.dirname, '../..'),
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      SITE_URL: siteUrl,
-      SUPABASE_URL: supabase.url,
-      SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
-      SUPABASE_SECRET_KEY: SECRET_KEY,
+  const accounts = {
+    SITE_URL: siteUrl,
+    SUPABASE_URL: supabase.url,
+    SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+    SUPABASE_SECRET_KEY: SECRET_KEY,
+  };
+  const app = launch({
+    ...accounts,
+    ...(process.env['FRAMECUT_ONLY_ACCOUNTS'] !== '1' && {
       R2_ENDPOINT: bucket.config.endpoint,
       R2_ACCOUNT_ID: '0'.repeat(32),
       R2_BUCKET: bucket.config.bucket,
@@ -73,14 +78,41 @@ async function start() {
       STRIPE_PRICES_CREATOR: 'price_creator, price_creator_anual',
       STRIPE_PRICES_PRO: 'price_pro',
       STRIPE_PRICES_STUDIO: 'price_studio',
-    },
+    }),
   });
   cleanups.push(() => app.kill('SIGTERM'));
   app.on('exit', stop);
   serveState(
-    { postgresPort: supabase.postgresPort, supabaseUrl: supabase.url },
+    {
+      onlyAccounts: process.env['FRAMECUT_ONLY_ACCOUNTS'] === '1',
+      postgresPort: supabase.postgresPort,
+      supabaseUrl: supabase.url,
+    },
     { mailbox, bucket },
   );
+}
+
+function launch(variables: Record<string, string>) {
+  const cwd = path.join(import.meta.dirname, '../..');
+  if (process.env['FRAMECUT_RUNTIME'] !== 'workers') {
+    return spawn('pnpm', ['exec', 'next', 'start', '--port', String(port)], {
+      cwd,
+      stdio: 'inherit',
+      env: { ...process.env, ...variables },
+    });
+  }
+  const folder = mkdtempSync(path.join(tmpdir(), 'framecut-workers-'));
+  cleanups.push(() => rmSync(folder, { recursive: true, force: true }));
+  const envFile = path.join(folder, 'variables');
+  writeFileSync(
+    envFile,
+    Object.entries(variables)
+      .map(([name, value]) => `${name}="${value}"\n`)
+      .join(''),
+  );
+  const options = ['--port', String(port), '--env-file', envFile, '--persist-to', folder];
+  // Directamente y no con pnpm: así recibe la señal de parada y no deja nada en marcha.
+  return spawn('node_modules/.bin/wrangler', ['dev', ...options], { cwd, stdio: 'inherit' });
 }
 
 interface Doubles {

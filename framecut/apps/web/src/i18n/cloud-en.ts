@@ -49,6 +49,9 @@ export const cloudEn: typeof cloudEs = {
     usageStorage: 'Cloud storage',
     usageRender: 'Server export this month',
     renderSoon: 'Not available yet. Exporting on your device doesn’t use any minutes.',
+    projects: 'Your projects',
+    projectsOnDevice:
+      'They’re stored on this device, whether you’re signed in or not. Your account doesn’t carry them to others yet: use “Save backup” for that.',
     overLimit: 'You’re over your plan’s limit. Nothing is deleted, but you can’t upload more.',
     deleteTitle: 'Delete account',
     deleteBody:
@@ -98,6 +101,7 @@ export const cloudEn: typeof cloudEs = {
     open: 'See plans',
     intro:
       'Plans only change how much fits in the cloud. Editing and exporting on your device is free.',
+    cloudOff: 'The cloud isn’t available yet: for now, projects are stored on your device.',
     provisional: 'These limits are provisional and may change.',
     localIsFree: 'Without an account, projects are stored on your device: as many as fit on it.',
     current: 'Your plan',

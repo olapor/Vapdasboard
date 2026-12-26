@@ -13,6 +13,8 @@
     "capturas": "CAPTURAS=1 playwright test --project escritorio --trace off capturas",
     "e2e": "playwright test --trace off",
     "e2e:nube": "playwright test --config playwright.nube.config.ts --trace off",
+    "e2e:nube:cloudflare": "FRAMECUT_RUNTIME=workers playwright test --config playwright.nube.config.ts --trace off",
+    "e2e:cuentas:cloudflare": "FRAMECUT_RUNTIME=workers FRAMECUT_ONLY_ACCOUNTS=1 playwright test --config playwright.nube.config.ts --trace off --project=escritorio acceso solo-cuentas",
     "build:cloudflare": "opennextjs-cloudflare build",
     "deploy:cloudflare": "opennextjs-cloudflare deploy"
   },

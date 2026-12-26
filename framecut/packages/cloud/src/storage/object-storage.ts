@@ -75,7 +75,7 @@ export function createObjectStorage({
     const response = await fetch(request.url, {
       method: request.method,
       headers: signHeaders(request, context()),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
       ...(request.body === undefined ? {} : { body: request.body }),
     });

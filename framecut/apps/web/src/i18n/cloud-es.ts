@@ -48,6 +48,9 @@ export const cloudEs = {
     usageStorage: 'Espacio en la nube',
     usageRender: 'Exportación en el servidor este mes',
     renderSoon: 'Todavía no está disponible. Exportar en tu dispositivo no gasta minutos.',
+    projects: 'Tus proyectos',
+    projectsOnDevice:
+      'Se guardan en este dispositivo, tengas la sesión abierta o no. La cuenta todavía no los lleva a otros: para eso, usa «Guardar copia».',
     overLimit: 'Has superado el límite de tu plan. No se borra nada, pero no puedes subir más.',
     deleteTitle: 'Borrar la cuenta',
     deleteBody:
@@ -96,6 +99,8 @@ export const cloudEs = {
     open: 'Ver planes',
     intro:
       'Los planes solo cambian lo que cabe en la nube. Editar y exportar en tu dispositivo es gratis.',
+    cloudOff:
+      'La nube todavía no está disponible: de momento, los proyectos se guardan en tu dispositivo.',
     provisional: 'Estos límites son provisionales y pueden cambiar.',
     localIsFree:
       'Sin cuenta, los proyectos se guardan en tu dispositivo: tantos como quepan en él.',

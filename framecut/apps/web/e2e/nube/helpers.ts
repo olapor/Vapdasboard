@@ -5,6 +5,7 @@ import pg from 'pg';
 
 interface State {
   missing?: boolean;
+  onlyAccounts?: boolean;
   postgresPort: number;
   supabaseUrl: string;
 }
@@ -21,6 +22,10 @@ export class Cloud {
     private readonly baseURL: string,
     private readonly state: State,
   ) {}
+
+  get onlyAccounts(): boolean {
+    return this.state.onlyAccounts === true;
+  }
 
   readonly supabaseUrl = () => this.state.supabaseUrl;
 
