@@ -756,6 +756,8 @@ export const es = {
     duration: 'Duración',
     estimatedSize: 'Tamaño estimado',
     format: 'Formato',
+    moreFrames: (fps: string) =>
+      `El proyecto va a ${fps}. Con más fotogramas tarda más y pesa más, y solo se nota si tus vídeos ya los tienen.`,
     localNote: 'El vídeo se crea en este dispositivo. Tus archivos no se envían a ningún sitio.',
     progress: 'Progreso de la exportación',
     frames: (done: string, total: string) => `${done} de ${total} fotogramas`,

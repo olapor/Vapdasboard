@@ -9,7 +9,7 @@ import {
   parseFrameRateKey,
   secondsToFlicks,
 } from '@framecut/core';
-import type { ExportSettings } from '@framecut/core';
+import type { ExportSettings, FrameRate } from '@framecut/core';
 import { formatFrameRateValue, frameRateOptions } from '@/features/projects/formats';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -27,6 +27,7 @@ import type { Quality } from './export-options';
 import { useEncodable } from './use-encodable';
 
 const MEGABIT = 1_000_000;
+const fps = ({ num, den }: FrameRate) => num / den;
 
 /** Lo que ha elegido el usuario. Lo que falta sigue los ajustes del proyecto. */
 export interface ExportChoice {
@@ -179,6 +180,11 @@ export function ExportForm({ choice, onChange, onSubmit }: ExportFormProps) {
         <dt className="text-muted">{t.export.format}</dt>
         <dd className="text-right">MP4 · H.264 · AAC</dd>
       </dl>
+      {fps(frameRate) > fps(project.frameRate) && (
+        <p className="text-muted">
+          {t.export.moreFrames(formatFrameRateValue(fps(project.frameRate), locale))}
+        </p>
+      )}
       <p className="text-muted">{t.export.localNote}</p>
 
       <Button type="submit" disabled={!settings || encodable !== true} className="self-end">

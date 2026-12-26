@@ -1,5 +1,5 @@
 import { evaluate, findClip, flicksToSeconds, frameDuration } from '@framecut/core';
-import type { ClipLayer, FrameGraph, ProjectDocument } from '@framecut/core';
+import type { ClipLayer, FrameGraph, FrameLayer, ProjectDocument } from '@framecut/core';
 import type { VideoSample } from 'mediabunny';
 import { ExactFrames } from '../frames/exact-frames';
 import { FrameStream } from '../frames/frame-stream';
@@ -9,7 +9,7 @@ import { createStillImages } from '../frames/still-images';
 import { createVideoImages } from '../frames/video-images';
 import { openVideo } from '../frames/video-source';
 import type { FrameReader } from '../frames/video-source';
-import { createCompositor } from './compositor';
+import { createCompositor, timeSeed } from './compositor';
 import type { CompositorOptions, LayerImage } from './compositor';
 
 /** Antelación con la que se abre el siguiente clip durante la reproducción, en flicks: un segundo. */
@@ -39,6 +39,14 @@ export interface SceneRenderer {
    * de exportar. Se puede llamar antes a `stop` para empezar en otro punto.
    */
   renderNext: (document: ProjectDocument, time: number) => Promise<SourceProblem[]>;
+  /**
+   * Como `renderNext`, pero no dibuja si la imagen sería idéntica a la de su llamada anterior: `drawn`
+   * lo dice, y entonces el lienzo no tiene nada que leer.
+   */
+  renderChange: (
+    document: ProjectDocument,
+    time: number,
+  ) => Promise<{ drawn: boolean; problems: SourceProblem[] }>;
   /** Abre los clips y reúne fotogramas para empezar a reproducir en `time`. */
   prepare: (document: ProjectDocument, time: number) => Promise<void>;
   /**
@@ -70,7 +78,15 @@ export function createSceneRenderer({
   maxImageSide = 4096,
   ...callbacks
 }: SceneRendererOptions): SceneRenderer {
-  const compositor = createCompositor(canvas, callbacks);
+  /** Lo último que dibujó `renderChange`. */
+  let previous: string | undefined;
+  const compositor = createCompositor(canvas, {
+    ...callbacks,
+    onRestored: () => {
+      previous = undefined;
+      callbacks.onRestored?.();
+    },
+  });
   const videoImage = createVideoImages(compositor.software);
   const library = createMediaLibrary(load);
   const stills = createStillImages(library, maxImageSide);
@@ -144,7 +160,8 @@ export function createSceneRenderer({
     document: ProjectDocument,
     time: number,
     videoFrame: (video: PlannedVideo) => Promise<{ frame: VideoSample; owned: boolean }>,
-  ): Promise<SourceProblem[]> => {
+    skipSame = false,
+  ): Promise<{ drawn: boolean; problems: SourceProblem[] }> => {
     shown = undefined;
     const graph = evaluate(document, time);
     const videos = new Map(plannedVideos(document, time).map((video) => [video.clipId, video]));
@@ -176,11 +193,22 @@ export function createSceneRenderer({
       }),
     );
     try {
+      const key = skipSame ? pictureKey(graph, time, frames) : undefined;
+      if (key !== undefined && key === previous) return { drawn: false, problems };
+      previous = undefined;
       await draw(graph, time, images, frames);
+      previous = key;
     } finally {
       for (const frame of owned) frame.close();
     }
-    return problems;
+    return { drawn: true, problems };
+  };
+
+  /** Sin paso no se descarta ningún fotograma: aquí manda la exactitud, no la memoria. */
+  const nextFrame = (time: number) => async (video: PlannedVideo) => {
+    const frame = await stream({ ...video, step: 0 }, time).at(video.time);
+    if (!frame) throw new Error('El vídeo no tiene fotogramas');
+    return { frame, owned: false };
   };
 
   /** Prepara los fotogramas que se van a ver y compone. */
@@ -202,25 +230,27 @@ export function createSceneRenderer({
     resize(width, height) {
       if (canvas.width === width && canvas.height === height) return;
       shown = undefined;
+      previous = undefined;
       compositor.resize(width, height);
     },
 
-    render(document, time) {
+    async render(document, time) {
       stills.release();
-      return renderWhenReady(document, time, async (video) => ({
+      const { problems } = await renderWhenReady(document, time, async (video) => ({
         frame: await exact.get(video.assetId, video.time),
         owned: true,
       }));
+      return problems;
     },
 
-    renderNext(document, time) {
+    async renderNext(document, time) {
       closeUnused(document, time);
-      return renderWhenReady(document, time, async (video) => {
-        // Sin paso no se descarta ningún fotograma: aquí manda la exactitud, no la memoria.
-        const frame = await stream({ ...video, step: 0 }, time).at(video.time);
-        if (!frame) throw new Error('El vídeo no tiene fotogramas');
-        return { frame, owned: false };
-      });
+      return (await renderWhenReady(document, time, nextFrame(time))).problems;
+    },
+
+    renderChange(document, time) {
+      closeUnused(document, time);
+      return renderWhenReady(document, time, nextFrame(time), true);
     },
 
     async prepare(document, time) {
@@ -308,6 +338,27 @@ interface DecodedVideo {
   assetId: string;
   frame: VideoSample;
 }
+
+/** Identifica la imagen: dos iguales dan exactamente los mismos píxeles. */
+function pictureKey(graph: FrameGraph, time: number, frames: readonly DecodedVideo[]): string {
+  const layers = graph.layers.flatMap((layer) =>
+    layer.kind === 'clip' ? [layer] : [layer.from, layer.to],
+  );
+  return JSON.stringify([
+    // El instante del original no basta para distinguirlas: varios caen en el mismo fotograma.
+    { ...graph, layers: graph.layers.map(withoutTime) },
+    frames.map(({ clipId, frame }) => `${clipId}@${frame.timestamp}`).sort(),
+    layers.map((layer) => timeSeed(layer, time)),
+  ]);
+}
+
+const withoutTime = (layer: FrameLayer): FrameLayer =>
+  layer.kind === 'transition'
+    ? { ...layer, from: stilled(layer.from), to: stilled(layer.to) }
+    : stilled(layer);
+
+const stilled = (layer: ClipLayer): ClipLayer =>
+  layer.source.kind === 'video' ? { ...layer, source: { ...layer.source, time: 0 } } : layer;
 
 type MediaLayer = ClipLayer & { source: Exclude<ClipLayer['source'], { kind: 'text' }> };
 
