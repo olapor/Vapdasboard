@@ -65,7 +65,7 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
       className={cx(
         'group absolute inset-y-1 overflow-clip rounded-ctl',
         CLIP_COLORS[track.kind],
-        selected && 'z-10 outline-2 -outline-offset-2 outline-edge',
+        selected && 'z-10',
       )}
       style={{ left: timeToX(clip.start, zoom), width }}
     >
@@ -119,6 +119,10 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
         </span>
         <KeyframeMarks clip={clip} frameRate={frameRate} />
       </button>
+      {selected && (
+        // Encima de los fotogramas, que si no taparían el borde.
+        <span className="pointer-events-none absolute inset-0 rounded-ctl border-2 border-edge" />
+      )}
       {!track.locked && width > 12 && (
         <>
           <TrimHandle edge="start" selected={selected} onTrim={onTrim} />
