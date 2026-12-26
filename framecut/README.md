@@ -5,10 +5,15 @@ funciona sin conexión. Todo ocurre en el propio dispositivo: los vídeos no sal
 
 **Qué hace hoy**
 
+- **Empezar** en blanco, con un ejemplo o con una de las cinco plantillas ya montadas, en las que solo hay que poner los
+  vídeos en los huecos.
+- **Biblioteca por categorías**, con miniaturas que se aplican de un toque: medios, audio, texto, elementos, efectos,
+  transiciones, filtros y subtítulos. Incluye 5 músicas, 13 efectos de sonido, 19 formas y 32 pegatinas, todo propio.
 - **Montar**: varias pistas, cortar, recortar, mover con imán, copiar y pegar, duplicar, cerrar huecos, congelar un
-  fotograma, velocidad sin cambiar el tono, menú contextual y atajos de teclado.
+  fotograma, reemplazar un archivo, marcadores, adaptar el montaje a otro formato, velocidad sin cambiar el tono, menú contextual y atajos de teclado.
 - **Imagen**: mover, escalar y girar sobre el propio monitor, recorte y volteo, fusión, croma, filtros, curvas y color,
-  efectos, transiciones y animación con keyframes.
+  efectos, transiciones animación de entrada y salida, zoom
+  lento y keyframes.
 - **Texto**: catorce tipos de letra, contorno, sombra, animaciones y plantillas de título. Subtítulos con importación y
   exportación SRT y VTT.
 - **Sonido**: volumen, fundidos, quitar silencios, normalizar, bajar la música con la voz y separar el audio.

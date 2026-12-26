@@ -54,7 +54,7 @@ export function Ruler() {
         <span
           key={`marker-${time}`}
           data-marker
-          className="absolute top-0 h-3.5 w-2.5 -translate-x-1/2 bg-edge [clip-path:polygon(0_0,100%_0,100%_60%,50%_100%,0_60%)]"
+          className="absolute top-1 size-2 -translate-x-1/2 rotate-45 rounded-[1px] bg-ink"
           style={{ left: timeToX(time, zoom) }}
         />
       ))}
