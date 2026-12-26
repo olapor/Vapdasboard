@@ -1,7 +1,6 @@
-import { open } from 'node:fs/promises';
 import {
   ADTS,
-  FilePathSource,
+  CustomSource,
   FLAC,
   Input,
   MATROSKA,
@@ -14,7 +13,7 @@ import {
 } from 'mediabunny';
 import type { InputFormat } from 'mediabunny';
 import { sniffContainer } from './container';
-import type { MediaProbe, ProbeReport, ProbeStream } from './ffprobe';
+import type { MediaProbe, MediaSource, ProbeReport, ProbeStream } from './probe';
 import { readImageSize } from './image-size';
 
 /** Un único lector por formato, el que ya ha dictado el contenido. Ninguno abre direcciones externas. */
@@ -29,8 +28,9 @@ const FORMATS: Record<string, InputFormat[]> = {
 };
 /** Los nombres que usa FFmpeg. */
 const CODECS: Record<string, string> = { avc: 'h264' };
-const MAX_IMAGE_BYTES = 100 * 1024 ** 2;
+const MAX_IMAGE_BYTES = 50 * 1024 ** 2;
 const TIMEOUT_MS = 60_000;
+const MAX_READS = 35;
 const FRAMES_MEASURED = 240;
 
 /**
@@ -39,29 +39,46 @@ const FRAMES_MEASURED = 240;
  */
 export function createDemuxProbe(): MediaProbe {
   return {
-    inspect: (path, demuxer, image) =>
-      image ? inspectImage(path) : withInput(path, demuxer, describe),
-    measure: (path, demuxer) =>
-      withInput(path, demuxer, async (input) => (await input.computeDuration()) || undefined),
+    inspect: (source, demuxer, image) =>
+      image ? inspectImage(source) : withInput(source, demuxer, describe),
+    measure: (source, demuxer) =>
+      withInput(source, demuxer, async (input) => (await input.computeDuration()) || undefined),
   };
 }
 
-/** Un archivo dañado no es un fallo del servidor: devuelve `undefined`. */
+/** Un archivo dañado no es un fallo del servidor: devuelve `undefined`. No poder leerlo sí lo es. */
 async function withInput<T>(
-  path: string,
+  source: MediaSource,
   demuxer: string,
   read: (input: Input) => Promise<T | undefined>,
 ): Promise<T | undefined> {
   const formats = FORMATS[demuxer];
   if (!formats) return undefined;
-  // Un disco averiado sí es un fallo, y se distingue antes de empezar.
-  await (await open(path)).close();
-  const input = new Input({ source: new FilePathSource(path), formats });
-  // Un archivo hecho para no acabar nunca de leerse se da por dañado.
+  let failure: { error: unknown } | undefined;
+  let reads = 0;
+  const input = new Input({
+    formats,
+    source: new CustomSource({
+      getSize: () => source.bytes,
+      async read(start, end) {
+        // Un archivo hecho para no acabar nunca de leerse se da por dañado.
+        if (++reads > MAX_READS) throw new Error('Demasiadas lecturas');
+        try {
+          return await source.read(start, end);
+        } catch (error) {
+          failure = { error };
+          throw error;
+        }
+      },
+      prefetchProfile: 'network',
+      handleUnhandledError: () => undefined,
+    }),
+  });
   const timer = setTimeout(() => input.dispose(), TIMEOUT_MS);
   try {
     return await read(input);
   } catch {
+    if (failure) throw failure.error;
     return undefined;
   } finally {
     clearTimeout(timer);
@@ -101,23 +118,17 @@ async function describe(input: Input): Promise<ProbeReport | undefined> {
   return { format: duration > 0 ? { duration } : {}, streams, frames: [] };
 }
 
-async function inspectImage(path: string): Promise<ProbeReport | undefined> {
-  const file = await open(path);
-  try {
-    const { size } = await file.stat();
-    if (size > MAX_IMAGE_BYTES) return undefined;
-    const content = await file.readFile();
-    const container = sniffContainer(content.subarray(0, 64));
-    const found = container && readImageSize(content, container.contentType);
-    if (!found) return undefined;
-    const stream = {
-      ...found,
-      codec_type: 'video',
-      disposition: { attached_pic: 0 },
-      side_data_list: [],
-    };
-    return { format: {}, streams: [stream], frames: [{ ...found, side_data_list: [] }] };
-  } finally {
-    await file.close();
-  }
+async function inspectImage(source: MediaSource): Promise<ProbeReport | undefined> {
+  if (source.bytes > MAX_IMAGE_BYTES) return undefined;
+  const content = await source.read(0, source.bytes);
+  const container = sniffContainer(content.subarray(0, 64));
+  const found = container && readImageSize(content, container.contentType);
+  if (!found) return undefined;
+  const stream = {
+    ...found,
+    codec_type: 'video',
+    disposition: { attached_pic: 0 },
+    side_data_list: [],
+  };
+  return { format: {}, streams: [stream], frames: [{ ...found, side_data_list: [] }] };
 }

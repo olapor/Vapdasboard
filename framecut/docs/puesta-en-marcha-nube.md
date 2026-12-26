@@ -159,8 +159,10 @@ dirección que enseña Cloudflare, del tipo `https://TU-CUENTA.eu.r2.cloudflares
 **Compruébalo:** en Proyectos, pulsa «Subir a la nube» en uno con vídeo. Cuando ponga «Guardado en la nube», entra con la
 misma cuenta en otro navegador y pulsa «Traer a este dispositivo».
 
-**Cómo funciona:** cada archivo se comprueba en el propio alojamiento, sin un servidor aparte. En Vercel hay sitio para archivos de
-unos 500 MB, que es el máximo del plan Free; para vender planes con archivos mayores hará falta otro alojamiento.
+**Límite conocido del plan gratuito de Cloudflare:** al terminar cada subida, la web comprueba el archivo leyendo solo unos
+trozos. Con vídeos cortos apenas gasta; con uno de media hora, o con música larga en MP3, puede pasar de los 10 ms de CPU por visita y
+que Cloudflare corte la comprobación. Se reintenta y, tras cinco veces, el archivo se rechaza; el original sigue en el
+dispositivo. Si pasa a menudo, hará falta el plan de pago de Workers.
 
 ## Paso 4. Stripe (suscripciones)
 

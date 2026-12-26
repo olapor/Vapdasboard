@@ -11,10 +11,6 @@
     "./demux-probe": {
       "browser": null,
       "default": "./src/media/demux-probe.ts"
-    },
-    "./ffprobe": {
-      "browser": null,
-      "default": "./src/media/ffprobe.ts"
     }
   },
   "scripts": {

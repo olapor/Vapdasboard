@@ -499,13 +499,13 @@ falla, aquí no ha cambiado nada. La miniatura y la onda no viajan, se rehacen.
   no se puede usar. Todas son multiparte, también las pequeñas: al cancelarla dejan de valer las URL ya entregadas.
 - **Descargas** solo con URL firmada de 10 minutos y tras comprobar la propiedad. El bucket no es público, y el tipo que recibe el
   navegador es el comprobado, no el declarado.
-- **Análisis sin servidor aparte.** La web usa `createDemuxProbe`, que lee formato, códecs, tamaño y duración con mediabunny y no necesita
-  programas externos. No decodifica: un archivo con la imagen dañada por dentro pasa, y falla al abrirlo en el editor. Lo que se
-  interrumpa lo retoma la siguiente consulta. `createFfprobe` da el mismo resultado y queda para un proceso propio; las
-  dos pasan las mismas pruebas.
+- **Análisis sin servidor aparte.** `createDemuxProbe` lee de R2 solo los tramos que necesita y saca formato, códecs, tamaño y duración
+  con mediabunny, sin disco ni programas externos: así cabe en Workers. Un archivo por petición, con lecturas y tiempo
+  limitados. No decodifica: uno con la imagen dañada por dentro pasa, y falla al abrirlo en el editor. Lo que se
+  interrumpa lo retoma la siguiente consulta. En las pruebas, `ffprobe` confirma cada resultado. Un MP4 de media hora
+  gasta unos 30-45 ms de CPU (medido en Node), más de lo que promete el plan gratuito.
 - **Limpieza de R2** tras cada borrado o subida, sin tareas programadas (`afterCleanup`).
-- **`ffprobe`** se ejecuta sin intérprete de órdenes, con un único lector permitido, solo el protocolo `file`, tiempo y
-  salida limitados y sin heredar las claves del entorno. HEIC se rechaza: FFmpeg 6 no lo puede comprobar.
+- **HEIC** se rechaza al subir: no se puede comprobar.
 - **FFmpeg procesa entrada hostil**: contenedor sin privilegios, sin red durante el proceso, protocolos
   restringidos a `file`, y límites de CPU, memoria y tiempo.
 - **Stripe**: Checkout y portal alojados. El plan cambia únicamente por webhook con firma verificada e idempotente. Un evento
@@ -560,7 +560,8 @@ omiten con un aviso; con `FRAMECUT_REQUIRE_SERVICES=1`, fallan. R2 se sustituye 
 
 `pnpm e2e:nube` prueba la aplicación compilada con la nube encendida contra Postgres, **GoTrue y PostgREST auténticos** (se
 descargan de sus publicaciones, comprobando su huella). R2, Stripe y el correo son sustitutos locales. Nada de eso forma
-parte de la aplicación. Queda por comprobar contra los servicios reales: el recorrido completo de Google, el CORS de R2, el pago de
+parte de la aplicación. `pnpm --filter @framecut/web e2e:nube:cloudflare` repite lo mismo sobre `wrangler dev`, tras `build:cloudflare`;
+`e2e:cuentas:cloudflare`, solo con las claves de Supabase. Queda por comprobar contra los servicios reales: el recorrido completo de Google, el CORS de R2, el pago de
 Stripe y la entrega de correos.
 
 `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.

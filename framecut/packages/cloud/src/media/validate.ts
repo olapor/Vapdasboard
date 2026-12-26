@@ -2,7 +2,7 @@ import { secondsToFlicks } from '@framecut/core';
 import type { Asset, AudioInfo } from '@framecut/core';
 import { sniffContainer } from './container';
 import type { Container } from './container';
-import type { MediaProbe, ProbeReport, ProbeStream } from './ffprobe';
+import type { MediaProbe, MediaSource, ProbeReport, ProbeStream } from './probe';
 
 /** Los del editor en el dispositivo (`packages/engine/src/limits.ts`). */
 const MAX_SIDE = 16_384;
@@ -29,13 +29,12 @@ export type VerifiedMedia = DistributiveOmit<Asset, 'id' | 'name'>;
 export type ValidationResult =
   { ok: true; contentType: string; media: VerifiedMedia } | { ok: false; reason: RejectionReason };
 
-export interface CandidateFile {
-  path: string;
-  head: Uint8Array;
-  bytes: number;
+export interface CandidateFile extends MediaSource {
   expectedBytes: number;
   maxSeconds: number;
 }
+
+const HEAD_BYTES = 64;
 
 const reject = (reason: RejectionReason): ValidationResult => ({ ok: false, reason });
 
@@ -44,9 +43,10 @@ export async function validateMedia(
   probe: MediaProbe,
 ): Promise<ValidationResult> {
   if (file.bytes !== file.expectedBytes) return reject('size-mismatch');
-  const container = sniffContainer(file.head);
+  const head = await file.read(0, Math.min(HEAD_BYTES, file.bytes));
+  const container = sniffContainer(head);
   if (!container) return reject('unsupported-format');
-  const report = await probe.inspect(file.path, container.demuxer, container.image);
+  const report = await probe.inspect(file, container.demuxer, container.image);
   if (!report || report.streams.length === 0 || report.streams.length > MAX_STREAMS) {
     return reject('damaged');
   }
@@ -83,7 +83,7 @@ async function describeTimed(
   if (!video && !audio) return reject('unsupported-codec');
 
   // Lo que graba un navegador suele llegar sin duración escrita.
-  const seconds = report.format.duration ?? (await probe.measure(file.path, demuxer));
+  const seconds = report.format.duration ?? (await probe.measure(file, demuxer));
   if (seconds === undefined || !(seconds > 0)) return reject('damaged');
   if (seconds > file.maxSeconds) return reject('too-long');
   const common = { bytes: file.bytes, duration: Math.max(1, secondsToFlicks(seconds)) };

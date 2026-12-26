@@ -98,16 +98,12 @@ export function createCloudDatabase(call: CallFunction) {
       return validationTaskSchema.nullable().parse(task) ?? undefined;
     },
     /** `false` si la reserva del archivo caducó y ya lo tiene otro proceso. */
-    acceptAsset: (
-      task: ValidationTask,
-      result: { contentType: string; sha256: string; media: VerifiedMedia },
-    ) =>
+    acceptAsset: (task: ValidationTask, result: { contentType: string; media: VerifiedMedia }) =>
       flag('accept_asset', {
         p_owner: task.ownerId,
         p_asset: task.assetId,
         p_attempt: task.attempt,
         p_content_type: result.contentType,
-        p_sha256: result.sha256,
         p_probe: result.media,
       }),
     rejectAsset: (task: ValidationTask, reason: RejectionReason) =>

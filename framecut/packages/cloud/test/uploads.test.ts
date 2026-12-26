@@ -1,14 +1,11 @@
 import { execFileSync } from 'node:child_process';
-import { createHash, randomUUID } from 'node:crypto';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
+import { randomUUID } from 'node:crypto';
 import { request as httpRequest } from 'node:http';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { afterAll, beforeAll, beforeEach, describe, expect, inject, it } from 'vitest';
 import { createObjectStorage, createUploadService } from '../src';
 import { runMaintenance, StorageError, validateNextUpload } from '../src';
 import type { ObjectStorage, UploadService } from '../src';
-import { createFfprobe } from '../src/media/ffprobe';
+import { createDemuxProbe } from '../src/media/demux-probe';
 import { socket, TestDatabase } from './postgres/database';
 import { startS3Double } from './s3-double';
 
@@ -28,7 +25,6 @@ const put = (url: string, body: Buffer, headers: Record<string, string> = {}) =>
 describe.skipIf(!socket || !inject('ffprobe'))(
   'subida completa: base de datos, R2 y análisis',
   () => {
-    let folder: string;
     let db: TestDatabase;
     let bucket: Awaited<ReturnType<typeof startS3Double>>;
     let storage: ObjectStorage;
@@ -38,7 +34,6 @@ describe.skipIf(!socket || !inject('ffprobe'))(
     let video: Buffer;
 
     beforeAll(async () => {
-      folder = mkdtempSync(join(tmpdir(), 'framecut-subidas-'));
       db = await TestDatabase.create();
       bucket = await startS3Double();
       storage = createObjectStorage({ config: bucket.config, fetch, now: () => new Date() });
@@ -53,7 +48,6 @@ describe.skipIf(!socket || !inject('ffprobe'))(
     afterAll(async () => {
       await db.close();
       await bucket.close();
-      rmSync(folder, { recursive: true });
     });
     beforeEach(async () => {
       ana = await db.signUp();
@@ -78,7 +72,7 @@ describe.skipIf(!socket || !inject('ffprobe'))(
     };
     const analyse = () =>
       validateNextUpload({
-        ...{ database: db.server, storage, probe: createFfprobe(), fetch, directory: folder },
+        ...{ database: db.server, storage, probe: createDemuxProbe(), fetch },
       });
 
     it('un vídeo de varias partes llega, se comprueba y se puede descargar', async () => {
@@ -93,14 +87,9 @@ describe.skipIf(!socket || !inject('ffprobe'))(
       await expect(uploads.signDownload(ana, assetId)).rejects.toThrow('asset_not_ready');
 
       expect(await analyse()).toMatchObject({ ok: true, media: { kind: 'video', width: 1280 } });
-      expect(readdirSync(folder)).toEqual([]);
       const response = await fetch(await uploads.signDownload(ana, assetId));
       expect(response.headers.get('content-type')).toBe('video/mp4');
       expect(Buffer.from(await response.arrayBuffer()).equals(video)).toBe(true);
-      const { rows } = await db.owner.query('select sha256 from public.assets where id = $1', [
-        assetId,
-      ]);
-      expect(rows).toEqual([{ sha256: createHash('sha256').update(video).digest('hex') }]);
       expect(await begin(assetId, video.length)).toEqual({ status: 'ready' });
 
       const other = await db.signUp();

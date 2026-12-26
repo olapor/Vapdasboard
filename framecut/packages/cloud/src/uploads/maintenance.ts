@@ -6,6 +6,8 @@ const BATCH = 100;
 export interface MaintenanceDependencies {
   database: Pick<CloudDatabase, 'expireUploads' | 'claimDeletions' | 'finishDeletion'>;
   storage: Pick<ObjectStorage, 'abortUpload' | 'remove'>;
+  /** Cuántos objetos borrar de una vez. */
+  batch?: number;
 }
 
 export interface MaintenanceReport {
@@ -19,11 +21,12 @@ export interface MaintenanceReport {
 export async function runMaintenance({
   database,
   storage,
+  batch = BATCH,
 }: MaintenanceDependencies): Promise<MaintenanceReport> {
   const expiredUploads = await database.expireUploads();
   const failures: unknown[] = [];
   let deletedObjects = 0;
-  for (const { key, uploadId } of await database.claimDeletions(BATCH)) {
+  for (const { key, uploadId } of await database.claimDeletions(batch)) {
     try {
       // En este orden: una subida cancelada ya no se puede completar después del borrado.
       if (uploadId !== null) await storage.abortUpload(key, uploadId);

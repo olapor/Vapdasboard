@@ -82,6 +82,12 @@ export async function startS3Double() {
       default: {
         const object = objects.get(key);
         if (!object) return error(404, 'NoSuchKey');
+        const [, start, end] = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? '') ?? [];
+        if (start !== undefined && end !== undefined) {
+          const part = object.subarray(Number(start), Number(end) + 1);
+          const range = `bytes ${start}-${Number(start) + part.length - 1}/${object.length}`;
+          return { status: 206, text: part, headers: { 'content-range': range } };
+        }
         const type = query.get('response-content-type') ?? 'application/octet-stream';
         return {
           status: 200,

@@ -5,8 +5,9 @@ import { join } from 'node:path';
 import { FLICKS_PER_SECOND } from '@framecut/core';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { validateMedia } from '../src';
+import type { MediaSource } from '../src';
 import { createDemuxProbe } from '../src/media/demux-probe';
-import { createFfprobe } from '../src/media/ffprobe';
+import { createFfprobe } from './ffprobe';
 
 const VIDEO = '-f lavfi -i testsrc=s=320x180:r=30:d=1 -f lavfi -i sine=d=1';
 const H264 = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac';
@@ -66,17 +67,17 @@ describe.skipIf(!inject('ffprobe')).each(PROBES)('análisis con $reader', ({ rea
     rmSync(folder, { recursive: true });
   });
 
+  const open = (name: string): MediaSource => {
+    const content = readFileSync(join(folder, name));
+    const read = (start: number, end: number) => Promise.resolve(content.subarray(start, end));
+    return { bytes: content.length, read };
+  };
   const validate = (
     name: string,
     options: { maxSeconds?: number; expectedBytes?: number } = {},
   ) => {
-    const path = join(folder, name);
-    const bytes = statSync(path).size;
-    const head = readFileSync(path).subarray(0, 64);
-    return validateMedia(
-      { path, head, bytes, expectedBytes: bytes, maxSeconds: 60, ...options },
-      probe,
-    );
+    const file = open(name);
+    return validateMedia({ ...file, expectedBytes: file.bytes, maxSeconds: 60, ...options }, probe);
   };
 
   it('describe un vídeo con la forma del documento', async () => {
@@ -149,8 +150,14 @@ describe.skipIf(!inject('ffprobe')).each(PROBES)('análisis con $reader', ({ rea
   });
 
   it('una lista de reproducción no se abre ni pidiéndoselo al lector', async () => {
-    expect(await probe.inspect(join(folder, 'lista.mp4'), 'mov', false)).toBeUndefined();
-    expect(await probe.inspect(join(folder, 'concat.mp4'), 'mov', false)).toBeUndefined();
+    expect(await probe.inspect(open('lista.mp4'), 'mov', false)).toBeUndefined();
+    expect(await probe.inspect(open('concat.mp4'), 'mov', false)).toBeUndefined();
+  });
+
+  it('no poder leer el archivo es un fallo del servicio, no un archivo dañado', async () => {
+    const { bytes } = open('video.mp4');
+    const read = () => Promise.reject(new Error('sin red'));
+    await expect(probe.inspect({ bytes, read }, 'mov', false)).rejects.toThrow('sin red');
   });
 
   onlyFfprobe(
@@ -163,7 +170,7 @@ describe.skipIf(!inject('ffprobe')).each(PROBES)('análisis con $reader', ({ rea
       process.env['R2_SECRET_ACCESS_KEY'] = 'no-debe-verse';
       const started = Date.now();
       const slow = createFfprobe({ binary: script, timeoutMs: 300 });
-      expect(await slow.inspect('$(touch x); y', 'mov', false)).toBeUndefined();
+      expect(await slow.inspect(open('video.mp4'), 'mov', false)).toBeUndefined();
       delete process.env['R2_SECRET_ACCESS_KEY'];
       expect(Date.now() - started).toBeLessThan(5000);
       expect(readFileSync(join(folder, 'entorno'), 'utf8')).not.toContain('no-debe-verse');
@@ -172,6 +179,6 @@ describe.skipIf(!inject('ffprobe')).each(PROBES)('análisis con $reader', ({ rea
 
   onlyFfprobe('si falta ffprobe es un error del servidor, no un archivo dañado', async () => {
     const absent = createFfprobe({ binary: join(folder, 'no-existe') });
-    await expect(absent.inspect(join(folder, 'video.mp4'), 'mov', false)).rejects.toThrow('ENOENT');
+    await expect(absent.inspect(open('video.mp4'), 'mov', false)).rejects.toThrow('ENOENT');
   });
 });
