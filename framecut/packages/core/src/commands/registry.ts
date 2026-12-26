@@ -51,7 +51,20 @@ export const commandRegistry = {
       if (frameRate) {
         Object.assign(draft.settings.frameRate, frameRate);
         for (const track of draft.tracks) conformTrack(track, frameRate, draft.assets);
+        const markers = [...new Set(draft.markers.map((time) => snapToFrame(time, frameRate)))];
+        if (markers.some((time, index) => time !== draft.markers[index])) draft.markers = markers;
       }
+    },
+  }),
+  /** Señala o deja de señalar un momento. */
+  'markers.set': define({
+    payload: z.strictObject({ time: z.int().nonnegative(), marked: z.boolean() }),
+    apply: (draft, { time, marked }) => {
+      const at = snapToFrame(time, draft.settings.frameRate);
+      if (draft.markers.includes(at) === marked) return;
+      draft.markers = marked
+        ? [...draft.markers, at].sort((a, b) => a - b)
+        : draft.markers.filter((other) => other !== at);
     },
   }),
   'assets.add': define({

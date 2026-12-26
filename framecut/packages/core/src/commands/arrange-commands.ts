@@ -10,7 +10,7 @@ import {
 } from '../project/clip';
 import type { Clip } from '../project/clip';
 import { deepCopy } from '../project/deep-copy';
-import { splitClip, trimClip } from '../timeline/edit';
+import { replaceSource, splitClip, trimClip } from '../timeline/edit';
 import { snapToFrame } from '../timeline/timing';
 import {
   canPlace,
@@ -152,6 +152,18 @@ export const arrangeCommands = {
       sortClips(target);
       clip.audio = { volume: 0, fadeIn: 0, fadeOut: 0 };
       if (volume) Reflect.deleteProperty(clip.keyframes, 'volume');
+    },
+  }),
+  /** Pone otro archivo en el sitio de un clip. Se conservan recorte, aspecto, animación y sonido. */
+  'clips.replaceMedia': define({
+    payload: z.strictObject({ clipId: z.string(), assetId: z.string() }),
+    apply: (draft, { clipId, assetId }) => {
+      const found = editableClip(draft, clipId);
+      const asset = draft.assets[assetId];
+      if (found?.clip.kind !== 'media' || !asset || found.clip.assetId === assetId) return;
+      const { clip, track } = found;
+      if (!canPlace(draft, { ...clip, assetId }, track)) return;
+      Object.assign(clip, replaceSource(clip, found.asset, asset, draft.settings.frameRate));
     },
   }),
   /** Junta todos los clips de una pista. */

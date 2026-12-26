@@ -15,7 +15,7 @@ export function applySnapping(
 ): number {
   const { snapping, zoom, playhead, edit } = session.store.getState();
   if (!snapping) return delta;
-  const targets = [0, playhead];
+  const targets = [0, playhead, ...edit.document.markers];
   for (const track of edit.document.tracks) {
     for (const clip of track.clips) {
       if (!ignored.has(clip.id)) targets.push(clip.start, clipEnd(clip));

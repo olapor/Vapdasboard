@@ -40,6 +40,12 @@ export interface Importer {
    * cuanto forma parte del proyecto.
    */
   add: (files: Iterable<File>, onReady?: (asset: Asset) => void) => Promise<boolean>;
+  /**
+   * Guarda un archivo que pone la propia aplicación y devuelve su recurso, sin añadirlo al proyecto:
+   * así entra en el mismo paso del historial que el clip que lo usa. `known` evita analizar lo que se
+   * acaba de dibujar.
+   */
+  prepare: (file: File, known?: MediaAnalysis) => Promise<Asset>;
   /** Cancela una importación en curso o retira un aviso. */
   dismiss: (id: string) => void;
   dispose: () => void;
@@ -129,6 +135,13 @@ export function createImporter({ analyze, mediaStore, onImported }: ImporterOpti
       queue.push(...jobs);
       pump();
       return Promise.all(results).then((all) => all.every(Boolean));
+    },
+    async prepare(file, known) {
+      const id = crypto.randomUUID();
+      const { signal } = new AbortController();
+      const { asset, thumbnail, peaks } = known ?? (await analyze(file, () => undefined, signal));
+      await mediaStore.put({ id, file, thumbnail, peaks });
+      return { ...asset, id };
     },
     dismiss(id) {
       const waiting = queue.findIndex((job) => job.id === id);

@@ -204,10 +204,11 @@ export const clipCommands = {
     }),
     apply: (draft, { clipId, edge, animation }) => {
       const clip = editableClip(draft, clipId)?.clip;
-      if (clip?.kind !== 'text') return;
+      // Una imagen no se puede escribir letra a letra.
+      if (!clip || (clip.kind === 'media' && animation?.type === 'type')) return;
       const existing = clip.animation[edge];
       if (existing && animation) Object.assign(existing, animation);
-      else clip.animation[edge] = animation;
+      else Object.assign(clip.animation, { [edge]: animation });
     },
   }),
   /** Alargar un fundido no invade el otro: se detiene donde empieza. */
@@ -274,7 +275,7 @@ const RESETS: Record<ClipSection, (clip: Draft<Clip>) => void> = {
     clip.curves = neutralCurves();
   },
   animation: (clip) => {
-    if (clip.kind === 'text') Object.assign(clip.animation, { in: null, out: null });
+    Object.assign(clip.animation, { in: null, out: null });
   },
   color: (clip) => {
     Object.assign(clip.color, NEUTRAL_COLOR);

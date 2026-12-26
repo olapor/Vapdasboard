@@ -39,6 +39,7 @@ export function createProject(input: CreateProjectInput, ctx: CreationContext): 
     settings: { ...DEFAULT_SETTINGS, ...input.settings },
     assets: {},
     tracks: [track('audio', 'A1'), track('video', 'V1')],
+    markers: [],
   });
 }
 

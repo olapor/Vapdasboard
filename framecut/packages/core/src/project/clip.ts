@@ -210,6 +210,11 @@ export const textAnimationSchema = z.strictObject({
 });
 export type TextAnimation = z.infer<typeof textAnimationSchema>;
 
+/** Las de un vídeo o una imagen: las mismas, salvo la de escribir. */
+export const mediaAnimationSchema = textAnimationSchema.extend({
+  type: textAnimationTypeSchema.exclude(['type']),
+});
+
 export const clipAudioSchema = z.strictObject({
   /** 1 es el volumen original. */
   volume: inRange('volume'),
@@ -288,6 +293,10 @@ export const mediaClipSchema = z.strictObject({
   audio: clipAudioSchema,
   framing: framingSchema,
   chroma: chromaSchema.nullable(),
+  animation: z.strictObject({
+    in: mediaAnimationSchema.nullable(),
+    out: mediaAnimationSchema.nullable(),
+  }),
 });
 
 export const textClipSchema = z.strictObject({
@@ -357,6 +366,7 @@ const mediaClipDefaults = () => ({
   audio: { ...DEFAULT_AUDIO },
   framing: neutralFraming(),
   chroma: null,
+  animation: { in: null, out: null },
 });
 
 type MediaClipInput = Pick<

@@ -19,6 +19,8 @@ interface LibraryTileProps {
 }
 
 export const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3';
+/** Para dibujos sueltos, que se reconocen aunque sean pequeños. */
+export const TILE_GRID_SMALL = 'grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2.5';
 
 /** Miniatura grande de un catálogo: se pulsa, o se arrastra hasta la timeline. */
 export function LibraryTile({

@@ -9,6 +9,29 @@ export const audioInfoSchema = z.strictObject({
   sampleRate: z.int().positive(),
 });
 
+const hexColor = z.string().regex(/^#[0-9a-f]{6}$/);
+const elementName = z.string().min(1).max(40);
+
+/**
+ * De dónde sale una imagen dibujada por la propia aplicación. Permite volver a dibujarla con otros
+ * colores. El nombre es libre: una versión anterior enseña la imagen aunque no conozca la forma.
+ */
+export const elementSchema = z.discriminatedUnion('kind', [
+  z.strictObject({
+    kind: z.literal('shape'),
+    name: elementName,
+    fill: hexColor.nullable(),
+    stroke: hexColor.nullable(),
+    /** Fracción del alto de la forma. */
+    strokeWidth: z.number().min(0).max(0.3),
+  }),
+  z.strictObject({ kind: z.literal('sticker'), name: elementName }),
+  /** Hueco de una plantilla, a la espera de un archivo del usuario. */
+  z.strictObject({ kind: z.literal('slot'), number: z.int().positive() }),
+]);
+export type Element = z.infer<typeof elementSchema>;
+export type ShapeElement = Extract<Element, { kind: 'shape' }>;
+
 const base = {
   id: z.string().min(1),
   name: z.string().min(1),
@@ -35,7 +58,13 @@ export const assetSchema = z.discriminatedUnion('kind', [
     audio: audioInfoSchema.nullable(),
   }),
   z.strictObject({ ...base, kind: z.literal('audio'), duration, audio: audioInfoSchema }),
-  z.strictObject({ ...base, kind: z.literal('image'), width: pixels, height: pixels }),
+  z.strictObject({
+    ...base,
+    kind: z.literal('image'),
+    width: pixels,
+    height: pixels,
+    element: elementSchema.exactOptional(),
+  }),
 ]);
 
 export const MAX_ASSET_NAME_LENGTH = 255;
