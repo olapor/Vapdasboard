@@ -27,19 +27,25 @@ const SCENES: readonly Scene[] = [
   {
     file: 'atardecer.mp4',
     title: 'intro',
-    preset: 'title',
-    transition: 'dissolve',
-    zoom: [1, 1.12],
+    preset: 'elegant',
+    transition: 'circle',
+    zoom: [1, 1.15],
   },
-  { file: 'mar.mp4', title: 'cut', preset: 'subtitle', transition: 'slide-left', zoom: [1.12, 1] },
+  {
+    file: 'mar.mp4',
+    title: 'cut',
+    preset: 'lower-third',
+    transition: 'slide-left',
+    zoom: [1.15, 1],
+  },
   {
     file: 'ciudad.mp4',
     title: 'color',
-    preset: 'subtitle',
-    transition: 'dissolve',
-    zoom: [1, 1.1],
+    preset: 'neon',
+    transition: 'zoom',
+    zoom: [1, 1.12],
   },
-  { file: 'aurora.mp4', title: 'outro', preset: 'title', zoom: [1.1, 1] },
+  { file: 'aurora.mp4', title: 'outro', preset: 'cinema', zoom: [1.12, 1] },
 ];
 const MUSIC = 'musica.mp3';
 

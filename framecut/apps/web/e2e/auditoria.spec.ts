@@ -1,7 +1,12 @@
 import { readFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createMediaClip, createTextClip, FLICKS_PER_SECOND as S } from '@framecut/core';
+import {
+  createMediaClip,
+  createTextClip,
+  FLICKS_PER_SECOND as S,
+  SCHEMA_VERSION,
+} from '@framecut/core';
 import type { Asset, ProjectDocument, Track } from '@framecut/core';
 import { dialog, startExport, withoutPicker } from './export-helpers';
 import { createProject, fixture, openTab } from './helpers';
@@ -40,7 +45,7 @@ const clip = (id: string, assetId: string, start: number, duration: number) =>
 /** Abre un proyecto ya montado. Todos sus recursos comparten el mismo archivo. */
 async function openProject(page: Page, assets: Asset[], tracks: Track[], base64: string | null) {
   const document: ProjectDocument = {
-    schemaVersion: 2,
+    schemaVersion: SCHEMA_VERSION,
     id: 'auditoria',
     name: 'Auditoría',
     createdAt: new Date(0).toISOString(),

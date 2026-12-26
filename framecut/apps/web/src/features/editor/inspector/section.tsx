@@ -10,7 +10,12 @@ import { IconButton } from '@/ui/icon-button';
 export type SectionId = keyof Messages['clip']['sections'];
 
 /** Secciones plegadas. Se recuerda al pasar de un clip a otro. */
-const useCollapsed = create<Partial<Record<SectionId, boolean>>>()(() => ({}));
+const useCollapsed = create<Partial<Record<SectionId, boolean>>>()(() => ({
+  // Lo que se usa de vez en cuando empieza plegado: si no, el panel sería interminable.
+  chroma: true,
+  curves: true,
+  framing: true,
+}));
 
 interface SectionProps {
   id: SectionId;

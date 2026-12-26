@@ -1,3 +1,6 @@
+import type { ProjectDocument } from '@framecut/core';
+import { loadTextFonts } from '@framecut/engine';
+
 export interface FontFile {
   family: string;
   source: string;
@@ -8,17 +11,16 @@ export interface FontFile {
  * Las fuentes declaradas en la página no existen dentro de un Worker. Se leen de la hoja de estilos
  * para no repetir sus direcciones ni sus rangos de caracteres.
  */
-export function pageFonts(family: string): FontFile[] {
+export function pageFonts(): FontFile[] {
   return [...document.styleSheets].flatMap((sheet) =>
     fontFaces(sheet).flatMap(({ style }) => {
       const read = (property: string) => style.getPropertyValue(property);
-      if (read('font-family').replaceAll(/["']/g, '') !== family) return [];
       const url = /url\(["']?(.+?)["']?\)/.exec(read('src'))?.[1];
       if (!url) return [];
       const absolute = new URL(url, sheet.href ?? document.baseURI).href;
       return [
         {
-          family,
+          family: read('font-family').replaceAll(/["']/g, ''),
           source: `url("${absolute}")`,
           descriptors: {
             weight: read('font-weight'),
@@ -40,14 +42,15 @@ function fontFaces(sheet: CSSStyleSheet): CSSFontFaceRule[] {
   }
 }
 
-/** Carga las fuentes dentro de un Worker. Falla si falta alguna. */
-export async function loadFonts(fonts: readonly FontFile[]): Promise<void> {
-  const loading = fonts.map(({ family, source, descriptors }) => {
-    const face = new FontFace(family, source, descriptors);
-    (self as unknown as { fonts: FontFaceSet }).fonts.add(face);
-    return face.load();
-  });
-  // Todas terminan antes de fallar: con las que sí hay se puede dibujar el resto del texto.
-  const failed = (await Promise.allSettled(loading)).find(({ status }) => status === 'rejected');
-  if (failed) throw new Error('No se ha podido cargar el tipo de letra');
+const workerFonts = () => (self as unknown as { fonts: FontFaceSet }).fonts;
+
+/** Las declara dentro de un Worker, sin descargar ninguna todavía. */
+export function registerFonts(fonts: readonly FontFile[]): void {
+  for (const { family, source, descriptors } of fonts) {
+    workerFonts().add(new FontFace(family, source, descriptors));
+  }
 }
+
+/** Descarga las que usan los textos del documento. Falla si falta alguna. */
+export const loadDocumentFonts = (document: ProjectDocument) =>
+  loadTextFonts(document, workerFonts());

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Asset } from '../project/asset';
 import { createMediaClip, createTextClip } from '../project/clip';
 import { createProject } from '../project/create';
-import { IDENTITY_TRANSFORM, NEUTRAL_COLOR } from '../frame/graph';
+import { IDENTITY_TRANSFORM, NEUTRAL_COLOR, neutralCurves } from '../frame/graph';
 import { FLICKS_PER_SECOND } from '../time';
 import {
   closeGesture,
@@ -162,6 +162,41 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.setText',
     payload: { clipId: 'texto', changes: { content: 'Adiós', box: '#112233' } },
   },
+  'clips.setFraming': {
+    type: 'clips.setFraming',
+    payload: { clipId: 'uno', changes: { fit: 'cover', flipX: true }, crop: { left: 0.2 } },
+  },
+  'clips.setBlend': { type: 'clips.setBlend', payload: { clipId: 'uno', blend: 'screen' } },
+  'clips.setChroma': {
+    type: 'clips.setChroma',
+    payload: {
+      clipId: 'uno',
+      chroma: { color: '#00ff00', tolerance: 0.3, softness: 0.1, spill: 0.5 },
+    },
+  },
+  'clips.setCurve': {
+    type: 'clips.setCurve',
+    payload: {
+      clipId: 'uno',
+      channel: 'red',
+      points: [
+        { x: 0, y: 0.1 },
+        { x: 1, y: 1 },
+      ],
+    },
+  },
+  'clips.applyFilter': {
+    type: 'clips.applyFilter',
+    payload: { clipId: 'cuatro', filter: 'noir' },
+  },
+  'clips.setTextAnimation': {
+    type: 'clips.setTextAnimation',
+    payload: {
+      clipId: 'texto',
+      edge: 'in',
+      animation: { type: 'slide-up', duration: FLICKS_PER_SECOND / 5 },
+    },
+  },
   'clips.reset': { type: 'clips.reset', payload: { clipId: 'cuatro', section: 'transform' } },
   'keyframes.add': {
     type: 'keyframes.add',
@@ -219,6 +254,8 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
       look: {
         transform: { ...IDENTITY_TRANSFORM, x: 1 },
         color: NEUTRAL_COLOR,
+        curves: neutralCurves(),
+        blend: 'normal',
         effects: [{ type: 'grain', amount: 1 }],
       },
     },

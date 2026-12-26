@@ -30,9 +30,6 @@ importers:
         specifier: 1.63.0
         version: 1.63.0
     devDependencies:
-      '@fontsource-variable/archivo':
-        specifier: ^6.0.0
-        version: 6.0.0
       '@framecut/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -66,9 +63,6 @@ importers:
 
   apps/web:
     dependencies:
-      '@fontsource-variable/archivo':
-        specifier: ^6.0.0
-        version: 6.0.0
       '@framecut/core':
         specifier: workspace:*
         version: link:../../packages/core
@@ -201,6 +195,42 @@ importers:
 
   packages/engine:
     dependencies:
+      '@fontsource-variable/archivo':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/caveat':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/jetbrains-mono':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/montserrat':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/oswald':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource-variable/playfair-display':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/anton':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/bangers':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/bebas-neue':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/dm-serif-display':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/pacifico':
+        specifier: ^6.0.0
+        version: 6.0.0
+      '@fontsource/permanent-marker':
+        specifier: ^6.0.0
+        version: 6.0.0
       '@framecut/core':
         specifier: workspace:*
         version: link:../core
@@ -367,6 +397,39 @@ packages:
 
   '@fontsource-variable/archivo@6.0.0':
     resolution: {integrity: sha512-dWLt400bTsv722kvSHbtY82TljY6zreUEJijKQtJfbrR3hv9jO/xknO0wrYQegcWAe0Ymf3HGjjJ6cuAb01QyA==}
+
+  '@fontsource-variable/caveat@6.0.0':
+    resolution: {integrity: sha512-W4DkoHIs12+2Vr2AioWXn334ko2MZn5JAVHT4QBB54ib5vw+F4nAooT6uaJtYzTOdCAStM7Jwh2zzSdSUZAESw==}
+
+  '@fontsource-variable/jetbrains-mono@6.0.0':
+    resolution: {integrity: sha512-AT+eaG6UbSPcSRfaavnNI7qQMYWUW8lZEOM88VXM5LnTjCyIcLEkQvq8SK2/tvMpSUnBB3m40Ac6WoqhVR4eXg==}
+
+  '@fontsource-variable/montserrat@6.0.0':
+    resolution: {integrity: sha512-7vhFDzT3bpJRaAhGkoM7PiQrWnvxmv0O0phCUL08QZFc7/mi9RASQTEraGcOD74SpDU6POL3tEQqX+GJhRchvQ==}
+
+  '@fontsource-variable/oswald@6.0.0':
+    resolution: {integrity: sha512-7gV6QCkB0dKKF0gISzHXVbp34kEljwLgJUKehPoA7yKM5jt39WQdSf4Fi7GGr4kJPjQKPonTo71kalUO0bq/tQ==}
+
+  '@fontsource-variable/playfair-display@6.0.0':
+    resolution: {integrity: sha512-lngL5G1lyjewthrOG1JgkeX0L7e8pNyNV0LeZr+AqPdUpm/qr2STBnrkP7mPPAP46CPbg8l2gLYnl5digwx34g==}
+
+  '@fontsource/anton@6.0.0':
+    resolution: {integrity: sha512-tDtaRfby+KwubnqnTvbRBjRez1K69O2KULKBWTi1Qqn/6/lfmrNOM4uJJO/QvhffaRlXNnmGIYmNBlIn9m8maQ==}
+
+  '@fontsource/bangers@6.0.0':
+    resolution: {integrity: sha512-FT12pfxZU8C5iozm1qV185nTWjH67jqfChPcXu8YtE4+NgfgZOuUcis+AkAI8RNrLQYEe4R6cRSQ1JVSJ7GWyw==}
+
+  '@fontsource/bebas-neue@6.0.0':
+    resolution: {integrity: sha512-5oVH+B/TkhUeZuMNdHbdZU4Zf1zGwpe7HoIFjs6Qw515Yj/j/PsX0jjvHhq3UI9RCfgZKhw+L43660V5vd+d3g==}
+
+  '@fontsource/dm-serif-display@6.0.0':
+    resolution: {integrity: sha512-FCD8QZ3yBwDiQLBWAHHm0lwkYCa5zsK4C9xI8SWfWTFPKn1hkMuTfYryQhQOABJYSYxwx9xfsPfy9niGy/B3zg==}
+
+  '@fontsource/pacifico@6.0.0':
+    resolution: {integrity: sha512-OBnAFl78P4DtmC8f78dR/jcKH8nPaTykrGOfYeGAjPaNrnleX7rKw/n2JaWB5Tw3N6mqaYO3Si+qehj1uPk34Q==}
+
+  '@fontsource/permanent-marker@6.0.0':
+    resolution: {integrity: sha512-2meK1nC2V1ibe1adZoaxQMtqJkQbJ/QdUjUEyq+l2vRwbm7jKfNUWmhqfjuiWgS0JPsiqZ7lZvdHG0aQPwQdFQ==}
 
   '@humanfs/core@0.19.2':
     resolution: {integrity: sha512-UhXNm+CFMWcbChXywFwkmhqjs3PRCmcSa/hfBgLIb7oQ5HNb1wS0icWsGtSAUNgefHeI+eBrA8I1fxmbHsGdvA==}
@@ -3621,6 +3684,28 @@ snapshots:
 
   '@fontsource-variable/archivo@6.0.0': {}
 
+  '@fontsource-variable/caveat@6.0.0': {}
+
+  '@fontsource-variable/jetbrains-mono@6.0.0': {}
+
+  '@fontsource-variable/montserrat@6.0.0': {}
+
+  '@fontsource-variable/oswald@6.0.0': {}
+
+  '@fontsource-variable/playfair-display@6.0.0': {}
+
+  '@fontsource/anton@6.0.0': {}
+
+  '@fontsource/bangers@6.0.0': {}
+
+  '@fontsource/bebas-neue@6.0.0': {}
+
+  '@fontsource/dm-serif-display@6.0.0': {}
+
+  '@fontsource/pacifico@6.0.0': {}
+
+  '@fontsource/permanent-marker@6.0.0': {}
+
   '@humanfs/core@0.19.2':
     dependencies:
       '@humanfs/types': 0.15.0
@@ -5316,8 +5401,8 @@ snapshots:
       '@next/eslint-plugin-next': 16.5.3(eslint@9.39.5(jiti@2.7.0))
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-jsx-a11y: 6.10.2(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react: 7.37.5(eslint@9.39.5(jiti@2.7.0))
       eslint-plugin-react-hooks: 7.1.1(eslint@9.39.5(jiti@2.7.0))
@@ -5341,7 +5426,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       '@nolyfill/is-core-module': 1.0.39
       debug: 4.4.3
@@ -5352,21 +5437,21 @@ snapshots:
       tinyglobby: 0.2.17
       unrs-resolver: 1.13.0
     optionalDependencies:
-      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-plugin-import: 2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
-  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-module-utils@2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       debug: 3.2.7
     optionalDependencies:
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0)(eslint@9.39.5(jiti@2.7.0))
+      eslint-import-resolver-typescript: 3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0)):
+  eslint-plugin-import@2.32.0(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)):
     dependencies:
       '@rtsao/scc': 1.1.0
       array-includes: 3.2.1
@@ -5377,7 +5462,7 @@ snapshots:
       doctrine: 2.1.0
       eslint: 9.39.5(jiti@2.7.0)
       eslint-import-resolver-node: 0.3.10
-      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1)(eslint@9.39.5(jiti@2.7.0))
+      eslint-module-utils: 2.14.0(eslint-import-resolver-node@0.3.10)(eslint-import-resolver-typescript@3.10.1(eslint-plugin-import@2.32.0(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0)))(eslint@9.39.5(jiti@2.7.0))
       hasown: 2.0.4
       is-core-module: 2.19.0
       is-glob: 4.0.3

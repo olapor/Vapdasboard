@@ -13,7 +13,6 @@
     "e2e": "playwright test --trace off"
   },
   "dependencies": {
-    "@fontsource-variable/archivo": "^6.0.0",
     "@framecut/core": "workspace:*",
     "@framecut/engine": "workspace:*",
     "idb": "^8.0.4",

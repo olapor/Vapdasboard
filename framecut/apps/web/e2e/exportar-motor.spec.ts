@@ -174,7 +174,15 @@ test('cada fotograma coincide con la vista previa', async ({ page }, info) => {
   test.setTimeout(60_000);
   const first: Clip = {
     ...clip('h264-aac.mp4', 2),
-    color: { exposure: 0.2, contrast: 0.2, saturation: 0.4, temperature: 0.3, tint: -0.1 },
+    color: {
+      exposure: 0.2,
+      contrast: 0.2,
+      saturation: 0.4,
+      temperature: 0.3,
+      tint: -0.1,
+      highlights: -0.3,
+      shadows: 0.3,
+    },
   };
   const second: Clip = {
     ...clip('rgb.mp4', 2, 2),

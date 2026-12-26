@@ -183,13 +183,17 @@ export function copyLook(session: EditorSession): boolean {
   const [id] = selectedClipIds(session);
   const clip = id && findClip(documentOf(session), id)?.clip;
   if (!clip || clipContent(documentOf(session), clip) === 'audio') return false;
-  const { transform, color, effects } = clip;
-  look = { transform, color, effects };
+  const { transform, color, curves, blend, effects } = clip;
+  look = { transform, color, curves, blend, effects };
   if (clip.kind === 'text') {
     // Se pega el estilo, no lo que dice.
     const style: Partial<typeof clip.text> = { ...clip.text };
     delete style.content;
     look.text = style as NonNullable<ClipLook['text']>;
+    look.animation = clip.animation;
+  } else {
+    look.framing = clip.framing;
+    look.chroma = clip.chroma;
   }
   return true;
 }

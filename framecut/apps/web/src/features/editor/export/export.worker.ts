@@ -2,7 +2,7 @@ import type { ExportSettings, ProjectDocument } from '@framecut/core';
 import { ExportError, exportMp4 } from '@framecut/engine';
 import type { ExportErrorCode } from '@framecut/engine';
 import { mediaStore } from '@/data';
-import { loadFonts } from '../preview/fonts';
+import { loadDocumentFonts, registerFonts } from '../preview/fonts';
 import type { FontFile } from '../preview/fonts';
 import { MEMORY_LIMIT, openTarget } from './destination';
 import type { ExportTarget } from './destination';
@@ -34,7 +34,8 @@ self.onmessage = async ({ data }: MessageEvent<ExportRequest>) => {
   const { document, settings, fonts, target } = data;
   try {
     // Con otra letra, el vídeo no sería el que se ha visto.
-    if (hasText(document)) await loadFonts(fonts);
+    registerFonts(fonts);
+    await loadDocumentFonts(document);
   } catch (error) {
     console.error(error);
     post({ type: 'failed', code: 'fonts', detail: '' });
@@ -59,9 +60,6 @@ self.onmessage = async ({ data }: MessageEvent<ExportRequest>) => {
     post({ type: 'failed', code: known.code, detail: known.detail });
   }
 };
-
-const hasText = ({ tracks }: ProjectDocument) =>
-  tracks.some(({ kind, hidden, clips }) => kind === 'text' && !hidden && clips.length > 0);
 
 let reportedAt = 0;
 

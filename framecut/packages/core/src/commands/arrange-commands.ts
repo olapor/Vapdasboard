@@ -1,6 +1,14 @@
 import { z } from 'zod';
-import { clipEnd, clipSchema, keyframesSchema, textStyleSchema } from '../project/clip';
+import {
+  clipEnd,
+  clipSchema,
+  keyframesSchema,
+  mediaClipSchema,
+  textClipSchema,
+  textStyleSchema,
+} from '../project/clip';
 import type { Clip } from '../project/clip';
+import { deepCopy } from '../project/deep-copy';
 import { splitClip, trimClip } from '../timeline/edit';
 import { snapToFrame } from '../timeline/timing';
 import {
@@ -13,15 +21,21 @@ import {
 import { define } from './define';
 import { editableClip } from './editable-clip';
 
-const { transform, color, effects } = clipSchema.options[0].shape;
+const { transform, color, curves, blend, effects, framing, chroma } = mediaClipSchema.shape;
 
 /** Aspecto de un clip que se puede llevar a otros. */
 export const clipLookSchema = z.strictObject({
   transform,
   color,
+  curves,
+  blend,
   effects,
+  /** Solo de vídeos e imágenes. */
+  framing: framing.exactOptional(),
+  chroma: chroma.exactOptional(),
   /** Todo el estilo menos lo escrito. Solo se aplica a textos. */
   text: textStyleSchema.omit({ content: true }).exactOptional(),
+  animation: textClipSchema.shape.animation.exactOptional(),
 });
 export type ClipLook = z.infer<typeof clipLookSchema>;
 
@@ -127,7 +141,7 @@ export const arrangeCommands = {
       if (clip.audio.volume === 0 && !volume) return; // No queda sonido que separar.
       clearRange(target, clip.start, clipEnd(clip), (id) => `${id}~${newId}`);
       target.clips.push({
-        ...plainCopy(clip),
+        ...deepCopy(clip),
         id: newId,
         keyframes: volume ? { volume: volume.map((item) => ({ ...item })) } : {},
       });
@@ -156,10 +170,14 @@ export const arrangeCommands = {
         const found = editableClip(draft, clipId);
         if (!found || found.track.kind === 'audio') continue;
         const { clip } = found;
-        Object.assign(clip.transform, look.transform);
-        Object.assign(clip.color, look.color);
-        if (!sameData(clip.effects, look.effects)) clip.effects = plainCopy(look.effects);
-        if (clip.kind === 'text' && look.text) Object.assign(clip.text, look.text);
+        const { transform, color, curves, blend, effects } = look;
+        assignCopy(clip, { transform, color, curves, blend, effects });
+        if (clip.kind === 'text') {
+          if (look.text) assignCopy(clip.text, look.text);
+          if (look.animation) assignCopy(clip, { animation: look.animation });
+        } else if (look.framing) {
+          assignCopy(clip, { framing: look.framing, chroma: look.chroma ?? null });
+        }
         // Con keyframes, el valor copiado no se vería.
         for (const name of ['x', 'y', 'scale', 'rotation', 'opacity'] as const) {
           if (clip.keyframes[name]) Reflect.deleteProperty(clip.keyframes, name);
@@ -204,7 +222,12 @@ export const arrangeCommands = {
   }),
 };
 
-/** Dos clips no pueden compartir objetos del borrador. */
-const plainCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+/** Copia cada valor, porque dos clips no pueden compartir objetos. Lo que ya es igual no se toca. */
+function assignCopy<T extends object>(target: T, values: Partial<T>): void {
+  for (const key of Object.keys(values) as (keyof T)[]) {
+    const value = values[key];
+    if (value !== undefined && !sameData(target[key], value)) target[key] = deepCopy(value);
+  }
+}
 
 const sameData = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

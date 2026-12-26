@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
-import '@fontsource-variable/archivo/wdth.css';
+import '@framecut/engine/fonts.css';
 import './globals.css';
 import { getLocale, getMessages } from '@/i18n/server';
 import { Providers } from './providers';

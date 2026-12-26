@@ -391,7 +391,8 @@ it('cualquier secuencia de ediciones deja un documento válido y reversible', ()
   // Si dejaran de aparecer, la prueba pasaría sin comprobar nada.
   expect(transitions).toBeGreaterThan(100);
   expect(keyframes).toBeGreaterThan(100);
-});
+  // Miles de documentos validados: con la máquina ocupada pasa de los 5 s habituales.
+}, 60_000);
 
 /** Ninguna imagen ni sonido puede pedir algo que el original no tiene. */
 function checkFrames(document: ProjectDocument, random: (max: number) => number) {

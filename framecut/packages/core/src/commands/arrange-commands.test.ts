@@ -134,7 +134,7 @@ it('cierra todos los huecos de una pista', () => {
 
 it('copia el aspecto, pero no el contenido', () => {
   const state = projectWith({ V1: [media('a', 0, 1)], T1: [text('t', 0, 1)] });
-  const { transform, color } = clipOf(state, 'a');
+  const { transform, color, curves } = clipOf(state, 'a');
   const next = apply(state, {
     type: 'clips.applyLook',
     payload: {
@@ -142,6 +142,8 @@ it('copia el aspecto, pero no el contenido', () => {
       look: {
         transform: { ...transform, scale: 2 },
         color: { ...color, contrast: 0.3 },
+        curves,
+        blend: 'screen',
         effects: [{ type: 'blur', amount: 0.2 }],
       },
     },
@@ -150,6 +152,7 @@ it('copia el aspecto, pero no el contenido', () => {
     expect(clipOf(next, id)).toMatchObject({
       transform: { scale: 2 },
       color: { contrast: 0.3 },
+      blend: 'screen',
       effects: [{ type: 'blur' }],
     });
   }
