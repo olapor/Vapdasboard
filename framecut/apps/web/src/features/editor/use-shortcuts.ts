@@ -21,6 +21,7 @@ import {
   duplicateSelected,
   pasteAtPlayhead,
 } from './timeline/clipboard';
+import { seekToNextMarker, toggleMarker } from './timeline/markers';
 import { ZOOM_STEP } from './timeline/scale';
 import { useWorkspace } from './workspace-store';
 import type { ToggleablePanel } from './workspace-store';
@@ -60,6 +61,8 @@ const EDITING: ReadonlySet<ShortcutId> = new Set<ShortcutId>([
   'trim-end',
   'freeze',
   'split',
+  'marker',
+  'next-marker',
   'remove',
   'ripple-remove',
   'select-all',
@@ -123,6 +126,12 @@ export function useShortcuts({ desktop, openHelp }: UseShortcutsOptions) {
         return true;
       case 'split':
         splitAtPlayhead(session);
+        return true;
+      case 'marker':
+        toggleMarker(session);
+        return true;
+      case 'next-marker':
+        seekToNextMarker(session);
         return true;
       case 'remove':
       case 'ripple-remove':

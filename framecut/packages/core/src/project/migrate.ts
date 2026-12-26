@@ -63,6 +63,16 @@ function fromVersion2(document: Fields): Fields {
   };
 }
 
+/** La versión 4 llevó las animaciones de entrada y salida a los vídeos y las imágenes, y añadió marcadores. */
+function fromVersion3(document: Fields): Fields {
+  return {
+    markers: [],
+    ...document,
+    schemaVersion: 4,
+    tracks: mapClips(document, (clip) => ({ animation: { in: null, out: null }, ...clip })),
+  };
+}
+
 const TEXT_ADDED_IN_3 = {
   italic: false,
   boxOpacity: 1,
@@ -76,6 +86,9 @@ const TEXT_ADDED_IN_3 = {
 /** Lleva un documento antiguo a la versión actual sin modificar el original. */
 export function migrate(input: unknown, version: number | undefined): unknown {
   if (!isObject(input)) return input;
-  if (version === 1) return fromVersion2(fromVersion1(input));
-  return version === 2 ? fromVersion2(input) : input;
+  let document = input;
+  if (version === 1) document = fromVersion1(document);
+  if (version === 1 || version === 2) document = fromVersion2(document);
+  if (version === 1 || version === 2 || version === 3) document = fromVersion3(document);
+  return document;
 }

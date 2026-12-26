@@ -150,6 +150,9 @@ export function ProjectsScreen() {
           <h1 className="text-3xl font-semibold font-wide">{t.projects.title}</h1>
           {projects.length > 0 && (
             <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
+                <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
+              </Button>
               <OpenBackup onOpen={onOpenBackup} />
               <Button onClick={() => setCreating(true)}>
                 <Plus className="size-4" aria-hidden="true" /> {t.projects.create}

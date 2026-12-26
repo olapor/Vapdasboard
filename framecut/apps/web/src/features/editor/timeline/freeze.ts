@@ -79,6 +79,7 @@ function insertStill(session: EditorSession, clipId: string, asset: Asset, time:
     },
     audio: { volume: 1, fadeIn: 0, fadeOut: 0 },
     keyframes: {},
+    animation: { in: null, out: null },
   };
   session.execute(
     { type: 'clips.insertRipple', payload: { trackId: track.id, clip: still } },

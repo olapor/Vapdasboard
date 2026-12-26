@@ -4,7 +4,7 @@ import { assetSchema } from './asset';
 import { clipEnd, clipSchema } from './clip';
 import { contiguousPairs, maxTransition, transitionSchema } from './transition';
 
-export const SCHEMA_VERSION = 3;
+export const SCHEMA_VERSION = 4;
 
 export const MIN_DIMENSION = 16;
 export const MAX_DIMENSION = 7680;
@@ -51,6 +51,8 @@ export const projectDocumentSchema = z
     assets: z.record(z.string(), assetSchema),
     /** De abajo arriba en el orden de composición. */
     tracks: z.array(trackSchema),
+    /** Momentos señalados por el usuario, en orden y sin repetir. */
+    markers: z.array(z.int().nonnegative()),
   })
   .superRefine((document, context) => {
     document.tracks.forEach((track, trackIndex) => {

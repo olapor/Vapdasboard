@@ -140,7 +140,7 @@ it('no aplica a un texto lo que es de la imagen, ni al revés, y rechaza lo impo
     { type: 'clips.setChroma', payload: { clipId: 't', chroma } },
     {
       type: 'clips.setTextAnimation',
-      payload: { clipId: 'a', edge: 'in', animation: { type: 'fade', duration: S } },
+      payload: { clipId: 'a', edge: 'in', animation: { type: 'type', duration: S } },
     },
   ];
   for (const command of ignored) expect(run(state, command)).toBe(state);

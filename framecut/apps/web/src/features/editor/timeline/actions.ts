@@ -88,10 +88,10 @@ export function appendAsset(session: EditorSession, asset: Asset): void {
 }
 
 /** Un texto más corto que esto no daría tiempo a leerlo. */
-const MIN_TEXT_ROOM = FLICKS_PER_SECOND;
+export const MIN_TEXT_ROOM = FLICKS_PER_SECOND;
 
 /** Espacio libre de una pista a partir de un instante. */
-function roomAt(track: Track, time: number): number {
+export function roomAt(track: Track, time: number): number {
   const next = track.clips.find((clip) => clipEnd(clip) > time);
   return next ? Math.max(0, next.start - time) : Infinity;
 }

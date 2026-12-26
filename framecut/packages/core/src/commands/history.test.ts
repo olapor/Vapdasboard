@@ -4,6 +4,7 @@ import { createMediaClip, createTextClip } from '../project/clip';
 import { createProject } from '../project/create';
 import { IDENTITY_TRANSFORM, NEUTRAL_COLOR, neutralCurves } from '../frame/graph';
 import { FLICKS_PER_SECOND } from '../time';
+import { snapToFrame } from '../timeline/timing';
 import {
   closeGesture,
   createEditState,
@@ -113,6 +114,7 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'project.updateSettings',
     payload: { width: 1080, height: 1920, frameRate: { num: 30000, den: 1001 } },
   },
+  'markers.set': { type: 'markers.set', payload: { time: FLICKS_PER_SECOND, marked: true } },
   'assets.add': { type: 'assets.add', payload: { assets: [image('nuevo')] } },
   'assets.rename': { type: 'assets.rename', payload: { id: 'existente', name: 'Portada' } },
   'assets.remove': { type: 'assets.remove', payload: { ids: ['existente'] } },
@@ -255,6 +257,10 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.detachAudio',
     payload: { clipId: 'tres', trackId: 'A1', newId: 'sonido' },
   },
+  'clips.replaceMedia': {
+    type: 'clips.replaceMedia',
+    payload: { clipId: 'uno', assetId: 'video' },
+  },
   'clips.closeGaps': { type: 'clips.closeGaps', payload: { trackId: 'V1' } },
   'clips.applyLook': {
     type: 'clips.applyLook',
@@ -376,6 +382,23 @@ describe('historial', () => {
       InvalidCommandError,
     );
     expect(state.document.name).toBe('Corto');
+  });
+
+  it('los marcadores van en orden, sin repetir, y siguen a los fotogramas', () => {
+    const mark = (time: number, marked = true): Command => ({
+      type: 'markers.set',
+      payload: { time, marked },
+    });
+    let state = execute(initial(), mark(2 * FLICKS_PER_SECOND));
+    state = execute(state, mark(FLICKS_PER_SECOND));
+    expect(execute(state, mark(FLICKS_PER_SECOND + 1))).toBe(state);
+    expect(state.document.markers).toEqual([FLICKS_PER_SECOND, 2 * FLICKS_PER_SECOND]);
+    state = execute(state, samples['project.updateSettings']);
+    const { frameRate } = state.document.settings;
+    expect(state.document.markers).toHaveLength(2);
+    for (const time of state.document.markers) expect(time).toBe(snapToFrame(time, frameRate));
+    const [first = 0] = state.document.markers;
+    expect(execute(state, mark(first, false)).document.markers).toHaveLength(1);
   });
 
   it('ignora los ajustes sin definir', () => {

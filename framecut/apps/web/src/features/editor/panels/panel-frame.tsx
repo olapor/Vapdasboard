@@ -9,7 +9,9 @@ export interface PanelProps {
 interface PanelFrameProps extends PanelProps {
   id:
     | 'media'
+    | 'audio'
     | 'text'
+    | 'elements'
     | 'effects'
     | 'transitions'
     | 'filters'

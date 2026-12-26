@@ -6,7 +6,7 @@ import { transitionWindow } from '../project/transition';
 import type { FrameRate } from '../time';
 import { neutralFraming } from './graph';
 import type { ClipLayer, FrameGraph, FrameLayer, LayerSource } from './graph';
-import { STILL, textMotion } from './text-motion';
+import { clipMotion } from './text-motion';
 
 /** Qué se ve en un instante. Función pura: mismo documento y tiempo, misma imagen. */
 export function evaluate(document: ProjectDocument, time: number): FrameGraph {
@@ -20,13 +20,13 @@ export function evaluate(document: ProjectDocument, time: number): FrameGraph {
 function trackLayer(document: ProjectDocument, track: Track, time: number): FrameLayer | undefined {
   const active = activeTransition(track, time, document.settings.frameRate);
   if (active) {
-    const from = clipLayer(document, active.from, time);
-    const to = clipLayer(document, active.to, time);
+    const from = clipLayer(document, track, active.from, time);
+    const to = clipLayer(document, track, active.to, time);
     const { type, progress } = active;
     if (from && to) return { kind: 'transition', type, progress, from, to };
   }
   const clip = track.clips.find((item) => item.start <= time && clipEnd(item) > time);
-  return clip && clipLayer(document, clip, time);
+  return clip && clipLayer(document, track, clip, time);
 }
 
 function activeTransition(track: Track, time: number, rate: FrameRate) {
@@ -41,10 +41,25 @@ function activeTransition(track: Track, time: number, rate: FrameRate) {
   return undefined;
 }
 
-function clipLayer(document: ProjectDocument, clip: Clip, time: number): ClipLayer | undefined {
+/** Donde ya hay una transición, una imagen no hace además su entrada o su salida. */
+function ownAnimation({ transitions }: Track, clip: Clip): Clip['animation'] {
+  if (clip.kind === 'text') return clip.animation;
+  return {
+    in: transitions.some(({ to }) => to === clip.id) ? null : clip.animation.in,
+    out: transitions.some(({ from }) => from === clip.id) ? null : clip.animation.out,
+  };
+}
+
+function clipLayer(
+  document: ProjectDocument,
+  track: Track,
+  clip: Clip,
+  time: number,
+): ClipLayer | undefined {
   const source = layerSource(document, clip, time);
   if (!source) return undefined;
-  const motion = clip.kind === 'text' ? textMotion(clip, time) : STILL;
+  const { start, duration } = clip;
+  const motion = clipMotion({ start, duration, animation: ownAnimation(track, clip) }, time);
   const at = (property: 'x' | 'y' | 'scale' | 'rotation' | 'opacity') =>
     valueAt(clip, property, time);
   return {
@@ -69,7 +84,7 @@ function clipLayer(document: ProjectDocument, clip: Clip, time: number): ClipLay
 
 function layerSource(document: ProjectDocument, clip: Clip, time: number): LayerSource | undefined {
   if (clip.kind === 'text') {
-    return { kind: 'text', text: clip.text, reveal: textMotion(clip, time).reveal };
+    return { kind: 'text', text: clip.text, reveal: clipMotion(clip, time).reveal };
   }
   const asset = document.assets[clip.assetId];
   if (!asset || asset.kind === 'audio') return undefined;

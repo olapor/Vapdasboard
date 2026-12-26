@@ -7,6 +7,7 @@ import {
   FoldHorizontal,
   Paintbrush,
   PaintBucket,
+  Replace,
   Scissors,
   Snowflake,
   SquareSplitHorizontal,
@@ -39,6 +40,7 @@ import {
   pasteLook,
 } from './clipboard';
 import { freezableClip, freezeFrame } from './freeze';
+import { chooseReplacement, replaceableClip } from './replace-media';
 import { detachAudio } from './sound-actions';
 
 interface MenuParts {
@@ -101,6 +103,9 @@ export function ClipMenuItems({ Item, Separator }: MenuParts) {
         onSelect={() => void freezeFrame(session)}
       >
         <Snowflake className="size-4" aria-hidden="true" /> {labels.freeze}
+      </Item>
+      <Item disabled={!replaceableClip(session)} onSelect={() => void chooseReplacement(session)}>
+        <Replace className="size-4" aria-hidden="true" /> {t.slots.replace}…
       </Item>
       <Item disabled={!audible} onSelect={() => audible && detachAudio(session, audible)}>
         <AudioLines className="size-4" aria-hidden="true" /> {labels.detachAudio}

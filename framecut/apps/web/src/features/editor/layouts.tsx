@@ -3,10 +3,12 @@ import type { ReactNode } from 'react';
 import { Group, Panel, Separator, useDefaultLayout } from 'react-resizable-panels';
 import { Tabs } from 'radix-ui';
 import {
+  AudioLines,
   Blend,
   Captions,
   Clapperboard,
   GalleryVerticalEnd,
+  Shapes,
   SlidersHorizontal,
   SwatchBook,
   Type,
@@ -15,8 +17,10 @@ import {
 import type { LucideIcon } from 'lucide-react';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
+import { AudioPanel } from './panels/audio-panel';
 import { CaptionsPanel } from './panels/captions-panel';
 import { EffectsPanel } from './panels/effects-panel';
+import { ElementsPanel } from './panels/elements-panel';
 import { FiltersPanel } from './panels/filters-panel';
 import { InspectorPanel } from './panels/inspector-panel';
 import { MediaPanel } from './panels/media-panel';
@@ -141,13 +145,24 @@ export function PhoneLayout({ dragging }: LayoutProps) {
 }
 
 /** Categorías de lo que se puede añadir o aplicar, en el orden en que se suele montar un vídeo. */
-const LIBRARY = ['media', 'text', 'effects', 'transitions', 'filters', 'captions'] as const;
+const LIBRARY = [
+  'media',
+  'audio',
+  'text',
+  'elements',
+  'effects',
+  'transitions',
+  'filters',
+  'captions',
+] as const;
 
 type TabId = (typeof LIBRARY)[number] | 'timeline' | 'inspector';
 
 const TAB_ICONS: Record<TabId, LucideIcon> = {
   media: Clapperboard,
+  audio: AudioLines,
   text: Type,
+  elements: Shapes,
   effects: WandSparkles,
   transitions: Blend,
   filters: SwatchBook,
@@ -168,7 +183,9 @@ function PanelTabs({ tabs, dragging, bottom = false }: PanelTabsProps) {
   const list = useRef<HTMLDivElement>(null);
   const panels: Record<TabId, ReactNode> = {
     media: <MediaPanel titleHidden dragging={dragging} />,
+    audio: <AudioPanel titleHidden />,
     text: <TextPanel titleHidden />,
+    elements: <ElementsPanel titleHidden />,
     effects: <EffectsPanel titleHidden />,
     transitions: <TransitionsPanel titleHidden />,
     filters: <FiltersPanel titleHidden />,
