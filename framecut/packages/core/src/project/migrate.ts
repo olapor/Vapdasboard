@@ -63,9 +63,10 @@ function fromVersion2(document: Fields): Fields {
   };
 }
 
-/** La versión 4 llevó las animaciones de entrada y salida a los vídeos y las imágenes. */
+/** La versión 4 llevó las animaciones de entrada y salida a los vídeos y las imágenes, y añadió marcadores. */
 function fromVersion3(document: Fields): Fields {
   return {
+    markers: [],
     ...document,
     schemaVersion: 4,
     tracks: mapClips(document, (clip) => ({ animation: { in: null, out: null }, ...clip })),

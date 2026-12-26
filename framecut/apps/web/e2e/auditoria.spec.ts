@@ -58,6 +58,7 @@ async function openProject(page: Page, assets: Asset[], tracks: Track[], base64:
     },
     assets: Object.fromEntries(assets.map((asset) => [asset.id, asset])),
     tracks,
+    markers: [],
   };
   await page.goto('/');
   await expect(page.getByRole('heading', { name: 'Crea tu primer proyecto' })).toBeVisible();

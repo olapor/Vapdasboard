@@ -12,6 +12,7 @@ export function Ruler() {
   const { scrollerRef, headerWidth, visible } = useTimelineView();
   const zoom = useEditor((state) => state.zoom);
   const frameRate = useDocument((document) => document.settings.frameRate);
+  const markers = useDocument((document) => document.markers);
   const step = rulerStep(zoom, frameRate);
   const first = Math.floor(xToTime(visible.from, zoom) / step);
   const count = Math.ceil(xToTime(visible.to, zoom) / step) - first + 1;
@@ -49,6 +50,14 @@ export function Ruler() {
           </span>
         );
       })}
+      {markers.map((time) => (
+        <span
+          key={`marker-${time}`}
+          data-marker
+          className="absolute top-0 h-3.5 w-2.5 -translate-x-1/2 bg-edge [clip-path:polygon(0_0,100%_0,100%_60%,50%_100%,0_60%)]"
+          style={{ left: timeToX(time, zoom) }}
+        />
+      ))}
     </div>
   );
 }

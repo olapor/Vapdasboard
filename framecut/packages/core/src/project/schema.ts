@@ -51,6 +51,8 @@ export const projectDocumentSchema = z
     assets: z.record(z.string(), assetSchema),
     /** De abajo arriba en el orden de composición. */
     tracks: z.array(trackSchema),
+    /** Momentos señalados por el usuario, en orden y sin repetir. */
+    markers: z.array(z.int().nonnegative()),
   })
   .superRefine((document, context) => {
     document.tracks.forEach((track, trackIndex) => {

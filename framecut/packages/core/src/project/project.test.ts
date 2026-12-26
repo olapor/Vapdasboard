@@ -243,16 +243,17 @@ describe('documentos de la versión 2', () => {
   });
 });
 
-it('los documentos de la versión 3 ganan animaciones de imagen vacías', () => {
+const without = (value: object, field: string) =>
+  Object.fromEntries(Object.entries(value).filter(([key]) => key !== field));
+
+it('los documentos de la versión 3 ganan animaciones de imagen vacías y marcadores', () => {
   const current = projectWith({ V1: [media('a', 0, 1)] }).document;
   const stored = {
-    ...current,
+    ...without(current, 'markers'),
     schemaVersion: 3,
     tracks: current.tracks.map((track) => ({
       ...track,
-      clips: track.clips.map((clip) =>
-        Object.fromEntries(Object.entries(clip).filter(([key]) => key !== 'animation')),
-      ),
+      clips: track.clips.map((clip) => without(clip, 'animation')),
     })),
   };
   expect(parseProjectDocument(stored)).toEqual({ ok: true, document: current });

@@ -127,6 +127,7 @@ export const en: Messages = {
     commands: {
       'project.rename': 'rename project',
       'project.updateSettings': 'change project settings',
+      'markers.set': 'change marker',
       'assets.add': 'import media',
       'assets.rename': 'rename media',
       'assets.remove': 'remove media',
@@ -205,6 +206,8 @@ export const en: Messages = {
       'second-forward': 'Forward one second',
       'go-start': 'Go to start',
       'go-end': 'Go to end',
+      marker: 'Add or remove a marker',
+      'next-marker': 'Go to the next marker',
       'nudge-back': 'Move clips back one frame',
       'nudge-forward': 'Move clips forward one frame',
       'zoom-in': 'Zoom in on the timeline',
@@ -403,6 +406,7 @@ export const en: Messages = {
       },
     },
     motion: 'Motion',
+    slowZoom: { label: 'Slow zoom', none: 'Still', closer: 'Zoom in', further: 'Zoom out' },
   },
 
   monitor: {
@@ -443,6 +447,7 @@ export const en: Messages = {
     grid: 'Rule-of-thirds grid',
     fullScreen: 'Full screen',
     exitFullScreen: 'Exit full screen',
+    reframe: (ratio) => `Adapt the edit to ${ratio}`,
     saveFrame: 'Save this frame',
     frameSaved: 'Frame saved to your downloads.',
     frameFailed: 'The frame could not be saved. Check that no file is missing.',
@@ -523,6 +528,8 @@ export const en: Messages = {
     snapping: 'Snapping',
     addTrack: 'Add track or text',
     trackKinds: { video: 'Video track', audio: 'Audio track', text: 'Text track' },
+    addMarker: 'Marker at the playhead',
+    removeMarker: 'Remove this marker',
     zoomIn: 'Zoom in',
     zoomOut: 'Zoom out',
     zoomFit: 'Show all',

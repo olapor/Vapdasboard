@@ -28,6 +28,7 @@ import {
 import { AddTextItems } from './add-text-items';
 import { ClipMenuItems } from './clip-menu';
 import { LANE_PADDING } from './geometry';
+import { toggleMarker } from './markers';
 import { ZOOM_STEP } from './scale';
 
 export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
@@ -37,6 +38,7 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
   const canSplit = useEditor(() => crossingClips(session).length > 0);
   const transition = useEditor(() => selectedTransition(session) !== undefined);
   const canRemove = useEditor(() => transition || selectedClipIds(session).length > 0);
+  const marked = useEditor(({ edit, playhead }) => edit.document.markers.includes(playhead));
   const duration = useDocument(projectDuration);
   const hint = (id: ShortcutId) => shortcutHint(id, isMac(), t.shortcuts);
   const zoomBy = (factor: number) => session.setZoom(session.store.getState().zoom * factor);
@@ -76,6 +78,10 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
         </MenuTrigger>
         <MenuContent align="start">
           <AddTextItems />
+          <MenuSeparator />
+          <MenuItem hint={hint('marker')} onSelect={() => toggleMarker(session)}>
+            {marked ? t.timeline.removeMarker : t.timeline.addMarker}
+          </MenuItem>
           <MenuSeparator />
           {(['video', 'audio', 'text'] as const).map((kind) => (
             <MenuItem

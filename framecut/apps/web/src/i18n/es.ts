@@ -129,6 +129,7 @@ export const es = {
     commands: {
       'project.rename': 'cambiar nombre',
       'project.updateSettings': 'cambiar ajustes del proyecto',
+      'markers.set': 'cambiar marcador',
       'assets.add': 'importar medios',
       'assets.rename': 'cambiar nombre de medio',
       'assets.remove': 'quitar medio',
@@ -203,6 +204,8 @@ export const es = {
       'trim-end': 'Quitar lo posterior al cabezal',
       freeze: 'Congelar fotograma',
       split: 'Dividir en el cabezal',
+      marker: 'Poner o quitar un marcador',
+      'next-marker': 'Ir al marcador siguiente',
       remove: 'Eliminar los clips seleccionados',
       'ripple-remove': 'Eliminar y cerrar el hueco',
       'select-all': 'Seleccionar todos los clips',
@@ -412,6 +415,12 @@ export const es = {
       },
     },
     motion: 'Movimiento',
+    slowZoom: {
+      label: 'Zoom lento',
+      none: 'Quieto',
+      closer: 'Acercar',
+      further: 'Alejar',
+    },
   },
 
   monitor: {
@@ -452,6 +461,7 @@ export const es = {
     grid: 'Rejilla de tercios',
     fullScreen: 'Pantalla completa',
     exitFullScreen: 'Salir de pantalla completa',
+    reframe: (ratio: string) => `Adaptar el montaje a ${ratio}`,
     saveFrame: 'Guardar este fotograma',
     frameSaved: 'Fotograma guardado en tus descargas.',
     frameFailed: 'No se ha podido guardar el fotograma. Comprueba que no falte ningún archivo.',
@@ -533,6 +543,8 @@ export const es = {
     snapping: 'Imán',
     addTrack: 'Añadir pista o texto',
     trackKinds: { video: 'Pista de vídeo', audio: 'Pista de audio', text: 'Pista de texto' },
+    addMarker: 'Marcador en el cabezal',
+    removeMarker: 'Quitar este marcador',
     zoomIn: 'Acercar',
     zoomOut: 'Alejar',
     zoomFit: 'Ver todo',
