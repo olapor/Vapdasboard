@@ -21,6 +21,15 @@ export async function openTab(page: Page, name: string) {
 
 export const openInspector = (page: Page) => openTab(page, 'Inspector');
 
+/** Añade un título en el cabezal desde el catálogo de textos. */
+export async function addTitle(page: Page) {
+  await openTab(page, 'Texto');
+  await page
+    .getByRole('list', { name: 'Texto' })
+    .getByRole('button', { name: 'Título', exact: true })
+    .click();
+}
+
 export const fixture = (name: string) => `${import.meta.dirname}/fixtures/${name}`;
 
 export const importFiles = (page: Page, ...names: string[]) =>

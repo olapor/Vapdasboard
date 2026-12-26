@@ -7,6 +7,7 @@ import {
   frameDuration,
   initialTiming,
   projectDuration,
+  snapToFrame,
   stillDuration,
   trackAccepts,
 } from '@framecut/core';
@@ -96,12 +97,17 @@ function roomAt(track: Track, time: number): number {
 }
 
 /**
- * Coloca un texto en el cabezal. Nunca sustituye a otro: si no hay sitio en ninguna pista de texto,
+ * Coloca un texto en el cabezal, o en el instante indicado. Nunca sustituye a otro: si no hay sitio en ninguna pista de texto,
  * crea una encima.
  */
-export function addText(session: EditorSession, preset: TextPreset, content: string): void {
-  const { playhead: start } = session.store.getState();
+export function addText(
+  session: EditorSession,
+  preset: TextPreset,
+  content: string,
+  time = session.store.getState().playhead,
+): void {
   const { tracks, settings } = documentOf(session);
+  const start = snapToFrame(time, settings.frameRate);
   const free = tracks.find(
     (track) => track.kind === 'text' && !track.locked && roomAt(track, start) >= MIN_TEXT_ROOM,
   );

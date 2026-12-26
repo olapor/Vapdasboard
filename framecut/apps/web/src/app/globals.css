@@ -138,3 +138,21 @@
     }
   }
 }
+
+/* Tira de fotogramas en horizontal. Quieta enseña uno y al señalarla se reproduce. */
+@utility film-strip {
+  background-image: var(--strip);
+  background-size: calc(var(--frames) * 100%) 100%;
+  background-position-x: var(--still);
+  .group:is(:hover, :focus-visible) & {
+    animation: film-strip 1.1s steps(calc(var(--frames) - 1), jump-none) infinite;
+  }
+}
+@keyframes film-strip {
+  from {
+    background-position-x: 0%;
+  }
+  to {
+    background-position-x: 100%;
+  }
+}

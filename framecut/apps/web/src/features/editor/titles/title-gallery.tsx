@@ -1,11 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
-import { LayoutTemplate } from 'lucide-react';
+import { useEffect, useRef } from 'react';
 import { createTextClip, TEXT_PRESET_NAMES } from '@framecut/core';
 import type { TextPreset, TextStyle } from '@framecut/core';
 import { cssFont, rasterizeText } from '@framecut/engine';
 import { useMessages } from '@/i18n';
-import { Button } from '@/ui/button';
-import { Dialog } from '@/ui/dialog';
+import { LibraryTile, TILE_GRID } from '../library/library-tile';
 import { useSession } from '../session/session-context';
 import { addText } from '../timeline/actions';
 
@@ -13,37 +11,26 @@ const PREVIEW = { width: 320, height: 180 };
 /** En la miniatura, la letra se ve más grande que en el vídeo: si no, muchas no se leerían. */
 const PREVIEW_SIZE = { min: 0.17, max: 0.26 };
 
-/** Plantillas de título, dibujadas con el mismo código que el vídeo. */
+/** Estilos y plantillas de título, dibujados con el mismo código que el vídeo. */
 export function TitleGallery() {
   const t = useMessages();
   const session = useSession();
-  const [open, setOpen] = useState(false);
   return (
-    <>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        <LayoutTemplate className="size-4" aria-hidden="true" /> {t.text.templates}
-      </Button>
-      <Dialog open={open} onOpenChange={setOpen} title={t.text.templatesTitle}>
-        <p className="mb-4 text-muted">{t.text.templatesHint}</p>
-        <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-          {TEXT_PRESET_NAMES.map((preset) => (
-            <li key={preset}>
-              <button
-                type="button"
-                className="group block w-full text-left"
-                onClick={() => {
-                  addText(session, preset, t.text.presets[preset]);
-                  setOpen(false);
-                }}
-              >
-                <TitlePreview preset={preset} content={t.text.presets[preset]} />
-                <span className="mt-1 block text-xs">{t.text.presets[preset]}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
-      </Dialog>
-    </>
+    <ul aria-label={t.library.titles.text} className={TILE_GRID}>
+      {TEXT_PRESET_NAMES.map((preset) => {
+        const name = t.text.presets[preset];
+        return (
+          <LibraryTile
+            key={preset}
+            name={name}
+            onPick={() => addText(session, preset, name)}
+            onDropAt={({ time }) => addText(session, preset, name, time)}
+          >
+            <TitlePreview preset={preset} content={name} />
+          </LibraryTile>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -75,7 +62,7 @@ function TitlePreview({ preset, content }: { preset: TextPreset; content: string
       ref={ref}
       {...PREVIEW}
       aria-hidden="true"
-      className="block aspect-video w-full rounded-ctl bg-linear-to-br from-control to-raised outline-offset-1 group-hover:outline-2 group-hover:outline-edge"
+      className="block size-full bg-linear-to-br from-control to-raised"
     />
   );
 }

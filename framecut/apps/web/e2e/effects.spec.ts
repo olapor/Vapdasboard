@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
+  addTitle,
   createProject,
   expectAccessible,
   importFiles,
@@ -63,9 +64,7 @@ async function slide(page: Page, name: string, to: number) {
 
 test('textos: añadir, escribir, dar estilo, alargar, dividir y conservar', async ({ page }) => {
   await createProject(page, 'Textos');
-  await openTab(page, 'Medios');
-  await page.getByRole('button', { name: 'Texto', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Título', exact: true }).click();
+  await addTitle(page);
   // Pista y clip se crean, y se deshacen, a la vez.
   await undo(page).click();
   await expect(undo(page)).toHaveAttribute('aria-disabled', 'true');

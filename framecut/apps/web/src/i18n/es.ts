@@ -284,6 +284,26 @@ export const es = {
     },
   },
 
+  library: {
+    titles: {
+      media: 'Medios',
+      text: 'Texto',
+      effects: 'Efectos',
+      transitions: 'Transiciones',
+      filters: 'Filtros',
+      captions: 'Subtítulos',
+      timeline: 'Timeline',
+      inspector: 'Inspector',
+    },
+    textHint: 'Toca un estilo para ponerlo en el cabezal. Después se cambia todo.',
+    noClip: 'Toca un clip de la timeline, o lleva el cabezal a uno, y elige aquí su aspecto.',
+    noCut: 'Pon dos clips seguidos en una pista de vídeo y elige cómo pasar de uno a otro.',
+    appliesTo: (name: string) => `Se aplica a ${name}`,
+    appliesToMany: (count: number) => `Se aplica a los ${count} clips seleccionados`,
+    appliesToCut: (from: string, to: string) => `Entre ${from} y ${to}`,
+    everyCut: 'En todos los cortes',
+  },
+
   monitor: {
     title: 'Monitor',
     emptyFrame: (width: number, height: number, color: string) =>
@@ -611,9 +631,6 @@ export const es = {
 
   text: {
     add: 'Texto',
-    templates: 'Plantillas',
-    templatesTitle: 'Plantillas de título',
-    templatesHint: 'Se añaden en el cabezal. Después puedes cambiarlo todo en el inspector.',
     presets: {
       title: 'Título',
       subtitle: 'Subtítulo',

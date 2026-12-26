@@ -46,6 +46,9 @@ export type Selection =
   /** La que sale de este clip. */
   | { kind: 'transition'; from: string };
 
+/** Lo que se hace al soltar algo de un catálogo sobre la timeline. */
+export type LibraryDrop = (point: { time: number; clipId: string | undefined }) => void;
+
 export interface EditorState {
   edit: EditState;
   /** Resultado provisional de un arrastre en curso. Se muestra, pero no se guarda. */
@@ -59,6 +62,8 @@ export interface EditorState {
   snapping: boolean;
   /** Recurso que se está arrastrando desde la biblioteca. */
   draggedAssetId: string | null;
+  /** Elemento de un catálogo que se está arrastrando. */
+  libraryDrop: LibraryDrop | null;
   saveStatus: SaveStatus;
   /** El mismo proyecto está abierto en otra pestaña. */
   openElsewhere: boolean;
@@ -86,6 +91,7 @@ export interface EditorSession {
   /** Muestra lo que haría un comando sin aplicarlo. `null` vuelve al documento real. */
   preview: (command: Command | null) => void;
   setDraggedAsset: (assetId: string | null) => void;
+  setLibraryDrop: (drop: LibraryDrop | null) => void;
   execute: (command: Command, options?: ExecuteOptions) => void;
   closeGesture: () => void;
   undo: () => void;
@@ -113,6 +119,7 @@ export function createEditorSession(
     zoom: DEFAULT_ZOOM,
     snapping: true,
     draggedAssetId: null,
+    libraryDrop: null,
     saveStatus: 'saved',
     openElsewhere: false,
   }));
@@ -227,6 +234,7 @@ export function createEditorSession(
         preview: command ? execute(edit, command).document : null,
       })),
     setDraggedAsset: (draggedAssetId) => store.setState({ draggedAssetId }),
+    setLibraryDrop: (libraryDrop) => store.setState({ libraryDrop }),
     execute: run,
     closeGesture: () => update(closeGesture(store.getState().edit)),
     undo: () => update(undo(store.getState().edit)),
