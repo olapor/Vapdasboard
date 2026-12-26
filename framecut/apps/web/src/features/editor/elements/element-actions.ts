@@ -1,8 +1,8 @@
-import { findClip, FLICKS_PER_SECOND } from '@framecut/core';
-import type { Command, Element } from '@framecut/core';
+import { FLICKS_PER_SECOND } from '@framecut/core';
+import type { Element } from '@framecut/core';
 import type { EditorSession } from '../session/editor-session';
-import { createId } from '../timeline/actions';
 import { placeAsset } from '../timeline/place-asset';
+import { replaceMedia } from '../timeline/replace-media';
 import { drawImage, drawingOf } from './drawing';
 import { shapeScale } from './shapes';
 
@@ -41,7 +41,7 @@ export async function addElement(
   });
 }
 
-/** Vuelve a dibujar una forma ya puesta. La imagen anterior se retira si nadie más la usa. */
+/** Vuelve a dibujar una forma ya puesta. */
 export async function redrawElement(
   session: EditorSession,
   clipId: string,
@@ -49,19 +49,5 @@ export async function redrawElement(
   name: string,
 ): Promise<void> {
   const asset = await elementAsset(session, element, name);
-  const document = documentOf(session);
-  const clip = findClip(document, clipId)?.clip;
-  if (!asset || clip?.kind !== 'media' || clip.assetId === asset.id) return;
-  const previous = clip.assetId;
-  const shared = document.tracks.some((track) =>
-    track.clips.some(
-      (other) => other.id !== clipId && other.kind === 'media' && other.assetId === previous,
-    ),
-  );
-  const mergeKey = `redraw-${createId()}`;
-  const run = (command: Command) => session.execute(command, { mergeKey });
-  run({ type: 'assets.add', payload: { assets: [asset] } });
-  run({ type: 'clips.replaceMedia', payload: { clipId, assetId: asset.id } });
-  if (!shared) run({ type: 'assets.remove', payload: { ids: [previous] } });
-  session.closeGesture();
+  if (asset) replaceMedia(session, clipId, asset);
 }

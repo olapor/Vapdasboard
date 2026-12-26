@@ -10,13 +10,16 @@ import {
   parseFrameRateKey,
   projectNameSchema,
 } from '@framecut/core';
-import { projectRepository } from '@/data';
+import { mediaStore, projectRepository } from '@/data';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Dialog } from '@/ui/dialog';
 import { FORMATS, frameRateOptions } from './formats';
 import { FrameShape } from './frame-shape';
 import { createNewProject } from './project-operations';
+import { TemplatePicker } from './template-picker';
+import { createFromTemplate, TEMPLATES } from './templates';
+import type { TemplateId } from './templates';
 
 interface NewProjectDialogProps {
   open: boolean;
@@ -37,6 +40,8 @@ function NewProjectForm() {
   const locale = useLocale();
   const t = useMessages();
   const [creating, setCreating] = useState(false);
+  const [templateId, setTemplateId] = useState<TemplateId | null>(null);
+  const template = TEMPLATES.find(({ id }) => id === templateId);
   const [error, setError] = useState<string>();
 
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
@@ -45,23 +50,29 @@ function NewProjectForm() {
     const name = projectNameSchema.safeParse(data.get('name'));
     const format = FORMATS.find((f) => f.id === data.get('format'));
     const frameRate = parseFrameRateKey(String(data.get('frameRate')));
-    if (!name.success || !format || !frameRate) {
+    if (!name.success || !frameRate || (!format && !template)) {
       setError(t.form.nameMissing);
       return;
     }
     setCreating(true);
     setError(undefined);
     try {
-      const { width, height } = format;
-      const project = await createNewProject(projectRepository, {
-        name: name.data,
-        settings: { width, height, frameRate },
-      });
-      router.push(`/editor/${project.id}`);
+      if (template) {
+        const options = { name: name.data, frameRate };
+        const id = await createFromTemplate(template, options, t, projectRepository, mediaStore);
+        router.push(`/editor/${id}`);
+      } else if (format) {
+        const { width, height } = format;
+        const project = await createNewProject(projectRepository, {
+          name: name.data,
+          settings: { width, height, frameRate },
+        });
+        router.push(`/editor/${project.id}`);
+      }
     } catch (cause) {
       console.error(cause);
       setCreating(false);
-      setError(t.form.createFailed);
+      setError(template ? t.templates.failed : t.form.createFailed);
     }
   };
 
@@ -79,35 +90,41 @@ function NewProjectForm() {
         />
       </label>
 
-      <fieldset>
-        <legend className="mb-1.5 font-medium">{t.form.format}</legend>
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {FORMATS.map((format, index) => (
-            <label
-              key={format.id}
-              className="flex cursor-pointer flex-col gap-2 rounded-ctl bg-raised p-3 hover:bg-hover has-checked:outline-2 has-checked:outline-edge has-focus-visible:outline-2 has-focus-visible:outline-ink"
-            >
-              <input
-                type="radio"
-                name="format"
-                value={format.id}
-                defaultChecked={index === 0}
-                className="sr-only"
-              />
-              <FrameShape width={format.width} height={format.height} className="h-10" />
-              <span>
-                <span className="block font-medium">
-                  {t.formats[format.id]}{' '}
-                  <span className="font-normal text-muted">{format.ratio}</span>
+      <TemplatePicker value={templateId} onChange={setTemplateId} />
+
+      {template ? (
+        <p className="text-muted">{t.templates.fixed}</p>
+      ) : (
+        <fieldset>
+          <legend className="mb-1.5 font-medium">{t.form.format}</legend>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {FORMATS.map((format, index) => (
+              <label
+                key={format.id}
+                className="flex cursor-pointer flex-col gap-2 rounded-ctl bg-raised p-3 hover:bg-hover has-checked:outline-2 has-checked:outline-edge has-focus-visible:outline-2 has-focus-visible:outline-ink"
+              >
+                <input
+                  type="radio"
+                  name="format"
+                  value={format.id}
+                  defaultChecked={index === 0}
+                  className="sr-only"
+                />
+                <FrameShape width={format.width} height={format.height} className="h-10" />
+                <span>
+                  <span className="block font-medium">
+                    {t.formats[format.id]}{' '}
+                    <span className="font-normal text-muted">{format.ratio}</span>
+                  </span>
+                  <span className="block text-xs text-muted">
+                    {format.width} × {format.height}
+                  </span>
                 </span>
-                <span className="block text-xs text-muted">
-                  {format.width} × {format.height}
-                </span>
-              </span>
-            </label>
-          ))}
-        </div>
-      </fieldset>
+              </label>
+            ))}
+          </div>
+        </fieldset>
+      )}
 
       <label className="flex flex-col gap-1.5 font-medium">
         {t.form.frameRate}
@@ -130,7 +147,7 @@ function NewProjectForm() {
         </p>
       )}
       <Button type="submit" disabled={creating} className="self-end">
-        {creating ? t.form.creating : t.form.submit}
+        {!creating ? t.form.submit : template ? t.templates.preparing : t.form.creating}
       </Button>
     </form>
   );

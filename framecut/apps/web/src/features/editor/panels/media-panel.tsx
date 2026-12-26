@@ -9,6 +9,7 @@ import { addFiles, SUBTITLE_TYPES } from '../media/add-files';
 import { filterAssets, usedAssets } from '../media/library';
 import { LibraryToolbar } from '../media/library-toolbar';
 import { AssetTile } from '../media/asset-tile';
+import { SlotsCard } from '../media/slots-card';
 import { ImportStatus } from '../media/import-status';
 import { useDocument, useSession } from '../session/session-context';
 import { PanelFrame } from './panel-frame';
@@ -83,6 +84,7 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
           </div>
         ) : (
           <>
+            <SlotsCard />
             {addButtons}
             <SubtitleNotice />
             {entries.length > 0 && (
