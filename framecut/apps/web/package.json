@@ -11,7 +11,9 @@
     "lint": "eslint . --max-warnings 0",
     "test": "vitest run",
     "e2e": "playwright test --trace off",
-    "e2e:nube": "playwright test --config playwright.nube.config.ts --trace off"
+    "e2e:nube": "playwright test --config playwright.nube.config.ts --trace off",
+    "build:cloudflare": "opennextjs-cloudflare build",
+    "deploy:cloudflare": "opennextjs-cloudflare deploy"
   },
   "dependencies": {
     "@framecut/cloud": "workspace:*",
@@ -31,6 +33,7 @@
   },
   "devDependencies": {
     "@axe-core/playwright": "^4.14.1",
+    "@opennextjs/cloudflare": "1.21.2",
     "@playwright/test": "1.63.0",
     "@tailwindcss/postcss": "^4.3.5",
     "@types/node": "^22.20.8",
@@ -45,6 +48,7 @@
     "tailwindcss": "^4.3.5",
     "typescript": "~6.0.3",
     "vite": "^8.4.6",
-    "vitest": "^5.1.2"
+    "vitest": "^5.1.2",
+    "wrangler": "4.177.0"
   }
 }

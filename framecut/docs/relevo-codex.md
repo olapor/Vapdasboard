@@ -13,14 +13,9 @@ FRAMECUT es un editor de vídeo en el navegador (Next.js 16, pnpm 10.28, TypeScr
 
 **Objetivo: dejarlo publicado en un alojamiento gratuito y definitivo (Cloudflare Workers, plan Free) y guiarme.**
 
-1. Comprueba si `framecut/apps/web/wrangler.jsonc` existe. Si no, añade `@opennextjs/cloudflare` y `wrangler` a la
-   aplicación web, con `wrangler.jsonc`, `open-next.config.ts` (caché incremental de archivos estáticos) y
-   `public/_headers`. Guía: https://opennext.js.org/cloudflare/get-started
-2. Comprueba en `framecut/` que funciona: `pnpm install --frozen-lockfile`,
-   `pnpm --filter @framecut/web build:cloudflare` y después, en `apps/web`, `npx wrangler dev`. Abre la página, pulsa
-   «Probar con un ejemplo», exporta un vídeo y mira `/entrar`. El plan gratuito da 10 ms de CPU por petición.
-3. Guíame paso a paso para conectar el repositorio en el panel de Cloudflare (Workers & Pages → Create application),
-   con la rama de arriba, carpeta raíz `framecut/apps/web`, y dame la dirección final.
+1. La configuración de Cloudflare ya está (`apps/web/wrangler.jsonc`) y se ha probado en local con `wrangler dev`.
+2. Guíame paso a paso para publicarlo siguiendo «Paso 3. Alojamiento» de `docs/puesta-en-marcha-nube.md`.
+3. Si la compilación o la web fallan en Cloudflare, mira el registro y arréglalo. Ojo al límite de 10 ms de CPU.
 4. Después: que pasen `pnpm typecheck`, `pnpm lint`, `pnpm test`, `pnpm --filter @framecut/web build` y `pnpm e2e`.
 5. Para encender las cuentas, guíame con Supabase según `docs/puesta-en-marcha-nube.md`. No contrates nada de pago
    ni me pidas claves en el chat.
