@@ -481,6 +481,17 @@ export const es = {
     speedError: (min: number, max: number) => `Usa un número entre ${min} y ${max}.`,
     locked: 'La pista está bloqueada. Desbloquéala para editar este clip.',
     emptyText: 'Texto vacío',
+    groups: 'Ajustes del clip',
+    group: {
+      text: 'Texto',
+      basic: 'Básico',
+      color: 'Color',
+      effects: 'Efectos',
+      animation: 'Animación',
+      audio: 'Audio',
+      speed: 'Velocidad',
+      all: 'Todo',
+    },
     sections: {
       text: 'Texto',
       time: 'Tiempo',

@@ -470,6 +470,17 @@ export const en: Messages = {
     speedError: (min, max) => `Use a number between ${min} and ${max}.`,
     locked: 'This track is locked. Unlock it to edit this clip.',
     emptyText: 'Empty text',
+    groups: 'Clip settings',
+    group: {
+      text: 'Text',
+      basic: 'Basic',
+      color: 'Color',
+      effects: 'Effects',
+      animation: 'Animation',
+      audio: 'Audio',
+      speed: 'Speed',
+      all: 'All',
+    },
     sections: {
       text: 'Text',
       time: 'Time',

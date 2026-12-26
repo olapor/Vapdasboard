@@ -328,9 +328,9 @@ test('con el dedo: todo mide al menos 44 px y cabe a 390 px', async ({ page, isM
   const small = (selector: string) =>
     page.locator(selector).evaluateAll((elements) =>
       elements
-        // La etiqueta de una casilla forma parte de su zona activa.
+        // La etiqueta de una casilla o de una pestaña forma parte de su zona activa.
         .map((element) =>
-          element.matches('[type="checkbox"]') ? element.closest('label') : element,
+          element.matches('[type="checkbox"], [type="radio"]') ? element.closest('label') : element,
         )
         .filter((element) => element?.checkVisibility() && !element.closest('[data-clip-id]'))
         .filter((element) => Math.min(...boxOf(element)) < 44)
