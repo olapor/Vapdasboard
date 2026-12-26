@@ -85,7 +85,10 @@ Usa las claves nuevas, no las antiguas `anon` y `service_role`, que Supabase est
 
 Hacen falta dos cosas distintas:
 
-- **La web** (Next.js). Vercel es lo más sencillo, pero comprueba en sus
+- **La web** (Next.js). Para probarla gratis hay un `render.yaml` en la raíz del repositorio:
+  [desplegar en Render](https://render.com/deploy?repo=https://github.com/olapor/Vapdasboard/tree/claude/bold-einstein-szeyhr).
+  Ese plan se duerme a los 15 minutos sin visitas, tarda cerca de un minuto en despertar y Render no lo recomienda para
+  producción. Para abrir al público, Vercel es lo más sencillo, pero comprueba en sus
   [condiciones](https://vercel.com/docs/limits/fair-use-guidelines) si el plan gratuito permite un uso comercial.
 - **Un servidor de procesos**, en contenedor, que analiza cada archivo subido, borra lo que sobra y exporta vídeos.
   Necesita FFmpeg y minutos de CPU, así que no cabe en un alojamiento de páginas. Está pendiente de decidir (D4 en
