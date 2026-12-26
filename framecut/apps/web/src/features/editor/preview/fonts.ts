@@ -22,16 +22,22 @@ export function pageFonts(): FontFile[] {
         {
           family: read('font-family').replaceAll(/["']/g, ''),
           source: `url("${absolute}")`,
-          descriptors: {
-            weight: read('font-weight'),
-            stretch: read('font-stretch'),
-            style: read('font-style'),
-            unicodeRange: read('unicode-range'),
-          },
+          descriptors: readDescriptors(read),
         },
       ];
     }),
   );
+}
+
+/** Solo los que declara: uno vacío no es válido y dejaría la letra inservible dentro del Worker. */
+function readDescriptors(read: (property: string) => string): FontFaceDescriptors {
+  const declared = {
+    weight: read('font-weight'),
+    stretch: read('font-stretch'),
+    style: read('font-style'),
+    unicodeRange: read('unicode-range'),
+  };
+  return Object.fromEntries(Object.entries(declared).filter(([, value]) => value !== ''));
 }
 
 function fontFaces(sheet: CSSStyleSheet): CSSFontFaceRule[] {

@@ -85,7 +85,7 @@ async function work() {
     const document = project;
     if (document !== lettered) {
       // Sin su letra se usa otra del sistema: es mejor que no ver nada.
-      await loadDocumentFonts(document).catch(() => undefined);
+      await loadDocumentFonts(document).catch(console.error);
       lettered = document;
     }
     renderer.resize(job.width, job.height);
