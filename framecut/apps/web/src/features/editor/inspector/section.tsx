@@ -15,6 +15,7 @@ const useCollapsed = create<Partial<Record<SectionId, boolean>>>()(() => ({
   chroma: true,
   curves: true,
   framing: true,
+  highlight: true,
 }));
 
 interface SectionProps {

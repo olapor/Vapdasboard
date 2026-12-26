@@ -17,6 +17,7 @@ export * from './frame/evaluate';
 export * from './frame/framing';
 export * from './frame/graph';
 export { curveTable } from './frame/tone-curve';
+export * from './project/caption-styles';
 export * from './subtitles/clips';
 export * from './subtitles/parse';
 export * from './subtitles/transcript';

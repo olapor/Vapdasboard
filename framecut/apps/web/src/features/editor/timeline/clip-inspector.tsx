@@ -9,6 +9,7 @@ import {
   TimeSection,
   TransformSection,
 } from '../inspector/clip-sections';
+import { HighlightSection } from '../inspector/highlight-section';
 import { TextSection } from '../inspector/text-section';
 import { useSession } from '../session/session-context';
 import { removeSelected } from './actions';
@@ -34,6 +35,7 @@ export function ClipInspector({ clip, track, asset }: ClipInspectorProps) {
       </h3>
       {track.locked && <p className="mb-3 text-muted">{t.clip.locked}</p>}
       {clip.kind === 'text' && <TextSection clip={clip} track={track} />}
+      {clip.kind === 'text' && <HighlightSection clip={clip} track={track} />}
       <TimeSection clip={clip} track={track} hasSpeed={!!asset && asset.kind !== 'image'} />
       {visual && <TransformSection clip={clip} track={track} />}
       {/* El texto ya elige sus colores. */}

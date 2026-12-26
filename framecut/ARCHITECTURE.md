@@ -370,6 +370,9 @@ Whisper base por tramos de hasta 30 s, sin los silencios. El sonido no sale del 
 - Todo lo que decide es puro y está en `core/subtitles/transcript.ts`: dónde cortar cada tramo, qué descartar y cómo
   repartir las palabras en subtítulos.
 - `clip.words` guarda cuándo empieza cada palabra. Si al editar el texto cambia el número de palabras, se deja de usar.
+- `clip.highlight` resalta la palabra que suena. `core/frame/spoken-word.ts` dice cuál es, con `words` o repartiendo la
+  duración, y `text-image.ts` la dibuja: se ve igual en la vista previa y al exportar. Las plantillas están en
+  `core/project/caption-styles.ts`. El árabe y el hebreo se dibujan sin resaltar.
 - Cuando la política de seguridad limite `connect-src`, tendrá que admitir `huggingface.co` y `*.hf.co`.
 
 ## 9. Exportación (Fase 6)

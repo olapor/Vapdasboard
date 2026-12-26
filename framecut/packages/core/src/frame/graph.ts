@@ -121,6 +121,7 @@ export type LayerSource =
       text: TextStyle;
       /** Parte ya escrita, de 0 a 1. El resto ocupa su sitio sin verse. */
       reveal: number;
+      highlight?: ActiveHighlight | undefined;
     };
 
 /** Tipos de letra servidos con la aplicación, salvo `serif` y `mono`, que son los del sistema. */
@@ -160,6 +161,20 @@ export interface TextStyle {
   lineHeight: number;
   outline: { color: string; width: number } | null;
   shadow: TextShadow | null;
+}
+
+/**
+ * Cómo se distingue la palabra que suena: con otro color, con un recuadro, coloreando todo lo dicho hasta
+ * ella, o escribiendo solo lo ya dicho.
+ */
+export interface TextHighlight {
+  type: 'color' | 'box' | 'fill' | 'appear';
+  color: string;
+}
+
+export interface ActiveHighlight extends TextHighlight {
+  /** Palabra que suena, contando desde cero, o −1 si aún no ha empezado ninguna. */
+  word: number;
 }
 
 export interface TextShadow {

@@ -116,6 +116,14 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
   'assets.add': { type: 'assets.add', payload: { assets: [image('nuevo')] } },
   'assets.rename': { type: 'assets.rename', payload: { id: 'existente', name: 'Portada' } },
   'assets.remove': { type: 'assets.remove', payload: { ids: ['existente'] } },
+  'captions.applyStyle': {
+    type: 'captions.applyStyle',
+    payload: { trackId: 'T1', style: 'karaoke' },
+  },
+  'clips.setHighlight': {
+    type: 'clips.setHighlight',
+    payload: { clipId: 'texto', highlight: { type: 'box', color: '#00ff00' } },
+  },
   'captions.matchStyle': { type: 'captions.matchStyle', payload: { clipId: 'texto' } },
   'clips.add': {
     type: 'clips.add',
