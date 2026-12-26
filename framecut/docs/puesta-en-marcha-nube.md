@@ -97,6 +97,8 @@ Hacen falta dos cosas distintas:
   | Build command | `pnpm --filter @framecut/web build:cloudflare` |
   | Deploy command | `pnpm --filter @framecut/web deploy:cloudflare` |
 
+  Si la primera compilación usa otra rama, cámbiala y sube un commit nuevo: «Retry» repite el anterior.
+
   Las variables de la nube se ponen en el propio Worker, en **Settings → Variables and Secrets**.
 - **Un servidor de procesos**, en contenedor, que analiza cada archivo subido, borra lo que sobra y exporta vídeos.
   Necesita FFmpeg y minutos de CPU, así que no cabe en un alojamiento de páginas. Está pendiente de decidir (D4 en
