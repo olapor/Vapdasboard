@@ -1,11 +1,11 @@
 import { useLayoutEffect, useRef } from 'react';
 import type { MediaClip } from '@framecut/core';
-import { flicksToSeconds } from '@framecut/core';
+import { distanceFrom, flicksToSeconds } from '@framecut/core';
 import { PEAKS_PER_SECOND } from '@framecut/engine';
 import { useLoaded } from '../media/use-loaded';
 import { useEditor, useSession } from '../session/session-context';
 import { timeToX } from './geometry';
-import { toPixels } from './scale';
+import { toFlicks, toPixels } from './scale';
 import { useTimelineView } from './timeline-view';
 
 interface WaveformProps {
@@ -25,7 +25,7 @@ export function Waveform({ clip, className }: WaveformProps) {
   const from = Math.max(0, Math.floor(visible.from - clipLeft));
   const to = Math.min(Math.ceil(toPixels(clip.duration, zoom)), Math.ceil(visible.to - clipLeft));
   const width = Math.max(0, to - from);
-  const { sourceIn, speed } = clip;
+  const { sourceIn, speed, ramp } = clip;
 
   useLayoutEffect(() => {
     const canvas = ref.current;
@@ -34,17 +34,22 @@ export function Waveform({ clip, className }: WaveformProps) {
     const { width, height } = canvas;
     context.clearRect(0, 0, width, height);
     context.fillStyle = getComputedStyle(canvas).color;
-    const first = flicksToSeconds(sourceIn) * PEAKS_PER_SECOND;
-    const perPixel = (speed / zoom) * PEAKS_PER_SECOND;
+    const pace = { speed, ...(ramp && { ramp }) };
+    const peakAt = (x: number) => {
+      const source = sourceIn + distanceFrom(pace, sourceIn, toFlicks(from + x, zoom));
+      return Math.floor(flicksToSeconds(source) * PEAKS_PER_SECOND);
+    };
+    let start = peakAt(0);
     for (let x = 0; x < width; x++) {
-      const start = Math.floor(first + (from + x) * perPixel);
-      const end = Math.max(start + 1, Math.floor(first + (from + x + 1) * perPixel));
+      const next = peakAt(x + 1);
+      const end = Math.max(start + 1, next);
       let peak = 0;
       for (let i = start; i < end; i++) peak = Math.max(peak, peaks[i] ?? 0);
+      start = next;
       const bar = Math.max(1, (peak / 255) * height);
       context.fillRect(x, (height - bar) / 2, 1, bar);
     }
-  }, [peaks, zoom, from, width, sourceIn, speed]);
+  }, [peaks, zoom, from, width, sourceIn, speed, ramp]);
 
   if (!peaks || width === 0) return null;
   return (

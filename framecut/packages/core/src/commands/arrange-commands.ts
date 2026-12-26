@@ -163,7 +163,9 @@ export const arrangeCommands = {
       if (found?.clip.kind !== 'media' || !asset || found.clip.assetId === assetId) return;
       const { clip, track } = found;
       if (!canPlace(draft, { ...clip, assetId }, track)) return;
-      Object.assign(clip, replaceSource(clip, found.asset, asset, draft.settings.frameRate));
+      const replaced = replaceSource(clip, found.asset, asset, draft.settings.frameRate);
+      if (!replaced.ramp) delete clip.ramp;
+      Object.assign(clip, replaced);
     },
   }),
   /** Junta todos los clips de una pista. */

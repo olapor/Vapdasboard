@@ -1,9 +1,9 @@
 import { useEffect, useId, useLayoutEffect, useMemo, useReducer, useRef } from 'react';
-import { flicksToSeconds } from '@framecut/core';
+import { distanceFrom, flicksToSeconds } from '@framecut/core';
 import type { Asset, MediaClip } from '@framecut/core';
 import { useEditor, useSession } from '../session/session-context';
 import { timeToX, TRACK_HEIGHT } from './geometry';
-import { toPixels } from './scale';
+import { toFlicks, toPixels } from './scale';
 import { filmstripTiles } from './filmstrip-tiles';
 import { useTimelineView } from './timeline-view';
 
@@ -30,17 +30,22 @@ export function Filmstrip({
   const to = Math.min(Math.ceil(toPixels(clip.duration, zoom)), Math.ceil(visible.to - clipLeft));
   const width = Math.max(0, to - from);
   const tileWidth = Math.max(16, Math.round((HEIGHT * asset.width) / asset.height));
-  const { assetId, sourceIn, speed } = clip;
+  const { assetId, sourceIn, sourceOut, duration, speed, ramp } = clip;
   const tiles = useMemo(
     () =>
       filmstripTiles({
         from,
         to,
         tileWidth,
-        secondsPerPixel: speed / zoom,
+        // Con curva, el ritmo medio: solo decide cada cuánto se lee un fotograma.
+        secondsPerPixel: (ramp ? (sourceOut - sourceIn) / duration : speed) / zoom,
         sourceIn: flicksToSeconds(sourceIn),
+        ...(ramp && {
+          sourceAt: (x: number) =>
+            flicksToSeconds(sourceIn + distanceFrom({ speed, ramp }, sourceIn, toFlicks(x, zoom))),
+        }),
       }),
-    [from, to, tileWidth, speed, zoom, sourceIn],
+    [from, to, tileWidth, speed, ramp, zoom, sourceIn, sourceOut, duration],
   );
 
   useEffect(() => filmstrip.subscribe(refresh), [filmstrip]);

@@ -73,6 +73,11 @@ function fromVersion3(document: Fields): Fields {
   };
 }
 
+/** La versión 5 añadió las curvas de velocidad, que son opcionales: no hay nada que completar. */
+const fromVersion4 = (document: Fields): Fields => ({ ...document, schemaVersion: 5 });
+
+const MIGRATIONS = [fromVersion1, fromVersion2, fromVersion3, fromVersion4];
+
 const TEXT_ADDED_IN_3 = {
   italic: false,
   boxOpacity: 1,
@@ -85,10 +90,6 @@ const TEXT_ADDED_IN_3 = {
 
 /** Lleva un documento antiguo a la versión actual sin modificar el original. */
 export function migrate(input: unknown, version: number | undefined): unknown {
-  if (!isObject(input)) return input;
-  let document = input;
-  if (version === 1) document = fromVersion1(document);
-  if (version === 1 || version === 2) document = fromVersion2(document);
-  if (version === 1 || version === 2 || version === 3) document = fromVersion3(document);
-  return document;
+  if (!isObject(input) || !version || version < 1) return input;
+  return MIGRATIONS.slice(version - 1).reduce<Fields>((document, next) => next(document), input);
 }

@@ -219,13 +219,20 @@ escala 1; quien necesite saber dónde cae una capa en el monitor debe usarla.
 **Animación de entrada y salida.** La tienen los textos, los vídeos y las imágenes. `clipMotion` la calcula en `evaluate` y la suma a la transformación, así que convive con los
 keyframes. Si las dos no caben, cede la de salida, sin cambiar lo guardado. Al dividir, cada mitad se queda la de su borde.
 
+**Curva de velocidad.** Sustituye a la velocidad fija. Sus puntos están en instantes del **original**, no del clip, así que
+recortar o dividir no la toca y ningún fotograma cambia de sitio. Entre dos puntos la velocidad crece en proporción
+constante: es una recta en la escala logarítmica del editor y su integral tiene fórmula exacta. `timeline/speed-ramp.ts`
+es el único sitio que convierte entre timeline y original (`sourceTime`, `timelineTime`, `speedAt`), con curva o sin ella;
+imagen, sonido, ondas, miniaturas y silencios pasan por él. Cambiar la curva conserva el tramo usado y ajusta la duración.
+
 **Filtros y plantillas.** No se guardan: al elegirlos escriben ajustes normales, que se pueden retocar. Un filtro
 sustituye color, curvas y los efectos de aspecto (blanco y negro, grano y viñeta), y conserva los demás.
 
 `schemaVersion` permite migrar documentos antiguos al abrirlos (`project/migrate.ts`). La versión 1, de las fases 1 a 3,
 solo tenía clips de medios sin ajustes: se completan con valores que no alteran nada y se guardan como versión actual con el
 siguiente cambio. La 2 pasa a la 3 del mismo modo. La 4 añadió la animación de los
-clips de medios, los elementos (`image.element`) y los marcadores (`markers`). La migración va de versión en versión. Un documento de una versión **posterior** a
+clips de medios, los elementos (`image.element`) y los marcadores (`markers`). La 5
+admite curvas de velocidad (`ramp`). La migración va de versión en versión. Un documento de una versión **posterior** a
 la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 
 ### 6.3 Base de datos (Fase 7)

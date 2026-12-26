@@ -5,6 +5,8 @@ import {
   createProject,
   FLICKS_PER_SECOND as S,
   framesToFlicks,
+  rampElapsed,
+  rampSource,
 } from '@framecut/core';
 import type { Asset, AudioSegment, MediaClip, ProjectDocument } from '@framecut/core';
 import { openHarness } from './harness/open';
@@ -242,6 +244,39 @@ test.describe('sonido', () => {
     }
     expect(pitch(left, 0.52, 0.56)).toBeGreaterThan(900);
     expect(pitch(left, 0.52, 0.56)).toBeLessThan(1100);
+  });
+
+  test('con una curva de velocidad, cada pitido suena cuando le toca', async ({ page }) => {
+    const ramp = [
+      { at: 0, speed: 0.5 },
+      { at: 2 * S, speed: 2 },
+      { at: 4 * S, speed: 2 },
+    ];
+    for (const keepPitch of [true, false]) {
+      const segments = [segment('claqueta.mp4', { ramp, keepPitch, duration: 3 * S })];
+      const whole = await mix(page, segments, 3 * RATE, 4800);
+      expect(whole.problems).toEqual([]);
+      for (const second of [1, 2, 3]) {
+        const expected = rampElapsed(ramp, second * S) / S;
+        const heard = onset(whole.left, expected - 0.2);
+        expect(Math.abs(heard - expected), `${second}, ${keepPitch}`).toBeLessThan(0.025);
+      }
+      // El pitido del segundo 3 del original va al doble: solo cambia de tono si se pide.
+      const late = rampElapsed(ramp, 3 * S) / S;
+      const heard = pitch(whole.left, late + 0.01, late + 0.07);
+      expect(Math.abs(heard - (keepPitch ? 1000 : 2000))).toBeLessThan(120);
+      // Partido en dos, el segundo tramo sigue exactamente donde va.
+      const half = Math.round(rampSource(ramp, 1.2 * S));
+      const parts = [
+        segment('claqueta.mp4', { ramp, keepPitch, duration: 1.2 * S }),
+        segment('claqueta.mp4', {
+          ...{ clipId: 'b', ramp, keepPitch, sourceIn: half },
+          ...{ start: 1.2 * S, duration: 1.8 * S },
+        }),
+      ];
+      const split = await mix(page, parts, 3 * RATE, 4800);
+      expect(Math.abs(onset(split.left, late - 0.2) - late)).toBeLessThan(0.025);
+    }
   });
 
   test('velocidad, volumen y mezcla de frecuencias de muestreo', async ({ page }) => {

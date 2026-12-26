@@ -1,4 +1,4 @@
-import { evaluate, findClip, flicksToSeconds, frameDuration } from '@framecut/core';
+import { evaluate, findClip, flicksToSeconds, frameDuration, speedAt } from '@framecut/core';
 import type { ClipLayer, FrameGraph, FrameLayer, ProjectDocument } from '@framecut/core';
 import type { VideoSample } from 'mediabunny';
 import { ExactFrames } from '../frames/exact-frames';
@@ -383,7 +383,7 @@ function plannedVideos(document: ProjectDocument, time: number): PlannedVideo[] 
     // La velocidad del clip y no la diferencia entre dos fotogramas: en una transición, la imagen
     // puede quedarse congelada mientras no hay material, y no por eso hay que releer nada.
     const clip = findClip(document, clipId)?.clip;
-    const step = clip?.kind === 'media' ? clip.speed * frame : 0;
+    const step = clip?.kind === 'media' ? speedAt(clip, time) * frame : 0;
     return [{ clipId, assetId: source.assetId, time: flicksToSeconds(source.time), step }];
   });
 }

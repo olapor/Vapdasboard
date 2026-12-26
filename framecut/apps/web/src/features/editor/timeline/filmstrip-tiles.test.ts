@@ -19,6 +19,11 @@ describe('filmstripTiles', () => {
     expect(filmstripTiles({ ...options, sourceIn: 5 })[0]).toEqual({ x: 0, seconds: 4 });
   });
 
+  it('con una curva de velocidad cada fotograma sale de su instante', () => {
+    const tiles = filmstripTiles({ ...options, sourceAt: (x) => (x / 100) ** 2 * 3 });
+    expect(tiles.map(({ seconds }) => seconds)).toEqual([0, 2, 12]);
+  });
+
   it('una escala parecida pide los mismos instantes', () => {
     const seconds = (secondsPerPixel: number) =>
       new Set(filmstripTiles({ ...options, secondsPerPixel }).map((tile) => tile.seconds % 1));

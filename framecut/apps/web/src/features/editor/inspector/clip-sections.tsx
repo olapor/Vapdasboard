@@ -3,6 +3,7 @@ import {
   blendModeSchema,
   colorSchema,
   effectTypeSchema,
+  findClip,
   flicksToSeconds,
   frameDuration,
   IDENTITY_TRANSFORM,
@@ -21,7 +22,7 @@ import { CommitInput } from '@/ui/commit-input';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/ui/menu';
-import { useDocument, useSession } from '../session/session-context';
+import { useDocument, useSession, useVisibleDocument } from '../session/session-context';
 import { ChromaSection } from './chroma-section';
 import { CurvesSection } from './curves-section';
 import { differs } from './differs';
@@ -30,6 +31,7 @@ import { FramingSection } from './framing-section';
 import { PropertyRow } from './property-row';
 import { Section } from './section';
 import { SoundTools } from './sound-tools';
+import { SpeedMode, SpeedRamp } from './speed-ramp';
 import { ValueRow } from './value-row';
 
 interface SectionProps<T extends Clip = Clip> {
@@ -54,15 +56,22 @@ function useReset(clip: Clip) {
 const animated = (clip: Clip, properties: readonly AnimatableProperty[]) =>
   properties.some((property) => clip.keyframes[property]);
 
-export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed: boolean }) {
+export function TimeSection({
+  clip: stored,
+  track,
+  hasSpeed,
+}: SectionProps & { hasSpeed: boolean }) {
   const t = useMessages();
+  // Mientras se arrastra un punto de la curva o el propio clip, se ve cómo va quedando.
+  const clip = useVisibleDocument((document) => findClip(document, stored.id)?.clip) ?? stored;
   const session = useSession();
   const frameRate = useDocument((document) => document.settings.frameRate);
   const audible = useDocument((document) => {
     const asset = clip.kind === 'media' ? document.assets[clip.assetId] : undefined;
     return !!asset && asset.kind !== 'image' && asset.audio !== null;
   });
-  const speed = clip.kind === 'media' && hasSpeed ? clip.speed : undefined;
+  const paced = clip.kind === 'media' && hasSpeed ? clip : undefined;
+  const changesSpeed = !!paced && (paced.speed !== 1 || !!paced.ramp);
 
   const commitTime = (apply: (time: number) => void) => (text: string) => {
     const time = parseTimecode(text, frameRate);
@@ -74,11 +83,7 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
     session.execute({ type: 'clips.setSpeed', payload: { clipId: clip.id, speed: value } });
 
   return (
-    <Section
-      id="time"
-      locked={track.locked}
-      onReset={speed !== undefined && speed !== 1 ? () => setSpeed(1) : undefined}
-    >
+    <Section id="time" locked={track.locked} onReset={changesSpeed ? () => setSpeed(1) : undefined}>
       <div className="grid grid-cols-2 items-start gap-3">
         <Field label={t.clip.start}>
           {(id) => (
@@ -113,7 +118,9 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
           )}
         </Field>
       </div>
-      {speed !== undefined && (
+      {paced && <SpeedMode clip={paced} onFixed={() => setSpeed(1)} />}
+      {paced?.ramp && <SpeedRamp clip={paced} locked={track.locked} />}
+      {paced && !paced.ramp && (
         <Field label={t.clip.speed}>
           {(id) => (
             <CommitInput
@@ -121,7 +128,7 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
               className="field tabular-nums"
               inputMode="decimal"
               autoComplete="off"
-              value={String(Math.round(speed * 1000) / 10)}
+              value={String(Math.round(paced.speed * 1000) / 10)}
               onCommit={(text) => {
                 const value = Number(text.trim().replace(',', '.')) / 100;
                 if (!(value >= MIN_SPEED && value <= MAX_SPEED)) {
@@ -134,10 +141,10 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
           )}
         </Field>
       )}
-      {clip.kind === 'media' && speed !== undefined && speed !== 1 && audible && (
+      {paced && changesSpeed && audible && (
         <Checkbox
           label={t.clip.keepPitch}
-          checked={clip.audio.keepPitch !== false}
+          checked={paced.audio.keepPitch !== false}
           onChange={(keepPitch) =>
             session.execute({ type: 'clips.setKeepPitch', payload: { clipId: clip.id, keepPitch } })
           }

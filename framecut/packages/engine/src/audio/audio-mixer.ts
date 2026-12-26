@@ -1,4 +1,4 @@
-import { FLICKS_PER_SECOND } from '@framecut/core';
+import { FLICKS_PER_SECOND, rampElapsed, rampSource } from '@framecut/core';
 import type { AudioSegment } from '@framecut/core';
 import { asSourceError, createMediaLibrary } from '../frames/media-library';
 import type { LoadMedia, SourceProblem } from '../frames/media-library';
@@ -33,10 +33,42 @@ export interface AudioMixer {
 
 interface Voice {
   assetId: string;
-  /** Velocidad a la que se lee ya estirado, sin cambiar el tono. 1 si se lee tal cual. */
-  stretch: number;
+  /** Con qué ritmo se estira para no cambiar el tono. `undefined` si se lee tal cual. */
+  stretch: string | undefined;
   reader: Promise<AudioReader>;
   usedAt: number;
+}
+
+/** Muestras seguidas que se leen con el mismo paso dentro de una curva de velocidad. */
+const RAMP_RUN = 64;
+
+/** Identifica el estirado: si no cambia, se sigue leyendo por donde iba. */
+function stretchOf({ speed, ramp, keepPitch }: AudioSegment): string | undefined {
+  if (!keepPitch || (!ramp && speed === 1)) return undefined;
+  return ramp ? JSON.stringify(ramp) : String(speed);
+}
+
+/** Segundo del original que corresponde a cada segundo de lo ya estirado. */
+const stretchedSource = ({ speed, ramp }: AudioSegment) =>
+  ramp
+    ? (seconds: number) => rampSource(ramp, seconds * FLICKS_PER_SECOND) / FLICKS_PER_SECOND
+    : (seconds: number) => seconds * speed;
+
+/**
+ * Segundo por el que se lee al cabo de un tiempo del tramo. Lo ya estirado se recorre a velocidad normal, y
+ * todo cae antes o después según lo que dure.
+ */
+function readingPosition(
+  { sourceIn, speed, ramp }: AudioSegment,
+  elapsed: number,
+  stretched: boolean,
+): number {
+  if (!ramp) {
+    const position = stretched ? sourceIn / speed + elapsed : sourceIn + elapsed * speed;
+    return position / FLICKS_PER_SECOND;
+  }
+  const position = rampElapsed(ramp, sourceIn) + elapsed;
+  return (stretched ? position : rampSource(ramp, position)) / FLICKS_PER_SECOND;
 }
 
 /** Mezcla el sonido del proyecto con aritmética propia: suena igual en la vista previa y exportado. */
@@ -54,13 +86,14 @@ export function createAudioMixer(load: LoadMedia): AudioMixer {
     );
   };
 
-  const voiceFor = ({ clipId, assetId, speed, keepPitch }: AudioSegment): Voice => {
-    const stretch = keepPitch ? speed : 1;
+  const voiceFor = (segment: AudioSegment): Voice => {
+    const { clipId, assetId } = segment;
+    const stretch = stretchOf(segment);
     let voice = voices.get(clipId);
     if (voice?.assetId !== assetId || voice.stretch !== stretch) {
       if (voice) close(clipId, voice);
       const reader = openAudio(library, assetId).then((original) =>
-        stretch === 1 ? original : createTimeStretch(original, stretch),
+        stretch === undefined ? original : createTimeStretch(original, stretchedSource(segment)),
       );
       voice = { assetId, stretch, reader, usedAt: mixes };
       voices.set(clipId, voice);
@@ -86,29 +119,28 @@ export function createAudioMixer(load: LoadMedia): AudioMixer {
 
     const voice = voiceFor(segment);
     const reader = await voice.reader;
-    // Lo ya estirado se recorre a velocidad normal, y todo cae antes o después según lo que dure.
-    const speed = segment.speed / voice.stretch;
-    const elapsed = first * sampleFlicks - segment.start;
-    const position =
-      ((segment.sourceIn / voice.stretch + elapsed * speed) / FLICKS_PER_SECOND) *
+    const position = (index: number) =>
+      readingPosition(segment, elapsed + index * sampleFlicks, voice.stretch !== undefined) *
       reader.sampleRate;
-    const step = (speed * reader.sampleRate) / sampleRate;
-    const from = Math.floor(position) - RESAMPLE_MARGIN;
-    const to = Math.ceil(position + (last - first) * step) + RESAMPLE_MARGIN;
+    const elapsed = first * sampleFlicks - segment.start;
+    const total = last - first;
+    const origin = position(0);
+    const from = Math.floor(origin) - RESAMPLE_MARGIN;
+    const to = Math.ceil(position(total)) + RESAMPLE_MARGIN;
     const input = await reader.read(from, to);
 
     const gain = gainReader(segment.gain);
-    const level = (index: number) => gain(elapsed + index * sampleFlicks);
-    for (const channel of ['left', 'right'] as const) {
-      resample(
-        input[channel],
-        position - from,
-        step,
-        output[channel],
-        first - start,
-        last - first,
-        level,
-      );
+    // Con una curva, el paso cambia en cada muestra: en tramos tan cortos se puede tomar por constante.
+    const run = segment.ramp && voice.stretch === undefined ? RAMP_RUN : total;
+    for (let done = 0; done < total; done += run) {
+      const count = Math.min(run, total - done);
+      const at = position(done);
+      const step = (position(done + count) - at) / count;
+      const level = (index: number) => gain(elapsed + (done + index) * sampleFlicks);
+      for (const channel of ['left', 'right'] as const) {
+        const offset = first - start + done;
+        resample(input[channel], at - from, step, output[channel], offset, count, level);
+      }
     }
   };
 

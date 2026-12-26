@@ -26,6 +26,22 @@ export const MAX_CURVE_POINTS = 16;
 
 export const speedSchema = z.number().min(MIN_SPEED).max(MAX_SPEED);
 
+export const MAX_SPEED_POINTS = 16;
+
+/**
+ * Curva de velocidad. Cada punto está en un instante del original, no del clip, y puede quedar fuera de lo
+ * que se usa: así, recortar o dividir no cambia a qué velocidad va ningún fotograma.
+ */
+export const speedRampSchema = z
+  .array(z.strictObject({ at: z.int(), speed: speedSchema }))
+  .min(2)
+  .max(MAX_SPEED_POINTS)
+  .refine(
+    (list) => list.every(({ at }, index) => index === 0 || at > (list[index - 1]?.at ?? 0)),
+    'Puntos de velocidad desordenados',
+  );
+export type SpeedPoint = z.infer<typeof speedRampSchema>[number];
+
 export const animatablePropertySchema = z.enum([
   'x',
   'y',
@@ -290,6 +306,8 @@ export const mediaClipSchema = z.strictObject({
   sourceIn: z.int().nonnegative(),
   sourceOut: z.int().positive(),
   speed: speedSchema,
+  /** Sustituye a `speed`, que entonces vale 1. */
+  ramp: speedRampSchema.exactOptional(),
   audio: clipAudioSchema,
   framing: framingSchema,
   chroma: chromaSchema.nullable(),

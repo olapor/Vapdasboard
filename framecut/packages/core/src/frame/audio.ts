@@ -1,12 +1,12 @@
 import { clipEnd } from '../project/clip';
-import type { Clip, MediaClip } from '../project/clip';
+import type { Clip, MediaClip, SpeedPoint } from '../project/clip';
 import { valueAt } from '../project/keyframes';
 import type { ProjectDocument, Track } from '../project/schema';
 import { transitionWindow } from '../project/transition';
 import type { Transition } from '../project/transition';
 import { FLICKS_PER_SECOND } from '../time';
 import type { FrameRate } from '../time';
-import { sourceTime } from './evaluate';
+import { elapsedBetween, sourceTime } from '../timeline/speed-ramp';
 import { sampleCurve } from './sample-curve';
 
 /** Tramo de sonido colocado en la timeline. Tiempos en flicks. */
@@ -17,6 +17,8 @@ export interface AudioSegment {
   duration: number;
   sourceIn: number;
   speed: number;
+  /** Si la hay, sustituye a `speed`. */
+  ramp?: readonly SpeedPoint[];
   /** El tono no cambia con la velocidad. */
   keepPitch: boolean;
   /** Volumen a lo largo del tramo, con tiempos relativos a su inicio. Se interpola en línea recta. */
@@ -78,6 +80,7 @@ const isSeamless = (from: Clip, to: Clip) =>
   to.kind === 'media' &&
   from.assetId === to.assetId &&
   from.speed === to.speed &&
+  JSON.stringify(from.ramp) === JSON.stringify(to.ramp) &&
   from.audio.keepPitch === to.audio.keepPitch &&
   Math.abs(sourceTime(from, to.start) - to.sourceIn) <= ONE_SAMPLE;
 
@@ -88,10 +91,11 @@ const ONE_SAMPLE = FLICKS_PER_SECOND / 48_000;
  * queda, el fundido termina donde se acaba: así nunca se corta de golpe.
  */
 function clipSegment(clip: MediaClip, sourceDuration: number, fades: Crossfades): AudioSegment {
-  const { id: clipId, assetId, speed } = clip;
+  const { id: clipId, assetId, speed, ramp } = clip;
   const end = clipEnd(clip);
-  const before = Math.floor(clip.sourceIn / speed);
-  const after = Math.max(0, Math.floor((sourceDuration - clip.sourceIn) / speed) - clip.duration);
+  const before = Math.floor(elapsedBetween(clip, 0, clip.sourceIn));
+  const left = Math.floor(elapsedBetween(clip, clip.sourceIn, sourceDuration));
+  const after = Math.max(0, left - clip.duration);
   const from = fades.in ? Math.max(fades.in.start, clip.start - before) : clip.start;
   const to = fades.out ? Math.min(fades.out.end, end + after) : end;
   const fadeIn = fades.in && { ...fades.in, start: from };
@@ -99,8 +103,8 @@ function clipSegment(clip: MediaClip, sourceDuration: number, fades: Crossfades)
 
   const gainAt = (time: number) =>
     valueAt(clip, 'volume', time) *
-    ramp(time - clip.start, clip.audio.fadeIn) *
-    ramp(end - time, clip.audio.fadeOut) *
+    slope(time - clip.start, clip.audio.fadeIn) *
+    slope(end - time, clip.audio.fadeOut) *
     crossfade(time, fadeIn) *
     crossfade(time, fadeOut && { ...fadeOut, start: fadeOut.end, end: fadeOut.start });
 
@@ -120,8 +124,9 @@ function clipSegment(clip: MediaClip, sourceDuration: number, fades: Crossfades)
     assetId,
     start: from,
     duration: to - from,
-    sourceIn: Math.max(0, clip.sourceIn - Math.round((clip.start - from) * speed)),
+    sourceIn: Math.max(0, sourceTime(clip, from)),
     speed,
+    ...(ramp && { ramp }),
     keepPitch: clip.audio.keepPitch !== false,
     gain: sampleCurve(gainAt, from, to, corners).map(({ time, value }) => ({
       time: time - from,
@@ -132,7 +137,7 @@ function clipSegment(clip: MediaClip, sourceDuration: number, fades: Crossfades)
 
 const clamp = (value: number) => Math.min(1, Math.max(0, value));
 
-const ramp = (elapsed: number, length: number) => (length === 0 ? 1 : clamp(elapsed / length));
+const slope = (elapsed: number, length: number) => (length === 0 ? 1 : clamp(elapsed / length));
 
 /**
  * De 0 en `start` a 1 en `end`. Dos sonidos distintos suman potencias, no amplitudes: con rampas

@@ -15,8 +15,14 @@ const COARSE_STEP = 6;
  * suena en el instante `n / sampleRate` del resultado.
  *
  * La rejilla de granos parte del principio del archivo, no del clip: dividir un clip no la mueve.
+ *
+ * `sourceAt` dice en qué segundo del original se está en cada segundo del resultado. Con una velocidad que
+ * cambia, cada grano sale de su sitio y el tono sigue sin cambiar.
  */
-export function createTimeStretch(reader: AudioReader, speed: number): AudioReader {
+export function createTimeStretch(
+  reader: AudioReader,
+  sourceAt: (seconds: number) => number,
+): AudioReader {
   const hop = Math.round(HOP_SECONDS * reader.sampleRate);
   const search = Math.round(SEARCH_SECONDS * reader.sampleRate);
   const window = Float32Array.from(
@@ -27,7 +33,8 @@ export function createTimeStretch(reader: AudioReader, speed: number): AudioRead
   /** Principio en el original de los granos ya encajados. */
   const placed = new Map<number, number>();
 
-  const ideal = (grain: number) => Math.round(grain * hop * speed);
+  const ideal = (grain: number) =>
+    Math.round(sourceAt((grain * hop) / reader.sampleRate) * reader.sampleRate);
 
   const place = (grain: number, input: StereoBlock, base: number): number => {
     const target = ideal(grain);

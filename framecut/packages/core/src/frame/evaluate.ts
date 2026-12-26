@@ -1,9 +1,10 @@
 import { clipEnd } from '../project/clip';
-import type { Clip, MediaClip } from '../project/clip';
+import type { Clip } from '../project/clip';
 import { valueAt } from '../project/keyframes';
 import type { ProjectDocument, Track } from '../project/schema';
 import { transitionWindow } from '../project/transition';
 import type { FrameRate } from '../time';
+import { sourceTime } from '../timeline/speed-ramp';
 import { neutralFraming } from './graph';
 import type { ClipLayer, FrameGraph, FrameLayer, LayerSource } from './graph';
 import { activeHighlight } from './spoken-word';
@@ -96,12 +97,4 @@ function layerSource(document: ProjectDocument, clip: Clip, time: number): Layer
   // congelado en su primer o su último fotograma.
   const available = Math.min(asset.duration - 1, Math.max(0, sourceTime(clip, time)));
   return { kind: 'video', assetId: asset.id, time: available };
-}
-
-/** Instante del original que suena o se ve en un instante de la timeline. */
-export function sourceTime(
-  clip: Pick<MediaClip, 'start' | 'sourceIn' | 'speed'>,
-  time: number,
-): number {
-  return clip.sourceIn + Math.round((time - clip.start) * clip.speed);
 }

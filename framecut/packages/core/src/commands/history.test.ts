@@ -157,6 +157,16 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
   },
   'clips.remove': { type: 'clips.remove', payload: { clipIds: ['uno'], ripple: true } },
   'clips.setSpeed': { type: 'clips.setSpeed', payload: { clipId: 'tres', speed: 0.5 } },
+  'clips.setSpeedRamp': {
+    type: 'clips.setSpeedRamp',
+    payload: {
+      clipId: 'tres',
+      ramp: [
+        { at: 0, speed: 0.5 },
+        { at: FLICKS_PER_SECOND, speed: 2 },
+      ],
+    },
+  },
   'clips.setProperties': {
     type: 'clips.setProperties',
     payload: { clipId: 'cuatro', time: 5 * FLICKS_PER_SECOND, values: { x: 0.5, scale: 2 } },

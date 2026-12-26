@@ -2,8 +2,13 @@ import type { Asset } from '../project/asset';
 import type { MediaClip } from '../project/clip';
 import { frameDuration } from '../time';
 import type { FrameRate } from '../time';
+import { elapsedBetween, sourceTime } from './speed-ramp';
+import type { Pace } from './speed-ramp';
 
-export type ClipTiming = Pick<MediaClip, 'start' | 'duration' | 'sourceIn' | 'sourceOut' | 'speed'>;
+export type ClipTiming = Pick<
+  MediaClip,
+  'start' | 'duration' | 'sourceIn' | 'sourceOut' | 'speed' | 'ramp'
+>;
 
 const STILL_SECONDS = 5;
 
@@ -28,10 +33,13 @@ export function initialTiming(asset: Asset, start: number, rate: FrameRate): Cli
   return { start, duration, sourceIn: 0, sourceOut: duration, speed: 1 };
 }
 
+/** Fotogramas enteros que caben. El margen, menor que un flick, absorbe el redondeo de las curvas. */
+const wholeFrames = (time: number, frame: number) => Math.floor((time + 0.01) / frame) * frame;
+
 const withDuration = (timing: ClipTiming, duration: number): ClipTiming => ({
   ...timing,
   duration,
-  sourceOut: timing.sourceIn + Math.round(duration * timing.speed),
+  sourceOut: sourceTime(timing, timing.start + duration),
 });
 
 /**
@@ -57,11 +65,13 @@ export function trimStart(
   const frame = frameDuration(rate);
   const end = timing.start + timing.duration;
   const unlimited = sourceLength(asset) === Infinity;
-  const unused = unlimited ? Infinity : Math.floor(timing.sourceIn / timing.speed / frame) * frame;
+  const unused = unlimited
+    ? Infinity
+    : wholeFrames(elapsedBetween(timing, 0, timing.sourceIn), frame);
   const earliest = Math.max(0, min, timing.start - unused);
   const start = Math.min(end - frame, Math.max(earliest, snapToFrame(time, rate)));
   if (unlimited) return withDuration({ ...timing, start }, end - start);
-  const sourceIn = Math.max(0, timing.sourceIn + Math.round((start - timing.start) * timing.speed));
+  const sourceIn = Math.max(0, sourceTime(timing, start));
   // Al final del original puede faltar material para el último fotograma: el tramo nunca queda vacío.
   return {
     ...timing,
@@ -81,25 +91,28 @@ export function trimEnd(
 ): ClipTiming {
   const frame = frameDuration(rate);
   const available =
-    Math.floor((sourceLength(asset) - timing.sourceIn) / timing.speed / frame) * frame;
+    sourceLength(asset) === Infinity
+      ? Infinity
+      : wholeFrames(elapsedBetween(timing, timing.sourceIn, sourceLength(asset)), frame);
   const latest = Math.min(max, timing.start + available);
   const end = Math.max(timing.start + frame, Math.min(latest, snapToFrame(time, rate)));
   return withDuration(timing, end - timing.start);
 }
 
 /** Conserva el tramo de origen y ajusta la duración. */
-export function changeSpeed(timing: ClipTiming, speed: number, rate: FrameRate): ClipTiming {
+export function changeSpeed(timing: ClipTiming, pace: Pace, rate: FrameRate): ClipTiming {
   const frame = frameDuration(rate);
-  const used = timing.sourceOut - timing.sourceIn;
+  const used = elapsedBetween(pace, timing.sourceIn, timing.sourceOut);
   // Hacia abajo, para no pedir material más allá de `sourceOut`.
-  const duration = Math.max(1, Math.floor(used / speed / frame)) * frame;
-  return { ...timing, speed, duration };
+  const duration = Math.max(frame, wholeFrames(used, frame));
+  const { start, sourceIn, sourceOut } = timing;
+  return { start, sourceIn, sourceOut, ...pace, duration };
 }
 
 /** Parte un clip en dos contiguos. `time` debe caer dentro. */
 export function splitTiming(timing: ClipTiming, time: number): [ClipTiming, ClipTiming] {
   const cut = Math.min(
-    timing.sourceIn + Math.round((time - timing.start) * timing.speed),
+    sourceTime(timing, time),
     // Ver `trimStart`.
     timing.sourceOut - 1,
   );

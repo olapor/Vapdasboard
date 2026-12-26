@@ -2,6 +2,7 @@ import type { MediaClip } from '../project/clip';
 import { clipEnd } from '../project/clip';
 import type { Keyframe } from '../project/clip';
 import { FLICKS_PER_SECOND } from '../time';
+import { timelineTime } from './speed-ramp';
 
 /** Nivel de sonido de un recurso: el pico de cada tramo, de 0 a 255. */
 export interface Levels {
@@ -30,8 +31,7 @@ export function findSilences(
   { threshold, minimum, padding }: SilenceOptions,
 ): TimeRange[] {
   const step = FLICKS_PER_SECOND / perSecond;
-  const toTimeline = (index: number) =>
-    clip.start + Math.round((index * step - clip.sourceIn) / clip.speed);
+  const toTimeline = (index: number) => timelineTime(clip, index * step);
   const first = Math.floor(clip.sourceIn / step);
   const last = Math.min(peaks.length, Math.ceil(clip.sourceOut / step));
   const end = clipEnd(clip);

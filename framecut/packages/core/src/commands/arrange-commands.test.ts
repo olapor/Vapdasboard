@@ -202,6 +202,32 @@ describe('poner otro archivo en el sitio de un clip', () => {
     });
   });
 
+  it('la curva de velocidad va con el recorte, se encoge si no cabe y desaparece en una imagen', () => {
+    const ramp = [
+      { at: 3 * S, speed: 1 },
+      { at: 5 * S, speed: 4 },
+    ];
+    const state = run(projectWith({ V1: [media('a', 0, 2, { sourceIn: 3 * S })] }), {
+      type: 'clips.setSpeedRamp',
+      payload: { clipId: 'a', ramp },
+    });
+    const original = state.document.assets.video;
+    const other = (id: string, seconds: number) =>
+      ({ ...original, id, duration: seconds * S }) as Asset;
+    const ready = run(state, {
+      type: 'assets.add',
+      payload: { assets: [other('justo', 4), other('corto', 1)] },
+    });
+    const before = clipOf(ready, 'a');
+    const fits = clipOf(replace(ready, 'justo'), 'a');
+    expect(fits.duration).toBe(before.duration);
+    expect(fits).toMatchObject({ speed: 1, ramp: [{ speed: 1 }, { speed: 4 }] });
+    const short = clipOf(replace(ready, 'corto'), 'a');
+    expect(short).toMatchObject({ sourceIn: 0, sourceOut: S });
+    expect(short.duration).toBeLessThan(before.duration);
+    expect(clipOf(replace(ready, 'image'), 'a')).not.toHaveProperty('ramp');
+  });
+
   it('un original más corto acorta el clip', () => {
     const state = projectWith({ V1: [media('a', 0, 12, { assetId: 'image' })] });
     expect(clipOf(replace(state, 'video'), 'a')).toMatchObject({

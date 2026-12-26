@@ -4,6 +4,8 @@ import type { Clip, ClipAudio, MediaClip } from '../project/clip';
 import { mapKeyframes } from '../project/keyframes';
 import { FLICKS_PER_SECOND } from '../time';
 import type { FrameRate } from '../time';
+import { distanceFrom, elapsedBetween, rampFrom, rampShape, sourceTime } from './speed-ramp';
+import type { Pace } from './speed-ramp';
 import { changeSpeed, splitTiming, trimEnd, trimStart } from './timing';
 import type { ClipTiming } from './timing';
 
@@ -68,20 +70,29 @@ export function replaceSource(
   rate: FrameRate,
 ): MediaClip {
   const { start, duration } = clip;
-  const place = { ...clip, assetId: asset.id };
+  const { ramp, ...place } = { ...clip, assetId: asset.id };
   if (asset.kind === 'image') return { ...place, sourceIn: 0, sourceOut: duration, speed: 1 };
   const still = !previous || previous.kind === 'image';
   const speed = still ? 1 : clip.speed;
-  const needed = Math.round(duration * speed);
+  const needed = still ? duration : sourceTime(clip, clipEnd(clip)) - clip.sourceIn;
   const spare = asset.duration - needed;
   if (spare >= 0) {
     const sourceIn = still
       ? Math.min(LEAD_IN, Math.floor(spare / 2))
       : Math.min(clip.sourceIn, spare);
-    return { ...place, speed, sourceIn, sourceOut: sourceIn + needed };
+    const shift = sourceIn - clip.sourceIn;
+    return {
+      ...place,
+      speed,
+      ...(ramp && { ramp: ramp.map((point) => ({ ...point, at: point.at + shift })) }),
+      sourceIn,
+      sourceOut: sourceIn + needed,
+    };
   }
   const timing = { start, duration, sourceIn: 0, sourceOut: asset.duration, speed };
-  const fitted = changeSpeed(timing, speed, rate);
+  // La curva conserva su forma, encogida a lo que hay.
+  const shape = ramp && rampFrom({ sourceIn: 0, sourceOut: asset.duration }, rampShape(clip));
+  const fitted = changeSpeed(timing, { speed, ...(shape && { ramp: shape }) }, rate);
   return { ...place, ...fitted, audio: fitFades(clip.audio, fitted.duration) };
 }
 
@@ -126,13 +137,16 @@ function withoutFade(clip: Clip, fade: 'fadeIn' | 'fadeOut'): Clip {
 }
 
 /** Los keyframes se estiran con el clip: siguen marcando el mismo momento del original. */
-export function changeClipSpeed(clip: MediaClip, speed: number, rate: FrameRate): MediaClip {
-  const timing = changeSpeed(clip, speed, rate);
-  const ratio = clip.speed / speed;
+export function changeClipSpeed(clip: MediaClip, pace: Pace, rate: FrameRate): MediaClip {
+  const timing = changeSpeed(clip, pace, rate);
+  const { sourceIn } = clip;
+  const changed = { ...clip, ...timing };
+  if (!pace.ramp) delete changed.ramp;
   return {
-    ...clip,
-    ...timing,
-    keyframes: mapKeyframes(clip.keyframes, (time) => Math.round(time * ratio)),
+    ...changed,
+    keyframes: mapKeyframes(clip.keyframes, (time) =>
+      Math.round(elapsedBetween(pace, sourceIn, sourceIn + distanceFrom(clip, sourceIn, time))),
+    ),
     audio: fitFades(clip.audio, timing.duration),
   };
 }

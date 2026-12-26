@@ -1,7 +1,7 @@
 import type { Draft } from 'immer';
 import { z } from 'zod';
 import { assetNameSchema, assetSchema } from '../project/asset';
-import { clipSchema, clipEnd, speedSchema } from '../project/clip';
+import { clipSchema, clipEnd, speedRampSchema, speedSchema } from '../project/clip';
 import {
   projectNameSchema,
   projectSettingsSchema,
@@ -25,6 +25,7 @@ import type { ProjectDocument, Track } from '../project/schema';
 import { arrangeCommands } from './arrange-commands';
 import { captionCommands } from './caption-commands';
 import { clipCommands } from './clip-commands';
+import { sameData } from './assign-copy';
 import { define } from './define';
 import { editableClip } from './editable-clip';
 import { transitionCommands } from './transition-commands';
@@ -190,8 +191,22 @@ export const commandRegistry = {
       const found = editableClip(draft, clipId);
       if (!found?.asset || found.asset.kind === 'image') return;
       const { clip, track } = found;
-      if (clip.kind !== 'media' || clip.speed === speed) return;
-      Object.assign(clip, changeClipSpeed(clip, speed, draft.settings.frameRate));
+      if (clip.kind !== 'media' || (clip.speed === speed && !clip.ramp)) return;
+      const changed = changeClipSpeed(clip, { speed }, draft.settings.frameRate);
+      delete clip.ramp;
+      Object.assign(clip, changed);
+      pushOverlaps(track);
+    },
+  }),
+  /** Velocidad que cambia a lo largo del clip. También mantiene el tramo de origen. */
+  'clips.setSpeedRamp': define({
+    payload: z.strictObject({ clipId: z.string(), ramp: speedRampSchema }),
+    apply: (draft, { clipId, ramp }) => {
+      const found = editableClip(draft, clipId);
+      if (!found?.asset || found.asset.kind === 'image') return;
+      const { clip, track } = found;
+      if (clip.kind !== 'media' || sameData(clip.ramp, ramp)) return;
+      Object.assign(clip, changeClipSpeed(clip, { speed: 1, ramp }, draft.settings.frameRate));
       pushOverlaps(track);
     },
   }),

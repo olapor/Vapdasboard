@@ -4,7 +4,7 @@ import { assetSchema } from './asset';
 import { clipEnd, clipSchema } from './clip';
 import { contiguousPairs, maxTransition, transitionSchema } from './transition';
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
 
 export const MIN_DIMENSION = 16;
 export const MAX_DIMENSION = 7680;
@@ -69,6 +69,7 @@ export const projectDocumentSchema = z
         if (clip.kind !== 'media') return;
         if (!Object.hasOwn(document.assets, clip.assetId)) fail('Recurso inexistente');
         if (clip.sourceOut <= clip.sourceIn) fail('Tramo de origen vacío');
+        if (clip.ramp && clip.speed !== 1) fail('Curva de velocidad y velocidad fija a la vez');
         if (clip.audio.fadeIn + clip.audio.fadeOut > clip.duration) fail('Fundidos solapados');
       });
       if (track.transitions.length === 0) return;

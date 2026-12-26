@@ -42,7 +42,9 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
   const width = toPixels(clip.duration, zoom);
   const name = useClipTitle(clip, asset);
   const speed = clip.kind === 'media' ? clip.speed : 1;
-  const title = speed === 1 ? name : `${name} · ${Math.round(speed * 100)} %`;
+  const pace =
+    clip.kind === 'media' && clip.ramp ? t.clip.ramp.short : `${Math.round(speed * 100)} %`;
+  const title = pace === '100 %' ? name : `${name} · ${pace}`;
 
   const onPointerDown = (event: PointerEvent) => {
     if (event.button !== 0 || isMultiSelect(event)) return;

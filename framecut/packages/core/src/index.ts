@@ -23,6 +23,7 @@ export * from './subtitles/parse';
 export * from './subtitles/transcript';
 export { clipContains } from './timeline/edit';
 export * from './timeline/timecode';
+export * from './timeline/speed-ramp';
 export * from './timeline/timing';
 export * from './timeline/sound-tools';
 export { canPlace, clipContent, findClip, projectDuration, trackAccepts } from './timeline/track';

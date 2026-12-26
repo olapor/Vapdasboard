@@ -13,6 +13,8 @@ interface TileOptions {
   /** Segundos del archivo que pasan por cada píxel. */
   secondsPerPixel: number;
   sourceIn: number;
+  /** Con una curva de velocidad, instante del archivo en cada píxel. Sin ella, avanza siempre igual. */
+  sourceAt?: (x: number) => number;
 }
 
 /**
@@ -25,12 +27,13 @@ export function filmstripTiles({
   tileWidth,
   secondsPerPixel,
   sourceIn,
+  sourceAt = (x) => sourceIn + x * secondsPerPixel,
 }: TileOptions): Tile[] {
   const step = 2 ** Math.floor(Math.log2(tileWidth * secondsPerPixel));
   const tiles: Tile[] = [];
   for (let index = Math.floor(from / tileWidth); index * tileWidth < to; index++) {
     const x = index * tileWidth;
-    const seconds = Math.floor((sourceIn + x * secondsPerPixel) / step + 1e-6) * step;
+    const seconds = Math.floor(sourceAt(x) / step + 1e-6) * step;
     tiles.push({ x, seconds });
   }
   return tiles;

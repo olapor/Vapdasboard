@@ -10,7 +10,7 @@ funciona sin conexión. Todo ocurre en el propio dispositivo: los vídeos no sal
 - **Biblioteca por categorías**, con miniaturas que se aplican de un toque: medios, audio, texto, elementos, efectos,
   transiciones, filtros y subtítulos. Incluye 5 músicas, 13 efectos de sonido, 19 formas y 32 pegatinas, todo propio.
 - **Montar**: varias pistas, cortar, recortar, mover con imán, copiar y pegar, duplicar, cerrar huecos, congelar un
-  fotograma, reemplazar un archivo, marcadores, adaptar el montaje a otro formato, velocidad sin cambiar el tono, menú
+  fotograma, reemplazar un archivo, marcadores, adaptar el montaje a otro formato, velocidad fija o con curva sin cambiar el tono, menú
   contextual y atajos de teclado.
 - **Imagen**: mover, escalar y girar sobre el propio monitor, recorte y volteo, fusión, croma, filtros, curvas y color,
   efectos, transiciones, animación de entrada y salida, zoom lento y keyframes.
