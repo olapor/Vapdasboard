@@ -65,6 +65,28 @@ export function MenuCheckItem({ hint, children, ...props }: MenuCheckItemProps) 
   );
 }
 
+export const MenuRadioGroup = DropdownMenu.RadioGroup;
+
+export function MenuRadioItem({
+  children,
+  ...props
+}: ComponentProps<typeof DropdownMenu.RadioItem>) {
+  return (
+    <DropdownMenu.RadioItem className={item} {...props}>
+      <span className="size-4">
+        <DropdownMenu.ItemIndicator>
+          <Check className="size-4 text-edge" aria-hidden="true" />
+        </DropdownMenu.ItemIndicator>
+      </span>
+      {children}
+    </DropdownMenu.RadioItem>
+  );
+}
+
+export function MenuLabel(props: ComponentProps<typeof DropdownMenu.Label>) {
+  return <DropdownMenu.Label className="px-2 py-1 text-xs text-muted" {...props} />;
+}
+
 export function MenuSeparator() {
   return <DropdownMenu.Separator className="m-1 h-px bg-line" />;
 }

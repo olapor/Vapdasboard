@@ -1,12 +1,14 @@
 import { useRef } from 'react';
 import { Circle, Plus, Type } from 'lucide-react';
 import { useStore } from 'zustand';
-import { useMessages } from '@/i18n';
+import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { cx } from '@/ui/cx';
 import { Menu, MenuContent, MenuTrigger } from '@/ui/menu';
 import { SubtitleNotice } from '../captions/subtitle-notice';
 import { addFiles, SUBTITLE_TYPES } from '../media/add-files';
+import { filterAssets, usedAssets } from '../media/library';
+import { LibraryToolbar } from '../media/library-toolbar';
 import { AssetTile } from '../media/asset-tile';
 import { ImportStatus } from '../media/import-status';
 import { useDocument, useSession } from '../session/session-context';
@@ -28,7 +30,12 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
   const input = useRef<HTMLInputElement>(null);
   const assets = useDocument((document) => document.assets);
   const entries = useStore(importer.store, (state) => state.entries);
+  const locale = useLocale();
+  const view = useStore(session.library);
+  const tracks = useDocument((document) => document.tracks);
+  const used = usedAssets(tracks);
   const list = Object.values(assets);
+  const visible = filterAssets(list, view, used, locale);
   const empty = list.length === 0 && entries.length === 0;
 
   const addButtons = (
@@ -99,13 +106,19 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
                 ))}
               </ul>
             )}
-            {list.length > 0 && (
+            {list.length > 0 && <LibraryToolbar />}
+            {list.length > 0 && visible.length === 0 && (
+              <p role="status" className="p-3 text-center text-muted">
+                {t.media.noMatches}
+              </p>
+            )}
+            {visible.length > 0 && (
               <ul
                 aria-label={t.media.list}
                 className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3"
               >
-                {list.map((asset) => (
-                  <AssetTile key={asset.id} asset={asset} />
+                {visible.map((asset) => (
+                  <AssetTile key={asset.id} asset={asset} used={used.has(asset.id)} />
                 ))}
               </ul>
             )}

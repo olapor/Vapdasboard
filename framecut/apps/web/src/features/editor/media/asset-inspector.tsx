@@ -1,8 +1,11 @@
 import { Trash2 } from 'lucide-react';
+import { assetNameSchema, MAX_ASSET_NAME_LENGTH } from '@framecut/core';
 import type { Asset } from '@framecut/core';
 import { formatFrameRateValue } from '@/features/projects/formats';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
+import { CommitInput } from '@/ui/commit-input';
+import { Field } from '@/ui/field';
 import { useSession } from '../session/session-context';
 import { formatBytes, formatDuration } from './format';
 
@@ -34,6 +37,28 @@ export function AssetInspector({ asset }: { asset: Asset }) {
   return (
     <>
       <h3 className="mb-3 text-base font-semibold wrap-anywhere">{asset.name}</h3>
+      <div className="mb-4">
+        <Field label={t.form.name}>
+          {(id) => (
+            <CommitInput
+              id={id}
+              className="field"
+              maxLength={MAX_ASSET_NAME_LENGTH}
+              autoComplete="off"
+              value={asset.name}
+              onCommit={(text) => {
+                const name = assetNameSchema.safeParse(text);
+                if (!name.success) return t.nameRequired;
+                session.execute({
+                  type: 'assets.rename',
+                  payload: { id: asset.id, name: name.data },
+                });
+                return undefined;
+              }}
+            />
+          )}
+        </Field>
+      </div>
       <dl className="flex flex-col gap-2.5">
         {rows.map(([label, value]) => (
           <div key={label}>

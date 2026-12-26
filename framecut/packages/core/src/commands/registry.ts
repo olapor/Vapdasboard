@@ -1,6 +1,6 @@
 import type { Draft } from 'immer';
 import { z } from 'zod';
-import { assetSchema } from '../project/asset';
+import { assetNameSchema, assetSchema } from '../project/asset';
 import { clipSchema, clipEnd, speedSchema } from '../project/clip';
 import {
   projectNameSchema,
@@ -58,6 +58,14 @@ export const commandRegistry = {
     payload: z.strictObject({ assets: z.array(assetSchema) }),
     apply: (draft, { assets }) => {
       for (const asset of assets) draft.assets[asset.id] ??= asset;
+    },
+  }),
+  /** Solo cambia cómo se llama en el proyecto: el archivo original no se toca. */
+  'assets.rename': define({
+    payload: z.strictObject({ id: z.string(), name: assetNameSchema }),
+    apply: (draft, { id, name }) => {
+      const asset = draft.assets[id];
+      if (asset) asset.name = name;
     },
   }),
   'assets.remove': define({
