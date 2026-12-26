@@ -37,7 +37,7 @@ function SelectionInspector() {
 
   if (selection?.kind === 'asset') {
     const asset = document.assets[selection.id];
-    if (asset) return <AssetInspector asset={asset} />;
+    if (asset) return <AssetInspector key={asset.id} asset={asset} />;
   }
   if (selection?.kind === 'clips') {
     const found = selection.ids

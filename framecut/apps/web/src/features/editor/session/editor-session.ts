@@ -24,6 +24,8 @@ import type { SubtitleImporter } from '../captions/subtitle-importer';
 import { analyzeInWorker } from '../media/analyze-in-worker';
 import { createImporter } from '../media/importer';
 import type { Importer } from '../media/importer';
+import { ALL_ASSETS } from '../media/library';
+import type { LibraryView } from '../media/library';
 import { createMediaCache } from '../media/media-cache';
 import type { MediaCache } from '../media/media-cache';
 import { createPlayback } from '../preview/playback';
@@ -64,6 +66,8 @@ export interface EditorState {
 export interface EditorSession {
   store: StoreApi<EditorState>;
   importer: Importer;
+  /** Qué se ve en la biblioteca. Se conserva al cambiar de pestaña, no al cerrar el proyecto. */
+  library: StoreApi<LibraryView>;
   subtitles: SubtitleImporter;
   media: MediaCache;
   playback: Playback;
@@ -194,6 +198,7 @@ export function createEditorSession(
   return {
     store,
     importer,
+    library: createStore<LibraryView>(() => ALL_ASSETS),
     subtitles,
     media,
     playback,

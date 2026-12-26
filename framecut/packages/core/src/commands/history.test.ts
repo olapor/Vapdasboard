@@ -113,6 +113,7 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     payload: { width: 1080, height: 1920, frameRate: { num: 30000, den: 1001 } },
   },
   'assets.add': { type: 'assets.add', payload: { assets: [image('nuevo')] } },
+  'assets.rename': { type: 'assets.rename', payload: { id: 'existente', name: 'Portada' } },
   'assets.remove': { type: 'assets.remove', payload: { ids: ['existente'] } },
   'captions.matchStyle': { type: 'captions.matchStyle', payload: { clipId: 'texto' } },
   'clips.add': {
