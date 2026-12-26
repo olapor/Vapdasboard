@@ -48,7 +48,7 @@ export const cloudEn: typeof cloudEs = {
     usageProjects: 'Cloud projects',
     usageStorage: 'Cloud storage',
     usageRender: 'Server export this month',
-    renderSoon: 'Not available yet. Exporting on your device has no limit.',
+    renderSoon: 'Not available yet. Exporting on your device doesn’t use any minutes.',
     overLimit: 'You’re over your plan’s limit. Nothing is deleted, but you can’t upload more.',
     deleteTitle: 'Delete account',
     deleteBody:
@@ -99,8 +99,7 @@ export const cloudEn: typeof cloudEs = {
     intro:
       'Plans only change how much fits in the cloud. Editing and exporting on your device is free.',
     provisional: 'These limits are provisional and may change.',
-    localIsFree:
-      'Without an account, projects are stored on your device and none of these limits apply.',
+    localIsFree: 'Without an account, projects are stored on your device: as many as fit on it.',
     current: 'Your plan',
     free: 'Free',
     pricePending: 'Price to be decided',
@@ -123,5 +122,126 @@ export const cloudEn: typeof cloudEs = {
     renews: (date) => `Renews on ${date}.`,
     ends: (date) => `Ends on ${date}. You won’t be charged again.`,
     paymentProblem: 'There’s an outstanding payment. Check your payment method.',
+  },
+  cloud: {
+    upload: 'Upload to cloud',
+    pull: 'Get the changes',
+    keepBoth: 'Keep both versions',
+    retry: 'Try again',
+    remove: 'Remove from cloud',
+    removeTitle: (name) => `Remove “${name}” from the cloud?`,
+    removeBody:
+      'It will be deleted from the cloud and won’t be available on other devices. It stays as it is on this one.',
+    removeAction: 'Remove from cloud',
+    deviceCopy: ' (this device)',
+    keptBoth: (name) =>
+      `What you had here has been saved as “${name}”. The original now has the cloud version.`,
+    onlyTitle: 'In the cloud, not on this device',
+    openHere: 'Bring to this device',
+    openHereNamed: (name) => `Bring to this device: ${name}`,
+    deleteKeepsCloud: 'It will be deleted from this browser. The cloud copy is kept.',
+    where:
+      'Projects are stored on this device. Only the ones you upload are in the cloud, and they update by themselves while you’re signed in.',
+    uploading: (percent) => `Uploading… ${percent}%`,
+    downloading: (percent) => `Downloading… ${percent}%`,
+    rejected: (names) => `The cloud doesn’t accept these files, which remain only here: ${names}.`,
+    missing: (names) => `These files are missing both here and in the cloud: ${names}.`,
+    status: {
+      local: 'Only on this device',
+      synced: 'Saved in the cloud',
+      pending: 'Changes to upload',
+      checking: 'Uploaded. Checking the files…',
+      newer: 'There’s a newer version in the cloud',
+      conflict: 'It changed here and on another device. Neither version has been touched.',
+    },
+    errors: {
+      offline: 'Offline. It will upload when you’re back.',
+      not_authenticated: 'Your session has expired. Sign in again to keep uploading.',
+      project_limit_reached: 'You’ve reached your plan’s number of projects.',
+      storage_quota_exceeded: 'Your plan has no room left for this project’s files.',
+      file_too_large: 'A file in this project is larger than your plan allows.',
+      too_many_uploads: 'Too many uploads are unfinished. Wait for them to end.',
+      document_too_large: 'The project is too large for the cloud.',
+      device_full: 'There’s no space left on this device.',
+      unavailable: 'The cloud isn’t responding. Your project is safe on this device.',
+      unknown: 'Couldn’t sync. Your project is safe on this device.',
+    },
+  },
+  landing: {
+    link: 'What is FRAMECUT',
+    title: 'Edit video in your browser, with your files on your device',
+    intro:
+      'FRAMECUT is a multitrack editor that runs in a tab. It reads, composes and exports on your own machine: you don’t have to upload your videos anywhere to work with them.',
+    start: 'Start editing',
+    startNote: 'Free, no account.',
+    open: 'Open the editor',
+    capture: 'Screenshot of the app',
+    editorAlt:
+      'The editor with a project open: files on the left, the picture in the centre, text settings on the right, and the timeline with video, text and sound below.',
+    exportAlt: 'The export window, with the video’s resolution, quality and estimated size.',
+    phoneAlt: 'The same editor on a phone, with the picture at the top and the timeline below.',
+    edit: {
+      title: 'Frame-accurate editing',
+      items: [
+        {
+          name: 'Cut and move',
+          body: 'Split, trim and arrange clips on several tracks, with snapping and keyboard shortcuts.',
+        },
+        {
+          name: 'Text',
+          body: 'Titles and subtitles with typeface, size, colour, alignment and a background box.',
+        },
+        {
+          name: 'Transitions',
+          body: 'Dissolve, dip to black, wipe and slide, for as long as you choose.',
+        },
+        {
+          name: 'Colour and effects',
+          body: 'Exposure, contrast, saturation, temperature and tint. Blur, vignette, grain and black and white.',
+        },
+        {
+          name: 'Motion',
+          body: 'Animate position, scale, rotation, opacity and volume with keyframes, straight or with a smooth curve.',
+        },
+        {
+          name: 'Sound',
+          body: 'Volume per clip, fade in and out, and crossfades between clips.',
+        },
+      ],
+    },
+    export: {
+      title: 'Export to MP4 without a server',
+      points: [
+        'H.264 video with AAC sound, created on your machine.',
+        'Choose resolution and quality, and see the approximate size before you start.',
+        'You can keep editing while it exports.',
+      ],
+    },
+    device: {
+      title: 'On your computer, tablet and phone',
+      points: [
+        'The layout changes with the screen; the tools are the same.',
+        'You can install it and, once opened, it also works offline.',
+        'Every change is saved in your browser. With “Save backup” you take the project and its videos with you in one file.',
+      ],
+    },
+    needs: {
+      title: 'Good to know',
+      points: [
+        'It’s tested in Chrome. We haven’t checked it thoroughly in Safari and Firefox yet.',
+        'How smoothly it runs and how long exports take depend on your machine.',
+        'Each file can be up to 4 GB and 6 hours.',
+        'Projects live in your browser: if you clear its data without saving a backup, they’re gone.',
+      ],
+    },
+    account: {
+      title: 'An account is optional',
+      body: 'You can create an account, but you don’t need one to edit or export.',
+      withCloud:
+        'With an account you can upload the projects you choose to the cloud and open them on another device. What you don’t upload stays on yours.',
+      create: 'Create account',
+      plans: 'See plans',
+    },
+    closing: 'Open it and try it with a video of your own.',
   },
 };

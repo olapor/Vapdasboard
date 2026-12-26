@@ -14,6 +14,8 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@framecut/core', '@framecut/cloud'],
+  // Comprueba los archivos subidos. Empaquetado, cada ruta llevaría su propia copia.
+  serverExternalPackages: ['mediabunny'],
   experimental: {
     // Al fundir módulos, Turbopack repite los de mediabunny en varios trozos. Sus clases quedan
     // duplicadas, sus `instanceof` fallan y ningún vídeo se puede leer.

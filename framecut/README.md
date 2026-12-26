@@ -9,7 +9,8 @@ se guarda solo. El vídeo se crea en el propio dispositivo, con la pestaña abie
 proyectos se guardan únicamente en el navegador donde se crean; con «Guardar copia» y «Abrir copia» pasan a otro
 dispositivo. Se puede instalar y usar sin conexión. Solo se ha probado en Chromium.
 
-La nube está preparada pero sin conectar: [puesta en marcha](./docs/puesta-en-marcha-nube.md).
+Las cuentas, los proyectos en la nube y las suscripciones están hechos y apagados: se encienden al poner las claves
+([puesta en marcha](./docs/puesta-en-marcha-nube.md)). Sin ellas no aparece nada de eso, y editar nunca pide cuenta.
 El servicio que exporta en el servidor está en [apps/render](./apps/render/README.md). Funciona en local; todavía no está
 conectado a la aplicación.
 
@@ -28,3 +29,6 @@ pnpm verify     # formato, tipos, lint, unitarias, compilación y extremo a extr
 Las pruebas de extremo a extremo necesitan Chromium: `pnpm --filter @framecut/web exec playwright install chromium`.
 Se ejecutan contra la compilación de producción, así que `pnpm e2e` por separado requiere un `pnpm build` previo. Las de
 exportación comprueban los archivos con FFmpeg: hacen falta `ffmpeg` y `ffprobe` en el sistema.
+
+`pnpm e2e:nube` prueba las cuentas contra servicios locales. Necesita PostgreSQL 16 instalado y, la primera vez, red para
+descargar GoTrue y PostgREST. `pnpm --filter @framecut/web capturas` rehace las capturas de `/inicio`.

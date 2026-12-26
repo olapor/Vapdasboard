@@ -1,6 +1,7 @@
 import { spawn } from 'node:child_process';
 import { createServer } from 'node:http';
 import path from 'node:path';
+import { startS3Double } from '../../../../packages/cloud/test/s3-double.ts';
 import { startStripeDouble } from '../../../../packages/cloud/test/stripe-double.ts';
 import { startMailbox } from './mailbox.ts';
 import { PUBLISHABLE_KEY, SECRET_KEY, startSupabase } from './supabase.ts';
@@ -27,7 +28,7 @@ try {
   }
   console.error(`\n⚠ SIN SERVICIOS DE NUBE: se OMITEN sus pruebas. ${String(error)}\n`);
   createServer((_, response) => response.end('sin servicios')).listen(port);
-  serveState({ missing: true }, () => undefined);
+  serveState({ missing: true });
 }
 
 async function start() {
@@ -49,6 +50,9 @@ async function start() {
   });
   cleanups.push(stripe.close);
 
+  const bucket = await startS3Double();
+  cleanups.push(() => void bucket.close());
+
   const app = spawn('pnpm', ['exec', 'next', 'start', '--port', String(port)], {
     cwd: path.join(import.meta.dirname, '../..'),
     stdio: 'inherit',
@@ -58,6 +62,11 @@ async function start() {
       SUPABASE_URL: supabase.url,
       SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
       SUPABASE_SECRET_KEY: SECRET_KEY,
+      R2_ENDPOINT: bucket.config.endpoint,
+      R2_ACCOUNT_ID: '0'.repeat(32),
+      R2_BUCKET: bucket.config.bucket,
+      R2_ACCESS_KEY_ID: bucket.config.accessKeyId,
+      R2_SECRET_ACCESS_KEY: bucket.config.secretAccessKey,
       STRIPE_API_URL: stripe.url,
       STRIPE_SECRET_KEY: stripeKeys.secretKey,
       STRIPE_WEBHOOK_SECRET: stripeKeys.webhookSecret,
@@ -68,17 +77,30 @@ async function start() {
   });
   cleanups.push(() => app.kill('SIGTERM'));
   app.on('exit', stop);
-  serveState({ postgresPort: supabase.postgresPort, supabaseUrl: supabase.url }, (to) => ({
-    count: mailbox.count(to),
-    text: mailbox.last(to)?.text,
-  }));
+  serveState(
+    { postgresPort: supabase.postgresPort, supabaseUrl: supabase.url },
+    { mailbox, bucket },
+  );
 }
 
-function serveState(state: object, readMail: (to: string) => unknown) {
+interface Doubles {
+  mailbox: Awaited<ReturnType<typeof startMailbox>>;
+  bucket: Awaited<ReturnType<typeof startS3Double>>;
+}
+
+function serveState(state: object, doubles?: Doubles) {
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? '', 'http://localhost');
-    const to = url.searchParams.get('correo');
-    response.end(JSON.stringify(to === null ? state : readMail(to)));
+    const { pathname, searchParams } = new URL(request.url ?? '', 'http://localhost');
+    const to = searchParams.get('correo');
+    const answers: Record<string, () => unknown> = {
+      '/': () => state,
+      '/correo': () => ({
+        count: doubles?.mailbox.count(to ?? ''),
+        text: doubles?.mailbox.last(to ?? '')?.text,
+      }),
+      '/bucket': () => [...(doubles?.bucket.objects.keys() ?? [])],
+    };
+    response.end(JSON.stringify(answers[pathname]?.()));
   }).listen(port + 1, '127.0.0.1');
   cleanups.push(() => server.close());
 }

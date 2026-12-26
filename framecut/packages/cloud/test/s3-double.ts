@@ -12,6 +12,15 @@ export async function startS3Double() {
   const objects = new Map<string, Buffer>();
   const uploads = new Map<string, { key: string; parts: Map<number, Buffer> }>();
   const server = createServer((request, response) => {
+    // Las reglas CORS que la guía pide poner en el bucket.
+    response.setHeader('access-control-allow-origin', '*');
+    response.setHeader('access-control-expose-headers', 'ETag');
+    if (request.method === 'OPTIONS') {
+      response.setHeader('access-control-allow-methods', 'GET, PUT');
+      response.setHeader('access-control-allow-headers', 'content-type, range');
+      response.writeHead(204).end();
+      return;
+    }
     void readBody(request).then((body) => {
       const { status, text, headers } = handle(request, body);
       response.writeHead(status, headers ?? {}).end(request.method === 'HEAD' ? undefined : text);
