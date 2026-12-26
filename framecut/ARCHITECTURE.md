@@ -279,6 +279,18 @@ Un comando es un objeto serializable `{ type, payload }`. Al ejecutarlo:
 - **Coste.** Immer comparte estructura: modificar un clip crea referencias nuevas solo para él y sus
   contenedores, así que solo se repinta lo que cambió.
 
+### Herramientas de montaje
+
+- **Portapapeles** (`timeline/clipboard.ts`): vive mientras la aplicación está abierta y sirve entre proyectos. Pegar
+  nunca pisa nada: busca una pista libre o crea otra. El sistema operativo no interviene.
+- **Las que escuchan** (`core/timeline/sound-tools.ts`): quitar silencios, normalizar y bajar la música con la voz usan
+  los picos guardados al importar. Son funciones puras, sin red ni modelos, y su resultado es un comando reversible.
+- **Congelar fotograma**: lee ese fotograma del original, lo importa como imagen y lo inserta retrasando la pista.
+- **Tira de fotogramas** (`timeline/filmstrip*`): un Worker decodifica solo fotogramas clave, de uno en uno y solo los
+  que están a la vista. Se detiene al reproducir. Las pistas solo dibujan los clips cercanos a lo visible.
+- **Proyecto de ejemplo** (`projects/sample-project.ts`): se monta con los mismos comandos que usaría una persona. Sus
+  vídeos y su música son propios, generados con `apps/web/scripts/ejemplo`: no hay licencias de terceros.
+
 ## 8. Previsualización (Fase 4)
 
 `evaluate(doc, t)` es una función pura del núcleo que devuelve un **FrameGraph**: qué capas hay en el instante
@@ -300,8 +312,9 @@ Los efectos se aplican a la capa antes de colocarla, y los textos se maquetan si
 salto de línea no cambia con el tamaño del monitor. Todas las cachés tienen límite y cada fotograma se cierra.
 
 **Sonido.** `createAudioMixer` mezcla `audioSegments(doc)` con aritmética propia, en vez de con nodos de Web Audio: la
-exportación usa la misma mezcla y suena igual. Cambiar la velocidad de un clip **cambia también su tono**. No hay
-limitador: si la suma pasa del máximo, se recorta.
+exportación usa la misma mezcla y suena igual. Al cambiar la velocidad **se conserva el tono** (`time-stretch.ts`, WSOLA:
+repite u omite trozos de 40 ms eligiendo los que continúan la onda); se puede desactivar en cada clip. No hay limitador:
+si la suma pasa del máximo, se recorta.
 
 **Reproducción.**
 
