@@ -4,6 +4,7 @@ import { useMessages } from '@/i18n';
 import { ValueRow } from '../inspector/value-row';
 import { loadEffectPictures } from '../library/look-pictures';
 import { LibraryTile, TILE_GRID } from '../library/library-tile';
+import { MotionCard } from '../library/motion-card';
 import { PanelBody } from '../library/panel-body';
 import { TargetNote } from '../library/target-note';
 import { toggleEffect } from '../library/targets';
@@ -24,7 +25,12 @@ export function EffectsPanel(props: PanelProps) {
   return (
     <PanelFrame id="effects" title={t.library.titles.effects} {...props}>
       <PanelBody hint={<TargetNote clips={clips} />}>
-        {clips.length === 1 && clips[0] && <Amounts clip={clips[0]} />}
+        {clips.length === 1 && clips[0] && (
+          <>
+            <MotionCard clip={clips[0]} />
+            <Amounts clip={clips[0]} />
+          </>
+        )}
         <ul aria-label={t.library.titles.effects} className={TILE_GRID}>
           {effectTypeSchema.options
             // Un texto no tiene imagen con la que llenar el fondo.

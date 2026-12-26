@@ -3,6 +3,7 @@ import { createProject, duplicateProject } from './create';
 import type { CreationContext } from './create';
 import { parseProjectDocument } from './parse';
 import { SCHEMA_VERSION } from './schema';
+import { media, projectWith } from '../test-project';
 
 function context(): CreationContext {
   let next = 0;
@@ -144,6 +145,7 @@ describe('documentos de la versión 1', () => {
         radius: 0,
       },
       chroma: null,
+      animation: { in: null, out: null },
     });
     expect(parseProjectDocument(result.document)).toEqual(result);
   });
@@ -239,4 +241,19 @@ describe('documentos de la versión 2', () => {
     };
     expect(parseProjectDocument(damaged)).toMatchObject({ ok: false, reason: 'invalid' });
   });
+});
+
+it('los documentos de la versión 3 ganan animaciones de imagen vacías', () => {
+  const current = projectWith({ V1: [media('a', 0, 1)] }).document;
+  const stored = {
+    ...current,
+    schemaVersion: 3,
+    tracks: current.tracks.map((track) => ({
+      ...track,
+      clips: track.clips.map((clip) =>
+        Object.fromEntries(Object.entries(clip).filter(([key]) => key !== 'animation')),
+      ),
+    })),
+  };
+  expect(parseProjectDocument(stored)).toEqual({ ok: true, document: current });
 });

@@ -1,6 +1,6 @@
-import type { TextAnimation, TextAnimationType, TextClip } from '../project/clip';
+import type { Clip, TextAnimation, TextAnimationType } from '../project/clip';
 
-/** Lo que la animación suma a la transformación del texto. */
+/** Lo que la animación suma a la transformación del clip. */
 interface Motion {
   x: number;
   y: number;
@@ -16,8 +16,11 @@ export const STILL: Motion = { x: 0, y: 0, scale: 1, opacity: 1, reveal: 1 };
 const DISTANCE = 0.12;
 const SMALLEST = 0.6;
 
-/** Estado del texto en un instante de la timeline. Si no caben las dos animaciones, cede la de salida. */
-export function textMotion(clip: TextClip, time: number): Motion {
+/** Estado del clip en un instante de la timeline. Si no caben las dos animaciones, cede la de salida. */
+export function clipMotion(
+  clip: Pick<Clip, 'start' | 'duration' | 'animation'>,
+  time: number,
+): Motion {
   const { in: entry, out: exit } = clip.animation;
   const elapsed = time - clip.start;
   const entryTime = Math.min(entry?.duration ?? 0, clip.duration);
@@ -28,7 +31,7 @@ export function textMotion(clip: TextClip, time: number): Motion {
   return STILL;
 }
 
-/** Dirección en la que se mueve el texto. Al entrar viene del lado contrario; al salir, sigue. */
+/** Dirección en la que se mueve el clip. Al entrar viene del lado contrario; al salir, sigue. */
 const DIRECTIONS: Partial<Record<TextAnimationType, readonly [number, number]>> = {
   'slide-up': [0, -1],
   'slide-down': [0, 1],

@@ -255,6 +255,10 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.detachAudio',
     payload: { clipId: 'tres', trackId: 'A1', newId: 'sonido' },
   },
+  'clips.replaceMedia': {
+    type: 'clips.replaceMedia',
+    payload: { clipId: 'uno', assetId: 'video' },
+  },
   'clips.closeGaps': { type: 'clips.closeGaps', payload: { trackId: 'V1' } },
   'clips.applyLook': {
     type: 'clips.applyLook',

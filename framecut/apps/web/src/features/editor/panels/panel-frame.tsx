@@ -10,6 +10,7 @@ interface PanelFrameProps extends PanelProps {
   id:
     | 'media'
     | 'text'
+    | 'elements'
     | 'effects'
     | 'transitions'
     | 'filters'

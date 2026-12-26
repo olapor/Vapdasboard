@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import type { Asset } from '../project/asset';
 import { clipEnd } from '../project/clip';
 import { parseProjectDocument } from '../project/parse';
 import { clipOf, media, projectWith, run, S, text, trackOf } from '../test-project';
@@ -167,4 +168,50 @@ it('las pistas se renombran y cambian de orden', () => {
   });
   expect(next.document.tracks.map(({ name }) => name)).toEqual(['A1', 'T1', 'Cámara']);
   expect(run(next, { type: 'tracks.move', payload: { trackId: 'V1', offset: 1 } })).toBe(next);
+});
+
+describe('poner otro archivo en el sitio de un clip', () => {
+  const replace = (state: EditState, assetId: string) =>
+    apply(state, { type: 'clips.replaceMedia', payload: { clipId: 'a', assetId } });
+
+  it('un vídeo donde había una imagen deja margen por delante', () => {
+    const effects = [{ type: 'grain' as const, amount: 1 }];
+    const state = projectWith({ V1: [media('a', 1, 4, { assetId: 'image', effects })] });
+    expect(clipOf(replace(state, 'video'), 'a')).toMatchObject({
+      assetId: 'video',
+      start: S,
+      duration: 4 * S,
+      sourceIn: S / 2,
+      sourceOut: 4.5 * S,
+      effects,
+    });
+  });
+
+  it('conserva el recorte y la velocidad, y lo adelanta si no cabe', () => {
+    const state = projectWith({ V1: [media('a', 0, 2, { sourceIn: 3 * S, speed: 2 })] });
+    const other = { ...state.document.assets.video, id: 'otro', duration: 5 * S };
+    const ready = run(state, {
+      type: 'assets.add',
+      payload: { assets: [other as Asset] },
+    });
+    expect(clipOf(replace(ready, 'otro'), 'a')).toMatchObject({
+      sourceIn: S,
+      sourceOut: 5 * S,
+      speed: 2,
+      duration: 2 * S,
+    });
+  });
+
+  it('un original más corto acorta el clip', () => {
+    const state = projectWith({ V1: [media('a', 0, 12, { assetId: 'image' })] });
+    expect(clipOf(replace(state, 'video'), 'a')).toMatchObject({
+      duration: 10 * S,
+      sourceOut: 10 * S,
+    });
+  });
+
+  it('no pone un audio en una pista de vídeo', () => {
+    const state = projectWith({ V1: [media('a', 0, 1)] });
+    expect(replace(state, 'audio')).toBe(state);
+  });
 });

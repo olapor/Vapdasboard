@@ -3,6 +3,7 @@ import type { Asset } from '../project/asset';
 import { createMediaClip } from '../project/clip';
 import { createProject } from '../project/create';
 import { FLICKS_PER_SECOND as S } from '../time';
+import { media, projectWith, run } from '../test-project';
 import { audioSegments } from './audio';
 import { evaluate } from './evaluate';
 
@@ -59,4 +60,19 @@ it('ocultar quita la imagen y silenciar quita el sonido, por separado', () => {
   expect(audioSegments(change({ hidden: true }))).toHaveLength(1);
   expect(audioSegments(change({ muted: true }))).toEqual([]);
   expect(evaluate(change({ muted: true }), S).layers).toHaveLength(1);
+});
+
+it('una imagen entra con su animación, salvo si ya hay una transición', () => {
+  const animation = { in: { type: 'slide-up' as const, duration: S / 2 }, out: null };
+  const state = projectWith({ V1: [media('a', 0, 2), media('b', 2, 2, { animation })] });
+  const opacity = (from: typeof state) => {
+    const [layer] = evaluate(from.document, 2 * S + S / 4).layers;
+    return layer?.kind === 'clip' ? layer.transform.opacity : undefined;
+  };
+  expect(opacity(state)).toBeCloseTo(0.5);
+  const joined = run(state, {
+    type: 'transitions.set',
+    payload: { from: 'a', type: 'dissolve', duration: S / 5 },
+  });
+  expect(opacity(joined)).toBe(1);
 });

@@ -2,6 +2,7 @@ import type { Asset } from '../project/asset';
 import { clipEnd } from '../project/clip';
 import type { Clip, ClipAudio, MediaClip } from '../project/clip';
 import { mapKeyframes } from '../project/keyframes';
+import { FLICKS_PER_SECOND } from '../time';
 import type { FrameRate } from '../time';
 import { changeSpeed, splitTiming, trimEnd, trimStart } from './timing';
 import type { ClipTiming } from './timing';
@@ -47,6 +48,37 @@ function withTiming(clip: Clip, timing: ClipTiming): Clip {
       };
 }
 
+/** Lo que se deja por delante al poner un vídeo donde había una imagen: da margen a la transición. */
+const LEAD_IN = FLICKS_PER_SECOND / 2;
+
+/**
+ * Tramo de otro recurso para el mismo hueco. Conserva el recorte si cabe en el nuevo; si no, lo
+ * adelanta. Un original más corto que el hueco acorta el clip.
+ */
+export function replaceSource(
+  clip: MediaClip,
+  previous: Asset | undefined,
+  asset: Asset,
+  rate: FrameRate,
+): MediaClip {
+  const { start, duration } = clip;
+  const place = { ...clip, assetId: asset.id };
+  if (asset.kind === 'image') return { ...place, sourceIn: 0, sourceOut: duration, speed: 1 };
+  const still = !previous || previous.kind === 'image';
+  const speed = still ? 1 : clip.speed;
+  const needed = Math.round(duration * speed);
+  const spare = asset.duration - needed;
+  if (spare >= 0) {
+    const sourceIn = still
+      ? Math.min(LEAD_IN, Math.floor(spare / 2))
+      : Math.min(clip.sourceIn, spare);
+    return { ...place, speed, sourceIn, sourceOut: sourceIn + needed };
+  }
+  const timing = { start, duration, sourceIn: 0, sourceOut: asset.duration, speed };
+  const fitted = changeSpeed(timing, speed, rate);
+  return { ...place, ...fitted, audio: fitFades(clip.audio, fitted.duration) };
+}
+
 interface TrimOptions {
   edge: 'start' | 'end';
   time: number;
@@ -76,10 +108,16 @@ export function splitClip(clip: Clip, time: number): [Clip, Clip] {
   ];
 }
 
-const withoutFade = (clip: Clip, fade: 'fadeIn' | 'fadeOut'): Clip =>
-  clip.kind === 'text'
-    ? { ...clip, animation: { ...clip.animation, [fade === 'fadeIn' ? 'in' : 'out']: null } }
-    : { ...clip, audio: { ...clip.audio, [fade]: 0 } };
+function withoutFade(clip: Clip, fade: 'fadeIn' | 'fadeOut'): Clip {
+  const edge = fade === 'fadeIn' ? 'in' : 'out';
+  return clip.kind === 'text'
+    ? { ...clip, animation: { ...clip.animation, [edge]: null } }
+    : {
+        ...clip,
+        animation: { ...clip.animation, [edge]: null },
+        audio: { ...clip.audio, [fade]: 0 },
+      };
+}
 
 /** Los keyframes se estiran con el clip: siguen marcando el mismo momento del original. */
 export function changeClipSpeed(clip: MediaClip, speed: number, rate: FrameRate): MediaClip {

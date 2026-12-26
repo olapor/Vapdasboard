@@ -7,6 +7,7 @@ import {
   Captions,
   Clapperboard,
   GalleryVerticalEnd,
+  Shapes,
   SlidersHorizontal,
   SwatchBook,
   Type,
@@ -17,6 +18,7 @@ import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
 import { CaptionsPanel } from './panels/captions-panel';
 import { EffectsPanel } from './panels/effects-panel';
+import { ElementsPanel } from './panels/elements-panel';
 import { FiltersPanel } from './panels/filters-panel';
 import { InspectorPanel } from './panels/inspector-panel';
 import { MediaPanel } from './panels/media-panel';
@@ -141,13 +143,22 @@ export function PhoneLayout({ dragging }: LayoutProps) {
 }
 
 /** Categorías de lo que se puede añadir o aplicar, en el orden en que se suele montar un vídeo. */
-const LIBRARY = ['media', 'text', 'effects', 'transitions', 'filters', 'captions'] as const;
+const LIBRARY = [
+  'media',
+  'text',
+  'elements',
+  'effects',
+  'transitions',
+  'filters',
+  'captions',
+] as const;
 
 type TabId = (typeof LIBRARY)[number] | 'timeline' | 'inspector';
 
 const TAB_ICONS: Record<TabId, LucideIcon> = {
   media: Clapperboard,
   text: Type,
+  elements: Shapes,
   effects: WandSparkles,
   transitions: Blend,
   filters: SwatchBook,
@@ -169,6 +180,7 @@ function PanelTabs({ tabs, dragging, bottom = false }: PanelTabsProps) {
   const panels: Record<TabId, ReactNode> = {
     media: <MediaPanel titleHidden dragging={dragging} />,
     text: <TextPanel titleHidden />,
+    elements: <ElementsPanel titleHidden />,
     effects: <EffectsPanel titleHidden />,
     transitions: <TransitionsPanel titleHidden />,
     filters: <FiltersPanel titleHidden />,
