@@ -1,5 +1,5 @@
 import type { StreamTargetChunk } from '@framecut/engine';
-import { holdLock } from '@/data/locks';
+import { createTemporaryFile, insist, removeStaleFiles } from '@/data/temporary-files';
 
 /** Dónde escribe el Worker de exportación. */
 export type ExportTarget =
@@ -25,7 +25,6 @@ export const MEMORY_LIMIT = 256 * 1024 ** 2;
 
 const MP4 = 'video/mp4';
 const DIRECTORY = 'exportaciones';
-const lockName = (name: string) => `framecut-exportacion-${name}`;
 
 interface SaveFilePicker {
   showSaveFilePicker?: (options: {
@@ -79,56 +78,17 @@ async function chosenFile(handle: FileSystemFileHandle): Promise<Destination> {
 }
 
 async function temporaryFile(fileName: string): Promise<Destination> {
-  const directory = await exportsDirectory(true);
-  const name = `${crypto.randomUUID()}.mp4`;
-  const release = holdLock(lockName(name));
-  try {
-    const handle = await directory.getFileHandle(name, { create: true });
-    return {
-      target: { kind: 'temporary', handle },
-      savedAs: null,
-      file: async () => new File([await handle.getFile()], fileName, { type: MP4 }),
-      async discard() {
-        await insist(() => directory.removeEntry(name));
-        release();
-      },
-    };
-  } catch (error) {
-    release();
-    throw error;
-  }
-}
-
-const exportsDirectory = async (create: boolean) =>
-  (await navigator.storage.getDirectory()).getDirectoryHandle(DIRECTORY, { create });
-
-/** Al terminar un Worker, el navegador tarda un poco en soltar el archivo que estaba escribiendo. */
-async function insist(remove: () => Promise<void> | undefined): Promise<void> {
-  for (let attempt = 0; attempt < 20; attempt++) {
-    try {
-      await remove();
-      return;
-    } catch (error) {
-      if (error instanceof DOMException && error.name === 'NotFoundError') return;
-      await new Promise((resolve) => setTimeout(resolve, 100));
-    }
-  }
-  console.error('No se ha podido borrar la exportación a medias');
+  const { handle, discard } = await createTemporaryFile(DIRECTORY, 'mp4');
+  return {
+    target: { kind: 'temporary', handle },
+    savedAs: null,
+    file: async () => new File([await handle.getFile()], fileName, { type: MP4 }),
+    discard,
+  };
 }
 
 /** Borra las que dejó una pestaña que se cerró a mitad. Las de otras pestañas abiertas se respetan. */
-export async function removeStaleExports(): Promise<void> {
-  try {
-    const directory = await exportsDirectory(false);
-    const { held = [] } = await navigator.locks.query();
-    const inUse = new Set(held.map((lock) => lock.name));
-    for await (const name of directory.keys()) {
-      if (!inUse.has(lockName(name))) await directory.removeEntry(name).catch(() => undefined);
-    }
-  } catch {
-    // No hay ninguna, o el navegador no ofrece este almacén.
-  }
-}
+export const removeStaleExports = () => removeStaleFiles(DIRECTORY);
 
 /** Solo existe dentro de un Worker, y por eso TypeScript no lo incluye entre los tipos de la página. */
 interface SyncAccessHandle {

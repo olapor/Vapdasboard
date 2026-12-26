@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { download } from '@/ui/download';
+import { keepScreenOn } from '@/ui/keep-screen-on';
 import type { StoreApi } from 'zustand/vanilla';
 import { exportFrameCount } from '@framecut/core';
 import type { ExportSettings, ProjectDocument } from '@framecut/core';
@@ -196,29 +197,4 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
 async function hasSpace(bytes: number): Promise<boolean> {
   const { quota, usage } = await navigator.storage.estimate();
   return quota === undefined || usage === undefined || quota - usage > bytes;
-}
-
-/** Evita que la pantalla se apague, y con ella la exportación en un móvil. */
-function keepScreenOn(): () => void {
-  if (!('wakeLock' in navigator)) return () => undefined;
-  let released = false;
-  let lock: WakeLockSentinel | undefined;
-  const request = async () => {
-    if (document.visibilityState !== 'visible') return;
-    try {
-      const sentinel = await navigator.wakeLock.request('screen');
-      if (released) await sentinel.release();
-      else lock = sentinel;
-    } catch {
-      // Con poca batería el sistema puede negarse. La exportación sigue igual.
-    }
-  };
-  // El sistema lo suelta al ocultar la página.
-  document.addEventListener('visibilitychange', request);
-  void request();
-  return () => {
-    released = true;
-    document.removeEventListener('visibilitychange', request);
-    void lock?.release();
-  };
 }

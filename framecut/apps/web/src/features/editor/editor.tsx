@@ -7,6 +7,7 @@ import { ExportDialog } from './export/export-dialog';
 import { addFiles } from './media/add-files';
 import { useFileDrop } from './media/use-file-drop';
 import { DesktopLayout, PhoneLayout, TabletLayout } from './layouts';
+import { RecordDialog } from './record/record-dialog';
 import { SaveProblem } from './save-problem';
 import { useDocument, useSession } from './session/session-context';
 import { ShortcutsDialog } from './shortcuts-dialog';
@@ -46,6 +47,7 @@ export function Editor() {
         )}
       </main>
       <ShortcutsDialog open={helpOpen} onOpenChange={setHelpOpen} />
+      <RecordDialog />
       <ExportDialog open={exportOpen} onOpenChange={setExportOpen} />
     </div>
   );

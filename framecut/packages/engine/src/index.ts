@@ -21,3 +21,5 @@ export { findVideoEncoding } from './export/video-encoding';
 export type { VideoEncoding } from './export/video-encoding';
 export { createNv12Reader } from './export/nv12-reader';
 export type { Nv12Reader } from './export/nv12-reader';
+export { RecordingUnsupportedError, startRecording } from './record/start-recording';
+export type { Recording, RecordingOptions } from './record/start-recording';

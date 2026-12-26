@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Plus, Type } from 'lucide-react';
+import { Circle, Plus, Type } from 'lucide-react';
 import { useStore } from 'zustand';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -34,6 +34,16 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
     <div className="flex shrink-0 flex-wrap gap-2">
       <Button variant={empty ? 'primary' : 'secondary'} onClick={() => input.current?.click()}>
         <Plus className="size-4" aria-hidden="true" /> {t.media.import}
+      </Button>
+      <Button
+        variant="secondary"
+        onClick={() => {
+          session.playback.pause();
+          session.recorder.show();
+        }}
+      >
+        <Circle className="size-3.5 fill-danger text-danger" aria-hidden="true" />
+        {t.record.action}
       </Button>
       <Menu>
         <MenuTrigger asChild>
