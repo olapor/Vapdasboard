@@ -27,7 +27,11 @@ export function afterCleanup(): void {
   const storage = serverStorage();
   if (!storage) return;
   after(async () => {
-    const { failures } = await runMaintenance({ database: serverDatabase(), storage });
+    const { failures } = await runMaintenance({
+      ...{ database: serverDatabase(), storage },
+      // Cada uno son hasta tres peticiones, y Cloudflare gratis solo deja hacer 50 por visita.
+      batch: 10,
+    });
     for (const failure of failures) console.error('Limpieza de R2', failure);
   });
 }

@@ -52,7 +52,6 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
     if (!task) throw new Error('Tenía que haber un archivo por analizar');
     await db.server.acceptAsset(task, {
       contentType: 'image/png',
-      sha256: 'a'.repeat(64),
       media: { kind: 'image', bytes: 1000, width: 1, height: 1 },
     });
     const variant = { ownerId: owner, assetId, kind: 'proxy' as const, bytes: 5 };

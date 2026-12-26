@@ -122,6 +122,10 @@ abrirlo, verás «Tu cuenta».
 
 ## Paso 3. Cloudflare R2 (proyectos en la nube)
 
+**Antes de nada**, ejecuta en el **SQL Editor** de Supabase el contenido de
+[`20261226120000_validation_without_hash.sql`](../supabase/migrations/20261226120000_validation_without_hash.sql). Solo lo
+necesitas si creaste las tablas con una versión anterior de esta guía. Si da error, ya lo tenías: no ha cambiado nada.
+
 1. Crea la cuenta en [dash.cloudflare.com](https://dash.cloudflare.com) y entra en **R2**.
 2. Pulsa **Create bucket.** Pon un nombre sin datos personales y elige la zona donde estén tus usuarios.
 3. No actives el acceso público (`r2.dev`) ni un dominio propio en el bucket. Los vídeos se descargan solo con enlaces
@@ -158,8 +162,10 @@ dirección que enseña Cloudflare, del tipo `https://TU-CUENTA.eu.r2.cloudflares
 **Compruébalo:** en Proyectos, pulsa «Subir a la nube» en uno con vídeo. Cuando ponga «Guardado en la nube», entra con la
 misma cuenta en otro navegador y pulsa «Traer a este dispositivo».
 
-**Cómo funciona:** cada archivo se comprueba en el propio alojamiento, sin un servidor aparte. En Vercel hay sitio para archivos de
-unos 500 MB, que es el máximo del plan Free; para vender planes con archivos mayores hará falta otro alojamiento.
+**Límite conocido del plan gratuito de Cloudflare:** al terminar cada subida, la web comprueba el archivo leyendo solo unos
+trozos. Con vídeos cortos apenas gasta; con uno de media hora, o con música larga en MP3, puede pasar de los 10 ms de CPU por visita y
+que Cloudflare corte la comprobación. Se reintenta y, tras cinco veces, el archivo se rechaza; el original sigue en el
+dispositivo. Si pasa a menudo, hará falta el plan de pago de Workers.
 
 ## Paso 4. Stripe (suscripciones)
 

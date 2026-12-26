@@ -141,7 +141,7 @@ describe.skipIf(!socket)('cuotas y consumo', () => {
       await expireLeases();
       const fast = await db.server.claimValidation(60);
       if (!slow || !fast) throw new Error('Tenía que haber trabajo');
-      const result = { contentType: 'image/png', sha256: 'b'.repeat(64), media: MEDIA };
+      const result = { contentType: 'image/png', media: MEDIA };
       expect(await db.server.rejectAsset(slow, 'damaged')).toBe(false);
       expect(await db.server.acceptAsset(fast, result)).toBe(true);
       expect((await db.server.readAsset(ana, id))?.status).toBe('ready');
@@ -232,7 +232,7 @@ describe.skipIf(!socket)('cuotas y consumo', () => {
       const task = await db.server.claimValidation(60);
       if (!task) throw new Error('Tenía que haber trabajo');
       await db.server.acceptAsset(task, {
-        ...{ contentType: 'image/png', sha256: 'c'.repeat(64), media: MEDIA },
+        ...{ contentType: 'image/png', media: MEDIA },
       });
       const variant = createObjectKey('variants');
       await db.server.saveVariant({
