@@ -4,6 +4,8 @@ const PORT = Number(process.env.E2E_PORT ?? 3210);
 
 export default defineConfig({
   testDir: './e2e',
+  // Necesitan la nube encendida: `playwright.nube.config.ts`.
+  testIgnore: 'nube/**',
   fullyParallel: true,
   timeout: 15_000,
   forbidOnly: !!process.env.CI,

@@ -1,4 +1,6 @@
 // Guarda la aplicación en el dispositivo. Los proyectos y vídeos no pasan por aquí: están en IndexedDB.
+// Solo se guardan los archivos de la versión y las dos páginas de abajo, que el servidor compone sin mirar
+// quién ha entrado. Las pantallas de cuenta y las respuestas de `/api` nunca se guardan.
 const VERSION = '__VERSION__';
 const ASSETS = '__ASSETS__';
 const PREFIX = 'framecut-app-';
@@ -63,7 +65,10 @@ async function page(request, url) {
     return await fetch(request);
   } catch (error) {
     const saved = await caches.open(CACHE);
-    const shell = url.pathname.startsWith('/editor/') ? EDITOR : HOME;
+    // Las demás páginas necesitan conexión: se vuelve a los proyectos, que no.
+    if (url.pathname !== HOME && !url.pathname.startsWith('/editor/'))
+      return Response.redirect(HOME);
+    const shell = url.pathname === HOME ? HOME : EDITOR;
     // `ignoreVary`: la respuesta depende de cabeceras internas de Next que aquí no importan.
     const response = await saved.match(shell, { ignoreVary: true });
     if (!response) throw error;

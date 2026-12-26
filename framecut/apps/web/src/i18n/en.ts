@@ -1,3 +1,4 @@
+import { cloudEn } from './cloud-en';
 import type { Messages } from './es';
 
 export const en: Messages = {
@@ -11,6 +12,8 @@ export const en: Messages = {
   goToProjects: 'Go to Projects',
   nameRequired: 'The name can’t be empty.',
   fps: (value) => `${value} fps`,
+
+  ...cloudEn,
 
   notFound: {
     title: 'This page doesn’t exist',

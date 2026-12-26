@@ -8,6 +8,7 @@ import { mediaStore, projectRepository } from '@/data';
 import type { ProjectSummary } from '@/data';
 import { BACKUP_EXTENSION, BackupError, restoreBackup } from '@/data/backup';
 import { restoreUnsaved } from '@/data/rescue';
+import { AccountLink } from '@/features/account/account-link';
 import { exportFileName } from '@/features/editor/export/export-options';
 import { useMessages } from '@/i18n';
 import { LanguageSelect } from '@/i18n/language-select';
@@ -120,6 +121,7 @@ export function ProjectsScreen() {
         <Logo />
         <div className="flex items-center gap-2">
           <InstallApp />
+          <AccountLink />
           <LanguageSelect />
         </div>
       </header>
