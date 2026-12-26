@@ -1,13 +1,8 @@
-import {
-  createMediaClip,
-  findClip,
-  FLICKS_PER_SECOND,
-  snapToFrame,
-  stillDuration,
-} from '@framecut/core';
-import type { Asset, Command, Element, MediaClip } from '@framecut/core';
+import { findClip, FLICKS_PER_SECOND } from '@framecut/core';
+import type { Command, Element } from '@framecut/core';
 import type { EditorSession } from '../session/editor-session';
-import { createId, MIN_TEXT_ROOM, roomAt } from '../timeline/actions';
+import { createId } from '../timeline/actions';
+import { placeAsset } from '../timeline/place-asset';
 import { drawImage, drawingOf } from './drawing';
 import { shapeScale } from './shapes';
 
@@ -31,47 +26,6 @@ async function elementAsset(session: EditorSession, element: Element, name: stri
   return asset.kind === 'image' ? { ...asset, name, element } : undefined;
 }
 
-/**
- * Coloca una imagen por encima del vídeo, en el instante dado. Nunca sustituye a nada: si no cabe en
- * ninguna pista superpuesta, crea otra.
- */
-function placeOverlay(
-  session: EditorSession,
-  asset: Asset,
-  time: number,
-  look: Partial<Pick<MediaClip, 'transform' | 'animation'>>,
-): void {
-  const { tracks, settings } = documentOf(session);
-  const start = snapToFrame(time, settings.frameRate);
-  const [, ...overlays] = tracks.filter((track) => track.kind === 'video');
-  const free = overlays.find((track) => !track.locked && roomAt(track, start) >= MIN_TEXT_ROOM);
-  const trackId = free?.id ?? createId();
-  const duration = Math.min(
-    stillDuration(settings.frameRate),
-    free ? roomAt(free, start) : Infinity,
-  );
-  const id = createId();
-  const clip: MediaClip = {
-    ...createMediaClip({
-      id,
-      assetId: asset.id,
-      start,
-      duration,
-      sourceIn: 0,
-      sourceOut: duration,
-      speed: 1,
-    }),
-    ...look,
-  };
-  const mergeKey = `overlay-${id}`; // Recurso, pista y clip se deshacen a la vez.
-  const run = (command: Command) => session.execute(command, { mergeKey });
-  run({ type: 'assets.add', payload: { assets: [asset] } });
-  if (!free) run({ type: 'tracks.add', payload: { id: trackId, kind: 'video' } });
-  run({ type: 'clips.add', payload: { items: [{ trackId, clip }] } });
-  session.closeGesture();
-  session.select({ kind: 'clips', ids: [id] });
-}
-
 export async function addElement(
   session: EditorSession,
   element: Element,
@@ -81,7 +35,7 @@ export async function addElement(
   const asset = await elementAsset(session, element, name);
   if (!asset) return;
   const scale = element.kind === 'shape' ? shapeScale(element.name) : DEFAULT_SCALE;
-  placeOverlay(session, asset, time, {
+  placeAsset(session, asset, time, {
     transform: { x: 0, y: 0, scale, rotation: 0, opacity: 1 },
     animation: { in: ENTRY, out: null },
   });
