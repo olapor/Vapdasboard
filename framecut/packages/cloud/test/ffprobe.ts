@@ -1,6 +1,9 @@
 import { execFile } from 'node:child_process';
-import { resolve } from 'node:path';
+import { mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import { z } from 'zod';
+import type { MediaProbe, MediaSource, ProbeReport } from '../src';
 
 const numeric = z.coerce.number();
 const sideData = z.array(z.object({ rotation: numeric.optional() })).default([]);
@@ -35,16 +38,6 @@ const reportSchema = z.object({
     .default([]),
 });
 
-export type ProbeReport = z.infer<typeof reportSchema>;
-export type ProbeStream = ProbeReport['streams'][number];
-
-export interface MediaProbe {
-  /** `undefined` si el archivo no se puede leer. Un fallo del propio programa lanza un error. */
-  inspect(path: string, demuxer: string, image: boolean): Promise<ProbeReport | undefined>;
-  /** Final del último paquete, en segundos. Para archivos sin duración escrita. */
-  measure(path: string, demuxer: string): Promise<number | undefined>;
-}
-
 export interface FfprobeOptions {
   binary?: string;
   timeoutMs?: number;
@@ -54,16 +47,27 @@ const STREAM_FIELDS =
   'stream=codec_type,codec_name,width,height,sample_aspect_ratio,avg_frame_rate,channels,sample_rate';
 const ENTRIES = `format=duration:${STREAM_FIELDS}:stream_disposition=attached_pic:stream_side_data=rotation`;
 
-/**
- * Ejecuta `ffprobe` sobre un archivo local que puede ser hostil: sin intérprete de órdenes, con un único
- * lector permitido, sin protocolos de red, con tiempo y salida limitados, y sin heredar el entorno, donde
- * están las claves del servidor. El aislamiento de memoria, CPU y red lo pone el contenedor.
- */
+/** El mismo análisis con `ffprobe`, para comprobar el de `createDemuxProbe` contra otro programa. */
 export function createFfprobe({
   binary = 'ffprobe',
   timeoutMs = 30_000,
 }: FfprobeOptions = {}): MediaProbe {
-  const run = (path: string, demuxer: string, args: readonly string[], maxBuffer: number) =>
+  const run = async (
+    source: MediaSource,
+    demuxer: string,
+    args: readonly string[],
+    maxBuffer: number,
+  ) => {
+    const folder = await mkdtemp(join(tmpdir(), 'framecut-ffprobe-'));
+    try {
+      const path = join(folder, 'original');
+      await writeFile(path, await source.read(0, source.bytes));
+      return await execute(path, demuxer, args, maxBuffer);
+    } finally {
+      await rm(folder, { recursive: true, force: true });
+    }
+  };
+  const execute = (path: string, demuxer: string, args: readonly string[], maxBuffer: number) =>
     new Promise<string | undefined>((done, fail) => {
       execFile(
         binary,
@@ -92,17 +96,17 @@ export function createFfprobe({
     });
 
   return {
-    async inspect(path, demuxer, image) {
+    async inspect(source, demuxer, image) {
       const entries = image ? `${ENTRIES}:frame=width,height:frame_side_data=rotation` : ENTRIES;
       const args = ['-show_entries', entries, '-of', 'json=c=1'];
       if (image) args.push('-read_intervals', '%+#1');
-      const output = await run(path, demuxer, args, 1024 ** 2);
+      const output = await run(source, demuxer, args, 1024 ** 2);
       return output === undefined ? undefined : parseReport(output);
     },
 
-    async measure(path, demuxer) {
+    async measure(source, demuxer) {
       const args = ['-show_entries', 'packet=pts_time,duration_time', '-of', 'csv=p=0'];
-      const output = await run(path, demuxer, args, 64 * 1024 ** 2);
+      const output = await run(source, demuxer, args, 64 * 1024 ** 2);
       let end = 0;
       for (const line of output?.split('\n') ?? []) {
         const [start = Number.NaN, duration = Number.NaN] = line.split(',').map(Number.parseFloat);

@@ -28,6 +28,9 @@ export default async function PlansPage({ searchParams }: PageProps<'/planes'>) 
     <AccountShell title={t.plans.title} wide>
       <Flash code={(await searchParams).aviso} />
       <p className="max-w-prose text-base text-muted">{t.plans.intro}</p>
+      {!cloudConfig().storage && (
+        <p className="max-w-prose rounded-box border border-line p-4">{t.plans.cloudOff}</p>
+      )}
       {plans.some(({ provisional }) => provisional) && (
         <p className="max-w-prose rounded-box border border-line p-4">{t.plans.provisional}</p>
       )}

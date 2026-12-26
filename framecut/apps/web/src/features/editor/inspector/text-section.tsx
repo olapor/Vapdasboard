@@ -15,7 +15,6 @@ import { ColorInput } from '@/ui/color-input';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
 import { useSession } from '../session/session-context';
-import { AnimationSection } from './animation-section';
 import { differs } from './differs';
 import { Section } from './section';
 import { ValueRow } from './value-row';
@@ -231,7 +230,6 @@ export function TextSection({ clip, track }: { clip: TextClip; track: Track }) {
           </>
         )}
       </Section>
-      <AnimationSection clip={clip} track={track} />
     </>
   );
 }

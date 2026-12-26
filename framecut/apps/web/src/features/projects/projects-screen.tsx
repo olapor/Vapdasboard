@@ -1,6 +1,7 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { HardDrive, Plus, Sparkles } from 'lucide-react';
 import { MediaError } from '@framecut/engine';
@@ -9,6 +10,10 @@ import type { ProjectSummary } from '@/data';
 import { BACKUP_EXTENSION, BackupError, restoreBackup } from '@/data/backup';
 import { restoreUnsaved } from '@/data/rescue';
 import { AccountLink } from '@/features/account/account-link';
+import { CloudOnly } from '@/features/cloud/cloud-only';
+import { ProjectCloud } from '@/features/cloud/project-cloud';
+import { isProblem } from '@/features/cloud/status-label';
+import { useCloud, useCloudIds } from '@/features/cloud/use-cloud';
 import { exportFileName } from '@/features/editor/export/export-options';
 import { useMessages } from '@/i18n';
 import { LanguageSelect } from '@/i18n/language-select';
@@ -20,7 +25,7 @@ import { InstallApp } from './install-app';
 import { OpenBackup } from './open-backup';
 import { NewProjectDialog } from './new-project-dialog';
 import { ProjectCard } from './project-card';
-import { backUpProject, copyProject, renameProject } from './project-operations';
+import { backUpProject, copyProject, renameProject, withSuffix } from './project-operations';
 import { RenameDialog } from './rename-dialog';
 import { createSampleProject } from './sample-project';
 
@@ -33,6 +38,7 @@ export function ProjectsScreen() {
   const [creating, setCreating] = useState(false);
   const [renaming, setRenaming] = useState<ProjectSummary>();
   const [deleting, setDeleting] = useState<ProjectSummary>();
+  const [detaching, setDetaching] = useState<ProjectSummary>();
   const [actionError, setActionError] = useState<string>();
   const [notice, setNotice] = useState<string>();
   const [preparing, setPreparing] = useState(false);
@@ -113,7 +119,21 @@ export function ProjectsScreen() {
     setPreparing(false);
   };
 
-  const projects = list.status === 'ready' ? list.projects : [];
+  const projects = useMemo(() => (list.status === 'ready' ? list.projects : []), [list]);
+  const cloud = useCloud();
+  const cloudIds = useCloudIds(cloud);
+  const ready = list.status === 'ready';
+  useEffect(() => {
+    if (cloud && ready) void cloud.refresh(projects.map(({ id }) => id));
+  }, [cloud, ready, projects]);
+
+  const onKeepBoth = (project: ProjectSummary) => {
+    const copyName = (name: string) => withSuffix(name, t.cloud.deviceCopy);
+    void run(async () => {
+      const status = await cloud?.keepBoth(project.id, copyName);
+      if (status && !isProblem(status)) setNotice(t.cloud.keptBoth(copyName(project.name)));
+    }, t.cloud.errors.unknown);
+  };
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 sm:px-8">
@@ -196,14 +216,42 @@ export function ProjectsScreen() {
                 }
                 onBackup={() => void onSaveBackup(project)}
                 onDelete={() => setDeleting(project)}
+                onDetach={cloudIds.has(project.id) ? () => setDetaching(project) : undefined}
+                cloud={
+                  cloud && (
+                    <ProjectCloud
+                      controller={cloud}
+                      projectId={project.id}
+                      onPull={() => void cloud.pull(project.id).then(refresh)}
+                      onKeepBoth={() => onKeepBoth(project)}
+                    />
+                  )
+                }
               />
             ))}
           </ul>
         )}
 
+        {cloud && ready && (
+          <CloudOnly
+            controller={cloud}
+            localIds={projects.map(({ id }) => id)}
+            onOpen={(id) => void cloud.pull(id).then(refresh)}
+          />
+        )}
+
         <p className="mt-auto flex items-start gap-2 pt-10 text-muted">
           <HardDrive className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
-          {t.projects.localOnly}
+          {cloud ? t.cloud.where : t.projects.localOnly}
+        </p>
+        <p className="mt-2 pl-6">
+          <Link
+            href="/inicio"
+            prefetch={false}
+            className="rounded-ctl text-muted underline underline-offset-4 hover:text-ink"
+          >
+            {t.landing.link}
+          </Link>
         </p>
       </main>
 
@@ -225,7 +273,9 @@ export function ProjectsScreen() {
         open={deleting !== undefined}
         onOpenChange={() => setDeleting(undefined)}
         title={t.projects.confirmTitle(deleting?.name ?? '')}
-        description={t.projects.confirmBody}
+        description={
+          deleting && cloudIds.has(deleting.id) ? t.cloud.deleteKeepsCloud : t.projects.confirmBody
+        }
         confirmLabel={t.projects.confirmAction}
         onConfirm={() => {
           if (!deleting) return;
@@ -233,6 +283,16 @@ export function ProjectsScreen() {
             () => projectRepository.remove(deleting.id),
             t.projects.removeFailed(deleting.name),
           );
+        }}
+      />
+      <ConfirmDialog
+        open={detaching !== undefined}
+        onOpenChange={() => setDetaching(undefined)}
+        title={t.cloud.removeTitle(detaching?.name ?? '')}
+        description={t.cloud.removeBody}
+        confirmLabel={t.cloud.removeAction}
+        onConfirm={() => {
+          if (detaching) void cloud?.detach(detaching.id);
         }}
       />
     </div>

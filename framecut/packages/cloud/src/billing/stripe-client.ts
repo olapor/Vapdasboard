@@ -58,7 +58,7 @@ export function createStripeClient({ config, fetch }: StripeClientDependencies) 
         'stripe-version': API_VERSION,
         ...(idempotencyKey && { 'idempotency-key': idempotencyKey }),
       },
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
       ...(body && { body: new URLSearchParams(body) }),
     });

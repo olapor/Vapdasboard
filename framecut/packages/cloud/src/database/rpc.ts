@@ -39,7 +39,7 @@ export function createSupabaseCaller(
       // Las claves `sb_secret_` no son JWT: van en `apikey` y no en `Authorization`.
       headers: { apikey: config.secretKey, 'content-type': 'application/json' },
       body: JSON.stringify(args),
-      redirect: 'error',
+      redirect: 'manual',
       signal: AbortSignal.timeout(TIMEOUT_MS),
     });
     const text = await response.text();

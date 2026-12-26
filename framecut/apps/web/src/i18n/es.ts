@@ -286,6 +286,26 @@ export const es = {
     },
   },
 
+  library: {
+    titles: {
+      media: 'Medios',
+      text: 'Texto',
+      effects: 'Efectos',
+      transitions: 'Transiciones',
+      filters: 'Filtros',
+      captions: 'Subtítulos',
+      timeline: 'Timeline',
+      inspector: 'Inspector',
+    },
+    textHint: 'Toca un estilo para ponerlo en el cabezal. Después se cambia todo.',
+    noClip: 'Toca un clip de la timeline, o lleva el cabezal a uno, y elige aquí su aspecto.',
+    noCut: 'Pon dos clips seguidos en una pista de vídeo y elige cómo pasar de uno a otro.',
+    appliesTo: (name: string) => `Se aplica a ${name}`,
+    appliesToMany: (count: number) => `Se aplica a los ${count} clips seleccionados`,
+    appliesToCut: (from: string, to: string) => `Entre ${from} y ${to}`,
+    everyCut: 'En todos los cortes',
+  },
+
   monitor: {
     title: 'Monitor',
     emptyFrame: (width: number, height: number, color: string) =>
@@ -531,6 +551,17 @@ export const es = {
     speedError: (min: number, max: number) => `Usa un número entre ${min} y ${max}.`,
     locked: 'La pista está bloqueada. Desbloquéala para editar este clip.',
     emptyText: 'Texto vacío',
+    groups: 'Ajustes del clip',
+    group: {
+      text: 'Texto',
+      basic: 'Básico',
+      color: 'Color',
+      effects: 'Efectos',
+      animation: 'Animación',
+      audio: 'Audio',
+      speed: 'Velocidad',
+      all: 'Todo',
+    },
     sections: {
       text: 'Texto',
       time: 'Tiempo',
@@ -663,9 +694,6 @@ export const es = {
 
   text: {
     add: 'Texto',
-    templates: 'Plantillas',
-    templatesTitle: 'Plantillas de título',
-    templatesHint: 'Se añaden en el cabezal. Después puedes cambiarlo todo en el inspector.',
     presets: {
       title: 'Título',
       subtitle: 'Subtítulo',
@@ -819,6 +847,8 @@ export const es = {
     duration: 'Duración',
     estimatedSize: 'Tamaño estimado',
     format: 'Formato',
+    moreFrames: (fps: string) =>
+      `El proyecto va a ${fps}. Con más fotogramas tarda más y pesa más, y solo se nota si tus vídeos ya los tienen.`,
     localNote: 'El vídeo se crea en este dispositivo. Tus archivos no se envían a ningún sitio.',
     progress: 'Progreso de la exportación',
     frames: (done: string, total: string) => `${done} de ${total} fotogramas`,

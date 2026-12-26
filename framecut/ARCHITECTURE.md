@@ -3,8 +3,9 @@
 Documento vivo. Describe lo que hay construido y lo que está previsto; cada apartado indica en qué
 fase se implementa. Si el código y este documento se contradicen, es un error que hay que corregir.
 
-**Estado actual: fases 1 a 5 terminadas. De la 6, la exportación local y el servicio de render, que espera a la nube de la
-Fase 7 para atender a usuarios.**
+**Estado actual: fases 1 a 5 terminadas. De la 6, la exportación local y el servicio de render, todavía sin conectar a la
+nube. De la 7 y la 8, cuentas, proyectos en la nube y suscripciones: terminadas y probadas en local, apagadas hasta que
+el propietario ponga las claves.**
 
 ---
 
@@ -75,16 +76,15 @@ framecut/
 ├─ apps/
 │  ├─ web/                  Aplicación Next.js
 │  │   ├─ src/app/           Rutas (solo composición, sin lógica)
-│  │   ├─ src/features/      projects/ · editor/
-│  │   ├─ src/data/          Repositorio de proyectos (IndexedDB hoy, nube en Fase 7)
+│  │   ├─ src/features/      projects/ · editor/ · account/ · plans/ · cloud/ · landing/
+│  │   ├─ src/data/          Repositorios de proyectos: IndexedDB y nube
+│  │   ├─ src/server/        Sesión, configuración y acceso a la nube. Nunca llega al navegador
+│  │   ├─ src/proxy.ts       Renueva la sesión (en Next 16 sustituye a `middleware`)
 │  │   ├─ src/i18n/          Textos en español e inglés
 │  │   ├─ src/ui/            Componentes base de la identidad visual
 │  │   └─ e2e/               Pruebas Playwright
 │  └─ render/               Servicio de exportación: Node, Chromium y FFmpeg nativo. Con su Dockerfile
-├─ supabase/migrations/     SQL de cuentas, proyectos, archivos, cuotas y cola de exportación
-│
-│  Previsto, todavía no existe:
-└─ API, cuentas y pagos     Fases 7 y 8
+└─ supabase/migrations/     SQL de cuentas, proyectos, archivos, cuotas y cola de exportación
 ```
 
 Regla de dependencias: `web → engine → core`, `render → engine → core` y `cloud → core`. Nunca al revés.
@@ -95,8 +95,11 @@ Regla de dependencias: `web → engine → core`, `render → engine → core` y
 | ------------------------------- | ------------------------------------------------------ | ---- |
 | `/`                             | Proyectos: crear, abrir, renombrar, duplicar, eliminar | 1    |
 | `/editor/[projectId]`           | Editor                                                 | 1    |
-| `/entrar`, `/cuenta`, `/planes` | Cuenta, consumo y facturación                          | 7–8  |
-| `/api/*`                        | Subidas, renders, webhooks                             | 7–8  |
+| `/inicio`                       | Presentación                                           | 7    |
+| `/entrar`, `/registro`, `/recuperar`, `/auth/volver` | Acceso                            | 7    |
+| `/cuenta`, `/planes`            | Cuenta, consumo y facturación                          | 7–8  |
+| `/api/nube/*`, `/api/sesion`    | Proyectos, subidas y descargas                         | 7    |
+| `/api/stripe/webhook`           | Avisos de Stripe                                       | 8    |
 
 ## 5. Dependencias
 
@@ -117,7 +120,7 @@ Regla de dependencias: `web → engine → core`, `render → engine → core` y
 | @mediabunny/aac-encoder | AAC al exportar              | 6    | Chrome de Linux y Firefox no codifican AAC. MPL-2.0; lleva dentro el codificador de FFmpeg (LGPL-2.1)   |
 | Fontsource              | Letras de los textos         | 5    | Doce familias libres (OFL 1.1; Permanent Marker, Apache 2.0) servidas con la aplicación                 |
 | Transformers.js 4       | Subtítulos automáticos       | 9    | Whisper en el dispositivo, sin servidor ni coste. Apache 2.0; su motor, ONNX Runtime Web, MIT           |
-| Supabase                | Cuentas                      | 7    | Requisito                                                                                               |
+| Supabase                | Cuentas                      | 7    | Requisito. `@supabase/ssr` guarda la sesión en cookies; solo se usa en el servidor                      |
 | `pg` (solo desarrollo)  | Pruebas de base de datos     | 7    | Contra un Postgres temporal. R2 y Stripe se usan sin SDK: basta firmar peticiones                       |
 | Stripe                  | Pagos                        | 8    | Requisito                                                                                               |
 
@@ -226,7 +229,7 @@ la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 
 ### 6.3 Base de datos (Fase 7)
 
-Construida y probada en local contra Postgres; la aplicación todavía no la usa. SQL en `supabase/migrations`.
+SQL en `supabase/migrations`. Probada contra Postgres y, con la aplicación, a través de PostgREST y GoTrue.
 
 | Tabla               | Contenido                                                                     | Escribe                         |
 | ------------------- | ----------------------------------------------------------------------------- | ------------------------------- |
@@ -465,27 +468,63 @@ o más a 12 Mb/s y 638×360. Falta probarlo con GPU y construir la imagen del co
 
 ## 10. Persistencia
 
-`ProjectRepository` es una interfaz con una implementación por medio. Hoy, IndexedDB; en la Fase 7, Supabase.
+`ProjectRepository` es una interfaz con una implementación por medio: IndexedDB, donde se edita siempre, y la nube (§11).
 
 - **Autoguardado** 600 ms después del último cambio y al ocultar la página. El estado que se muestra es el real. Si la
   página se cierra antes, lo pendiente queda en `localStorage` y se guarda al volver, salvo que otra pestaña haya
   guardado algo entretanto (`data/rescue.ts`). Un documento que no se podría volver a abrir no se guarda.
 - **Control de revisión.** Guardar exige la revisión leída. Si otra pestaña guardó antes, se detiene y se avisa;
   nunca se sobrescribe en silencio.
-- **Limitación actual, visible en la interfaz:** los proyectos están solo en ese navegador.
+- Sin cuenta, los proyectos están solo en ese navegador, y la interfaz lo dice.
 
 ## 11. SaaS y seguridad (Fases 7, 8 y 10)
 
-El código de servidor está en `packages/cloud`, sin Next ni React. Un empaquetado para el navegador que lo importe falla.
+El código de servidor está en `packages/cloud`, sin Next ni React, y en `apps/web/src/server`. Un empaquetado para el navegador
+que los importe falla.
+
+**Encendido.** `readCloudConfig` lee las variables al arrancar. Tres partes independientes: cuentas, proyectos en la nube y
+suscripciones. Sin variables no hay nube ni botones que la mencionen; a medias, esa parte queda apagada y el registro dice qué
+falta. Una clave secreta en una variable `NEXT_PUBLIC_` detiene el arranque.
+
+**Sesión.** El navegador no habla con Supabase ni recibe claves: solo tiene una cookie `HttpOnly`, `SameSite=Lax` y `Secure`.
+`proxy.ts` la renueva y no autoriza nada; cada página, acción y ruta pregunta a Supabase quién es (`currentUser`), así que una
+sesión cerrada en otro sitio deja de valer al momento.
+
+- Registro, recuperación y reenvío responden lo mismo exista o no la cuenta. También ante el límite de envíos, que solo
+  salta con cuentas que existen.
+- El destino tras entrar sale de una lista cerrada (`safeDestination`), y los enlaces del correo se forman con `SITE_URL`,
+  no con la cabecera `Host`.
+- Cambiar la contraseña exige la actual o un enlace de recuperación de hace menos de 15 minutos, y cierra las demás sesiones.
+- Las rutas `/api/nube` exigen sesión, que la escritura salga de esta web y que la cuenta sea la que la página cree.
+- **Sin conexión.** El service worker guarda `/` y el editor, que se componen sin mirar quién ha entrado, y los archivos de la versión. La cuenta
+  se pregunta a `/api/sesion`, que nunca se guarda.
+
+**Sincronización** (`features/cloud/sync.ts`). Se edita siempre en el dispositivo; la nube es una copia de los proyectos que
+el usuario sube, uno a uno. Por cada uno se anota qué revisión de aquí y de allí eran iguales:
+
+| Aquí       | En la nube | Qué se hace                                                                      |
+| ---------- | ---------- | -------------------------------------------------------------------------------- |
+| Cambió     | Igual      | Se sube solo                                                                     |
+| Igual      | Cambió     | Se avisa, y «Traer los cambios» lo baja                                          |
+| Cambió     | Cambió     | No se toca nada. «Conservar las dos» guarda lo de aquí como otro proyecto y después baja |
+| Cualquiera | Borrado    | Vuelve a ser un proyecto local. No reaparece en la nube sin pedirlo              |
+
+Los dos lados repiten la comprobación al guardar (revisión esperada). Los archivos se bajan antes que el documento: si algo
+falla, aquí no ha cambiado nada. La miniatura y la onda no viajan, se rehacen.
 
 - **Subidas.** El cliente pide permiso → el servidor comprueba sesión y proyecto, y reserva la cuota → abre una subida multiparte con una clave
   aleatoria → firma cada parte durante 15 minutos, con su tamaño exacto → el cliente envía las partes a R2 → el servidor
-  la cierra y contrasta el tamaño real → un proceso deduce el tipo de los bytes y analiza el contenido con `ffprobe`. Hasta entonces el recurso
+  la cierra y contrasta el tamaño real → después de responder, deduce el tipo de los bytes y analiza el contenido. Hasta entonces el recurso
   no se puede usar. Todas son multiparte, también las pequeñas: al cancelarla dejan de valer las URL ya entregadas.
 - **Descargas** solo con URL firmada de 10 minutos y tras comprobar la propiedad. El bucket no es público, y el tipo que recibe el
   navegador es el comprobado, no el declarado.
-- **`ffprobe`** se ejecuta sin intérprete de órdenes, con un único lector permitido, solo el protocolo `file`, tiempo y
-  salida limitados y sin heredar las claves del entorno. HEIC se rechaza: FFmpeg 6 no lo puede comprobar.
+- **Análisis sin servidor aparte.** `createDemuxProbe` lee de R2 solo los tramos que necesita y saca formato, códecs, tamaño y duración
+  con mediabunny, sin disco ni programas externos: así cabe en Workers. Un archivo por petición, con lecturas y tiempo
+  limitados. No decodifica: uno con la imagen dañada por dentro pasa, y falla al abrirlo en el editor. Lo que se
+  interrumpa lo retoma la siguiente consulta. En las pruebas, `ffprobe` confirma cada resultado. Un MP4 de media hora
+  gasta unos 30-45 ms de CPU (medido en Node), más de lo que promete el plan gratuito.
+- **Limpieza de R2** tras cada borrado o subida, sin tareas programadas (`afterCleanup`).
+- **HEIC** se rechaza al subir: no se puede comprobar.
 - **FFmpeg procesa entrada hostil**: contenedor sin privilegios, sin red durante el proceso, protocolos
   restringidos a `file`, y límites de CPU, memoria y tiempo.
 - **Stripe**: Checkout y portal alojados. El plan cambia únicamente por webhook con firma verificada e idempotente. Un evento
@@ -537,6 +576,12 @@ navegador. El núcleo no contiene textos de interfaz: devuelve identificadores q
 
 Las pruebas de `packages/cloud` levantan su propio Postgres (`/usr/lib/postgresql` o `PG_BIN`) y usan FFmpeg. Si falta alguno, se
 omiten con un aviso; con `FRAMECUT_REQUIRE_SERVICES=1`, fallan. R2 se sustituye por un servidor local que comprueba las firmas.
+
+`pnpm e2e:nube` prueba la aplicación compilada con la nube encendida contra Postgres, **GoTrue y PostgREST auténticos** (se
+descargan de sus publicaciones, comprobando su huella). R2, Stripe y el correo son sustitutos locales. Nada de eso forma
+parte de la aplicación. `pnpm --filter @framecut/web e2e:nube:cloudflare` repite lo mismo sobre `wrangler dev`, tras `build:cloudflare`;
+`e2e:cuentas:cloudflare`, solo con las claves de Supabase. Queda por comprobar contra los servicios reales: el recorrido completo de Google, el CORS de R2, el pago de
+Stripe y la entrega de correos.
 
 `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.
 Chromium es el único navegador probado hasta ahora; Safari y Firefox están pendientes y son

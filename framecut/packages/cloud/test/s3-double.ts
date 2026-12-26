@@ -12,6 +12,15 @@ export async function startS3Double() {
   const objects = new Map<string, Buffer>();
   const uploads = new Map<string, { key: string; parts: Map<number, Buffer> }>();
   const server = createServer((request, response) => {
+    // Las reglas CORS que la guía pide poner en el bucket.
+    response.setHeader('access-control-allow-origin', '*');
+    response.setHeader('access-control-expose-headers', 'ETag');
+    if (request.method === 'OPTIONS') {
+      response.setHeader('access-control-allow-methods', 'GET, PUT');
+      response.setHeader('access-control-allow-headers', 'content-type, range');
+      response.writeHead(204).end();
+      return;
+    }
     void readBody(request).then((body) => {
       const { status, text, headers } = handle(request, body);
       response.writeHead(status, headers ?? {}).end(request.method === 'HEAD' ? undefined : text);
@@ -73,6 +82,12 @@ export async function startS3Double() {
       default: {
         const object = objects.get(key);
         if (!object) return error(404, 'NoSuchKey');
+        const [, start, end] = /^bytes=(\d+)-(\d+)$/.exec(request.headers.range ?? '') ?? [];
+        if (start !== undefined && end !== undefined) {
+          const part = object.subarray(Number(start), Number(end) + 1);
+          const range = `bytes ${start}-${Number(start) + part.length - 1}/${object.length}`;
+          return { status: 206, text: part, headers: { 'content-range': range } };
+        }
         const type = query.get('response-content-type') ?? 'application/octet-stream';
         return {
           status: 200,

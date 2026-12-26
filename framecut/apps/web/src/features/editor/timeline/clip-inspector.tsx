@@ -2,6 +2,7 @@ import { Trash2 } from 'lucide-react';
 import type { Asset, Clip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
+import { AnimationSection } from '../inspector/animation-section';
 import {
   AudioSection,
   ColorSection,
@@ -11,6 +12,7 @@ import {
 } from '../inspector/clip-sections';
 import { HighlightSection } from '../inspector/highlight-section';
 import { TextSection } from '../inspector/text-section';
+import { InspectorTabs } from '../inspector/inspector-tabs';
 import { useSession } from '../session/session-context';
 import { removeSelected } from './actions';
 import { useClipTitle } from './clip-title';
@@ -34,14 +36,29 @@ export function ClipInspector({ clip, track, asset }: ClipInspectorProps) {
         {title}
       </h3>
       {track.locked && <p className="mb-3 text-muted">{t.clip.locked}</p>}
-      {clip.kind === 'text' && <TextSection clip={clip} track={track} />}
-      {clip.kind === 'text' && <HighlightSection clip={clip} track={track} />}
-      <TimeSection clip={clip} track={track} hasSpeed={!!asset && asset.kind !== 'image'} />
-      {visual && <TransformSection clip={clip} track={track} />}
-      {/* El texto ya elige sus colores. */}
-      {visual && clip.kind === 'media' && <ColorSection clip={clip} track={track} />}
-      {visual && <EffectsSection clip={clip} track={track} />}
-      {clip.kind === 'media' && audible && <AudioSection clip={clip} track={track} />}
+      <InspectorTabs
+        groups={{
+          ...(clip.kind === 'text' && {
+            text: (
+              <>
+                <TextSection clip={clip} track={track} />
+                <HighlightSection clip={clip} track={track} />
+              </>
+            ),
+            animation: <AnimationSection clip={clip} track={track} />,
+          }),
+          ...(visual && { basic: <TransformSection clip={clip} track={track} /> }),
+          // El texto ya elige sus colores.
+          ...(visual &&
+            clip.kind === 'media' && { color: <ColorSection clip={clip} track={track} /> }),
+          ...(visual && { effects: <EffectsSection clip={clip} track={track} /> }),
+          ...(clip.kind === 'media' &&
+            audible && { audio: <AudioSection clip={clip} track={track} /> }),
+          speed: (
+            <TimeSection clip={clip} track={track} hasSpeed={!!asset && asset.kind !== 'image'} />
+          ),
+        }}
+      />
       <fieldset
         disabled={track.locked}
         className="-mx-3 border-t border-line px-3 pt-3 disabled:opacity-50"

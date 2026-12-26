@@ -4,7 +4,7 @@ export * from './database/cloud-database';
 export * from './storage/object-key';
 export * from './storage/object-storage';
 export type { UploadedPart } from './storage/multipart';
-export type { MediaProbe, ProbeReport } from './media/ffprobe';
+export type { MediaProbe, MediaSource, ProbeReport } from './media/probe';
 export * from './media/validate';
 export * from './plans/entitlements';
 export * from './billing/webhook-signature';

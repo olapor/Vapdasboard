@@ -3,6 +3,11 @@ import { expect } from '@playwright/test';
 import type { Page } from '@playwright/test';
 
 export async function createProject(page: Page, name: string, format = 'Horizontal HD') {
+  // Con «Todo», cada prueba tiene a mano cualquier ajuste sin cambiar de pestaña.
+  await page.addInitScript(() => {
+    const state = { basic: 'all', text: 'all', audio: 'all' };
+    localStorage.setItem('framecut-inspector', JSON.stringify({ state, version: 0 }));
+  });
   await page.goto('/');
   await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
   await page.getByRole('textbox', { name: 'Nombre' }).fill(name);
@@ -20,6 +25,15 @@ export async function openTab(page: Page, name: string) {
 }
 
 export const openInspector = (page: Page) => openTab(page, 'Inspector');
+
+/** Añade un título en el cabezal desde el catálogo de textos. */
+export async function addTitle(page: Page) {
+  await openTab(page, 'Texto');
+  await page
+    .getByRole('list', { name: 'Texto' })
+    .getByRole('button', { name: 'Título', exact: true })
+    .click();
+}
 
 export const fixture = (name: string) => `${import.meta.dirname}/fixtures/${name}`;
 

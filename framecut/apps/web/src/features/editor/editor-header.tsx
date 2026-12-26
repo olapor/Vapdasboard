@@ -3,6 +3,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Keyboard, LayoutPanelLeft, Redo2, Undo2 } from 'lucide-react';
 import { MAX_NAME_LENGTH, projectNameSchema } from '@framecut/core';
+import { EditorCloudStatus } from '@/features/cloud/editor-cloud-status';
 import { useMessages } from '@/i18n';
 import { ConfirmDialog } from '@/ui/dialog';
 import { CommitInput } from '@/ui/commit-input';
@@ -44,6 +45,7 @@ export function EditorHeader({ desktop, onOpenHelp, onOpenExport }: EditorHeader
       <span role="status" className="shrink-0 px-2 text-xs text-muted">
         {t.editor.save[SAVE_LABELS[saveStatus]]}
       </span>
+      <EditorCloudStatus />
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <HistoryButtons />
         {desktop && <PanelsMenu />}

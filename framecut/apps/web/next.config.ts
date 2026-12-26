@@ -18,8 +18,16 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@framecut/core', '@framecut/cloud'],
+  // Comprueba los archivos subidos. Empaquetado, cada ruta llevaría su propia copia.
+  serverExternalPackages: ['mediabunny'],
   turbopack: {
     resolveAlias: {
+      // El codificador de sonido solo se usa en el navegador, y al servidor le sumaría 1,5 MB: el plan
+      // gratuito de Cloudflare admite 3 MB comprimidos en total.
+      '@mediabunny/aac-encoder': {
+        browser: '@mediabunny/aac-encoder',
+        default: './src/server/browser-only.ts',
+      },
       // Los subtítulos automáticos solo usan el procesador. El motor con WebGPU pesa el doble.
       'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
     },

@@ -277,6 +277,26 @@ export const en: Messages = {
     },
   },
 
+  library: {
+    titles: {
+      media: 'Media',
+      text: 'Text',
+      effects: 'Effects',
+      transitions: 'Transitions',
+      filters: 'Filters',
+      captions: 'Captions',
+      timeline: 'Timeline',
+      inspector: 'Inspector',
+    },
+    textHint: 'Tap a style to place it at the playhead. You can change everything afterwards.',
+    noClip: 'Tap a clip in the timeline, or move the playhead over one, then choose its look here.',
+    noCut: 'Put two clips side by side on a video track, then choose how one leads to the other.',
+    appliesTo: (name) => `Applies to ${name}`,
+    appliesToMany: (count) => `Applies to the ${count} selected clips`,
+    appliesToCut: (from, to) => `Between ${from} and ${to}`,
+    everyCut: 'On every cut',
+  },
+
   monitor: {
     title: 'Monitor',
     emptyFrame: (width, height, color) =>
@@ -519,6 +539,17 @@ export const en: Messages = {
     speedError: (min, max) => `Use a number between ${min} and ${max}.`,
     locked: 'This track is locked. Unlock it to edit this clip.',
     emptyText: 'Empty text',
+    groups: 'Clip settings',
+    group: {
+      text: 'Text',
+      basic: 'Basic',
+      color: 'Color',
+      effects: 'Effects',
+      animation: 'Animation',
+      audio: 'Audio',
+      speed: 'Speed',
+      all: 'All',
+    },
     sections: {
       text: 'Text',
       time: 'Time',
@@ -650,9 +681,6 @@ export const en: Messages = {
 
   text: {
     add: 'Text',
-    templates: 'Templates',
-    templatesTitle: 'Title templates',
-    templatesHint: 'Added at the playhead. You can change everything later in the inspector.',
     presets: {
       title: 'Title',
       subtitle: 'Subtitle',
@@ -805,6 +833,8 @@ export const en: Messages = {
     duration: 'Duration',
     estimatedSize: 'Estimated size',
     format: 'Format',
+    moreFrames: (fps: string) =>
+      `This project runs at ${fps}. More frames take longer and weigh more, and only show if your videos already have them.`,
     localNote: 'The video is created on this device. Your files are not sent anywhere.',
     progress: 'Export progress',
     frames: (done: string, total: string) => `${done} of ${total} frames`,

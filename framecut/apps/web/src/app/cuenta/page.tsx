@@ -41,7 +41,8 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
 }
 
 export default async function AccountPage({ searchParams }: PageProps<'/cuenta'>) {
-  if (!cloudConfig().accounts) return <AccountsOff />;
+  const { accounts, storage, billing } = cloudConfig();
+  if (!accounts) return <AccountsOff />;
   const user = await currentUser();
   if (!user) redirect('/entrar?seguir=/cuenta');
   const [t, name, account] = await Promise.all([getMessages(), readName(user.id), readUsage()]);
@@ -61,10 +62,16 @@ export default async function AccountPage({ searchParams }: PageProps<'/cuenta'>
             <SubmitButton variant="secondary">{t.account.signOut}</SubmitButton>
           </form>
         </Section>
-        <Section title={`${t.account.plan}: ${t.account.planNames[account.plan.id]}`}>
-          <SubscriptionSummary />
-          <UsageSection {...account} />
-        </Section>
+        {storage || billing ? (
+          <Section title={`${t.account.plan}: ${t.account.planNames[account.plan.id]}`}>
+            <SubscriptionSummary />
+            <UsageSection {...account} />
+          </Section>
+        ) : (
+          <Section title={t.account.projects}>
+            <p className="text-muted">{t.account.projectsOnDevice}</p>
+          </Section>
+        )}
         <Section title={t.account.security}>
           {password ? <ChangePasswordForm /> : <p>{t.account.googleOnly}</p>}
         </Section>

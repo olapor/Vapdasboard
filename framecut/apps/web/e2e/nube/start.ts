@@ -1,11 +1,17 @@
 import { spawn } from 'node:child_process';
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
+import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { startS3Double } from '../../../../packages/cloud/test/s3-double.ts';
 import { startStripeDouble } from '../../../../packages/cloud/test/stripe-double.ts';
 import { startMailbox } from './mailbox.ts';
 import { PUBLISHABLE_KEY, SECRET_KEY, startSupabase } from './supabase.ts';
 
 /*
+ * Con `FRAMECUT_RUNTIME=workers` usa `wrangler dev` y la compilación de Cloudflare, que es donde se publica;
+ * con `FRAMECUT_ONLY_ACCOUNTS=1` pone solo las claves de Supabase.
+ *
  * Arranca la aplicación compilada con la nube encendida, contra servicios de este mismo equipo. Escucha en
  * `E2E_PORT`; en el puerto siguiente, las pruebas consultan el correo y los datos de conexión.
  */
@@ -27,7 +33,7 @@ try {
   }
   console.error(`\n⚠ SIN SERVICIOS DE NUBE: se OMITEN sus pruebas. ${String(error)}\n`);
   createServer((_, response) => response.end('sin servicios')).listen(port);
-  serveState({ missing: true }, () => undefined);
+  serveState({ missing: true });
 }
 
 async function start() {
@@ -49,36 +55,84 @@ async function start() {
   });
   cleanups.push(stripe.close);
 
-  const app = spawn('pnpm', ['exec', 'next', 'start', '--port', String(port)], {
-    cwd: path.join(import.meta.dirname, '../..'),
-    stdio: 'inherit',
-    env: {
-      ...process.env,
-      SITE_URL: siteUrl,
-      SUPABASE_URL: supabase.url,
-      SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
-      SUPABASE_SECRET_KEY: SECRET_KEY,
+  const bucket = await startS3Double();
+  cleanups.push(() => void bucket.close());
+
+  const accounts = {
+    SITE_URL: siteUrl,
+    SUPABASE_URL: supabase.url,
+    SUPABASE_PUBLISHABLE_KEY: PUBLISHABLE_KEY,
+    SUPABASE_SECRET_KEY: SECRET_KEY,
+  };
+  const app = launch({
+    ...accounts,
+    ...(process.env['FRAMECUT_ONLY_ACCOUNTS'] !== '1' && {
+      R2_ENDPOINT: bucket.config.endpoint,
+      R2_ACCOUNT_ID: '0'.repeat(32),
+      R2_BUCKET: bucket.config.bucket,
+      R2_ACCESS_KEY_ID: bucket.config.accessKeyId,
+      R2_SECRET_ACCESS_KEY: bucket.config.secretAccessKey,
       STRIPE_API_URL: stripe.url,
       STRIPE_SECRET_KEY: stripeKeys.secretKey,
       STRIPE_WEBHOOK_SECRET: stripeKeys.webhookSecret,
       STRIPE_PRICES_CREATOR: 'price_creator, price_creator_anual',
       STRIPE_PRICES_PRO: 'price_pro',
       STRIPE_PRICES_STUDIO: 'price_studio',
-    },
+    }),
   });
   cleanups.push(() => app.kill('SIGTERM'));
   app.on('exit', stop);
-  serveState({ postgresPort: supabase.postgresPort, supabaseUrl: supabase.url }, (to) => ({
-    count: mailbox.count(to),
-    text: mailbox.last(to)?.text,
-  }));
+  serveState(
+    {
+      onlyAccounts: process.env['FRAMECUT_ONLY_ACCOUNTS'] === '1',
+      postgresPort: supabase.postgresPort,
+      supabaseUrl: supabase.url,
+    },
+    { mailbox, bucket },
+  );
 }
 
-function serveState(state: object, readMail: (to: string) => unknown) {
+function launch(variables: Record<string, string>) {
+  const cwd = path.join(import.meta.dirname, '../..');
+  if (process.env['FRAMECUT_RUNTIME'] !== 'workers') {
+    return spawn('pnpm', ['exec', 'next', 'start', '--port', String(port)], {
+      cwd,
+      stdio: 'inherit',
+      env: { ...process.env, ...variables },
+    });
+  }
+  const folder = mkdtempSync(path.join(tmpdir(), 'framecut-workers-'));
+  cleanups.push(() => rmSync(folder, { recursive: true, force: true }));
+  const envFile = path.join(folder, 'variables');
+  writeFileSync(
+    envFile,
+    Object.entries(variables)
+      .map(([name, value]) => `${name}="${value}"\n`)
+      .join(''),
+  );
+  const options = ['--port', String(port), '--env-file', envFile, '--persist-to', folder];
+  // Directamente y no con pnpm: así recibe la señal de parada y no deja nada en marcha.
+  return spawn('node_modules/.bin/wrangler', ['dev', ...options], { cwd, stdio: 'inherit' });
+}
+
+interface Doubles {
+  mailbox: Awaited<ReturnType<typeof startMailbox>>;
+  bucket: Awaited<ReturnType<typeof startS3Double>>;
+}
+
+function serveState(state: object, doubles?: Doubles) {
   const server = createServer((request, response) => {
-    const url = new URL(request.url ?? '', 'http://localhost');
-    const to = url.searchParams.get('correo');
-    response.end(JSON.stringify(to === null ? state : readMail(to)));
+    const { pathname, searchParams } = new URL(request.url ?? '', 'http://localhost');
+    const to = searchParams.get('correo');
+    const answers: Record<string, () => unknown> = {
+      '/': () => state,
+      '/correo': () => ({
+        count: doubles?.mailbox.count(to ?? ''),
+        text: doubles?.mailbox.last(to ?? '')?.text,
+      }),
+      '/bucket': () => [...(doubles?.bucket.objects.keys() ?? [])],
+    };
+    response.end(JSON.stringify(answers[pathname]?.()));
   }).listen(port + 1, '127.0.0.1');
   cleanups.push(() => server.close());
 }

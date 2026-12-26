@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { expectAccessible, openInspector, openTab, saved } from './helpers';
+import { addTitle, expectAccessible, openInspector, openTab, saved } from './helpers';
 import { withClips } from './monitor-helpers';
 
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -86,12 +86,11 @@ test('encuadre, fusión, croma, filtros y curvas desde el inspector', async ({ p
 test('las plantillas de título crean textos con estilo y animación', async ({ page }) => {
   test.setTimeout(60_000);
   await withClips(page, 'naranja.png');
-  await openTab(page, 'Medios');
-  await page.getByRole('button', { name: 'Plantillas' }).click();
-  await expect(page.getByRole('dialog').locator('canvas')).toHaveCount(12);
+  await openTab(page, 'Texto');
+  const styles = page.getByRole('list', { name: 'Texto' });
+  await expect(styles.locator('canvas')).toHaveCount(12);
   await expectAccessible(page);
-  await page.getByRole('dialog').getByRole('button', { name: 'Cómic' }).click();
-  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await styles.getByRole('button', { name: 'Cómic' }).click();
 
   await openInspector(page);
   await expect(page.getByLabel('Tipo de letra')).toHaveValue('bangers');
@@ -118,8 +117,7 @@ test('el monitor dibuja cada tipo de letra propio, y no uno del sistema', async 
     if (message.type() === 'error') failures.push(message.text());
   });
   await withClips(page, 'naranja.png');
-  await page.getByRole('button', { name: 'Texto', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Título', exact: true }).click();
+  await addTitle(page);
   await page.getByLabel('Contenido').fill('Rgam');
   await page.getByRole('textbox', { name: 'Tamaño (%)' }).fill('40');
   await page.getByRole('textbox', { name: 'Tamaño (%)' }).press('Enter');

@@ -5,7 +5,9 @@ import { join } from 'node:path';
 import { FLICKS_PER_SECOND } from '@framecut/core';
 import { afterAll, beforeAll, describe, expect, inject, it } from 'vitest';
 import { validateMedia } from '../src';
-import { createFfprobe } from '../src/media/ffprobe';
+import type { MediaSource } from '../src';
+import { createDemuxProbe } from '../src/media/demux-probe';
+import { createFfprobe } from './ffprobe';
 
 const VIDEO = '-f lavfi -i testsrc=s=320x180:r=30:d=1 -f lavfi -i sine=d=1';
 const H264 = '-c:v libx264 -preset ultrafast -pix_fmt yuv420p -c:a aac';
@@ -27,13 +29,20 @@ const RECIPES: [name: string, arguments_: string][] = [
   ['foto.png', '-f lavfi -i testsrc=s=64x48 -frames:v 1'],
   ['foto.jpg', '-f lavfi -i testsrc=s=64x48 -frames:v 1'],
   ['foto.webp', '-f lavfi -i testsrc=s=64x48 -frames:v 1'],
+  ['sin-perdida.webp', '-f lavfi -i testsrc=s=64x48 -frames:v 1 -lossless 1'],
+  ['foto.avif', '-f lavfi -i testsrc=s=64x48 -frames:v 1 -still-picture 1'],
   ['animado.gif', '-f lavfi -i testsrc=s=64x48:d=1'],
   ['antiguo.mp4', `${VIDEO} -c:v mpeg4 -c:a aac`],
 ];
 
-describe.skipIf(!inject('ffprobe'))('análisis de archivos con ffprobe', () => {
+const PROBES = [
+  { reader: 'ffprobe', probe: createFfprobe() },
+  { reader: 'el lector propio', probe: createDemuxProbe() },
+];
+
+describe.skipIf(!inject('ffprobe')).each(PROBES)('análisis con $reader', ({ reader, probe }) => {
   let folder: string;
-  const probe = createFfprobe();
+  const onlyFfprobe = it.skipIf(reader !== 'ffprobe');
 
   beforeAll(() => {
     folder = mkdtempSync(join(tmpdir(), 'framecut-medios-'));
@@ -58,17 +67,17 @@ describe.skipIf(!inject('ffprobe'))('análisis de archivos con ffprobe', () => {
     rmSync(folder, { recursive: true });
   });
 
+  const open = (name: string): MediaSource => {
+    const content = readFileSync(join(folder, name));
+    const read = (start: number, end: number) => Promise.resolve(content.subarray(start, end));
+    return { bytes: content.length, read };
+  };
   const validate = (
     name: string,
     options: { maxSeconds?: number; expectedBytes?: number } = {},
   ) => {
-    const path = join(folder, name);
-    const bytes = statSync(path).size;
-    const head = readFileSync(path).subarray(0, 64);
-    return validateMedia(
-      { path, head, bytes, expectedBytes: bytes, maxSeconds: 60, ...options },
-      probe,
-    );
+    const file = open(name);
+    return validateMedia({ ...file, expectedBytes: file.bytes, maxSeconds: 60, ...options }, probe);
   };
 
   it('describe un vídeo con la forma del documento', async () => {
@@ -114,10 +123,13 @@ describe.skipIf(!inject('ffprobe'))('análisis de archivos con ffprobe', () => {
     expect(result).toMatchObject({ ok: true, contentType, media: { kind: 'audio' } });
   });
 
-  it.each(['foto.png', 'foto.jpg', 'foto.webp', 'animado.gif'])('%s es imagen', async (name) => {
-    const media = { kind: 'image', width: 64, height: 48 };
-    expect(await validate(name)).toMatchObject({ ok: true, media });
-  });
+  it.each(['foto.png', 'foto.jpg', 'foto.webp', 'sin-perdida.webp', 'foto.avif', 'animado.gif'])(
+    '%s es imagen',
+    async (name) => {
+      const media = { kind: 'image', width: 64, height: 48 };
+      expect(await validate(name)).toMatchObject({ ok: true, media });
+    },
+  );
 
   it.each([
     ['lista.mp4', 'unsupported-format'],
@@ -137,25 +149,36 @@ describe.skipIf(!inject('ffprobe'))('análisis de archivos con ffprobe', () => {
     expect(wrong).toMatchObject({ reason: 'size-mismatch' });
   });
 
-  it('una lista de reproducción no se abre ni pidiéndoselo a ffprobe', async () => {
-    expect(await probe.inspect(join(folder, 'lista.mp4'), 'mov', false)).toBeUndefined();
-    expect(await probe.inspect(join(folder, 'concat.mp4'), 'mov', false)).toBeUndefined();
+  it('una lista de reproducción no se abre ni pidiéndoselo al lector', async () => {
+    expect(await probe.inspect(open('lista.mp4'), 'mov', false)).toBeUndefined();
+    expect(await probe.inspect(open('concat.mp4'), 'mov', false)).toBeUndefined();
   });
 
-  it('corta un proceso que no termina, sin intérprete y sin las claves del entorno', async () => {
-    const script = join(folder, 'lento.sh');
-    writeFileSync(script, `#!/bin/sh\nenv > "${folder}/entorno"\nexec sleep 30\n`, { mode: 0o755 });
-    process.env['R2_SECRET_ACCESS_KEY'] = 'no-debe-verse';
-    const started = Date.now();
-    const slow = createFfprobe({ binary: script, timeoutMs: 300 });
-    expect(await slow.inspect('$(touch x); y', 'mov', false)).toBeUndefined();
-    delete process.env['R2_SECRET_ACCESS_KEY'];
-    expect(Date.now() - started).toBeLessThan(5000);
-    expect(readFileSync(join(folder, 'entorno'), 'utf8')).not.toContain('no-debe-verse');
+  it('no poder leer el archivo es un fallo del servicio, no un archivo dañado', async () => {
+    const { bytes } = open('video.mp4');
+    const read = () => Promise.reject(new Error('sin red'));
+    await expect(probe.inspect({ bytes, read }, 'mov', false)).rejects.toThrow('sin red');
   });
 
-  it('si falta ffprobe es un error del servidor, no un archivo dañado', async () => {
+  onlyFfprobe(
+    'corta un proceso que no termina, sin intérprete y sin las claves del entorno',
+    async () => {
+      const script = join(folder, 'lento.sh');
+      writeFileSync(script, `#!/bin/sh\nenv > "${folder}/entorno"\nexec sleep 30\n`, {
+        mode: 0o755,
+      });
+      process.env['R2_SECRET_ACCESS_KEY'] = 'no-debe-verse';
+      const started = Date.now();
+      const slow = createFfprobe({ binary: script, timeoutMs: 300 });
+      expect(await slow.inspect(open('video.mp4'), 'mov', false)).toBeUndefined();
+      delete process.env['R2_SECRET_ACCESS_KEY'];
+      expect(Date.now() - started).toBeLessThan(5000);
+      expect(readFileSync(join(folder, 'entorno'), 'utf8')).not.toContain('no-debe-verse');
+    },
+  );
+
+  onlyFfprobe('si falta ffprobe es un error del servidor, no un archivo dañado', async () => {
     const absent = createFfprobe({ binary: join(folder, 'no-existe') });
-    await expect(absent.inspect(join(folder, 'video.mp4'), 'mov', false)).rejects.toThrow('ENOENT');
+    await expect(absent.inspect(open('video.mp4'), 'mov', false)).rejects.toThrow('ENOENT');
   });
 });
