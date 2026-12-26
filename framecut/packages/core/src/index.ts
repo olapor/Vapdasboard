@@ -14,6 +14,7 @@ export * from './frame/evaluate';
 export * from './frame/graph';
 export * from './subtitles/clips';
 export * from './subtitles/parse';
+export * from './subtitles/transcript';
 export { clipContains } from './timeline/edit';
 export * from './timeline/timecode';
 export * from './timeline/timing';

@@ -18,6 +18,12 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   poweredByHeader: false,
   transpilePackages: ['@framecut/core'],
+  turbopack: {
+    resolveAlias: {
+      // Los subtítulos automáticos solo usan el procesador. El motor con WebGPU pesa el doble.
+      'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
+    },
+  },
   experimental: {
     // Al fundir módulos, Turbopack repite los de mediabunny en varios trozos. Sus clases quedan
     // duplicadas, sus `instanceof` fallan y ningún vídeo se puede leer.

@@ -365,6 +365,36 @@ export const es = {
         : `Se han descartado ${count} sin texto o con los tiempos al revés.`,
     failed: (name: string) => `En «${name}» no hay subtítulos SRT o VTT que se puedan leer.`,
     dismiss: 'Descartar el aviso',
+    auto: {
+      open: 'Subtítulos automáticos',
+      intro:
+        'Escucha todo lo que suena en el proyecto y escribe lo que se dice, con sus tiempos, en una pista nueva.',
+      language: 'Idioma en el que se habla',
+      download: (size: string) =>
+        `La primera vez se descargan ${size} de huggingface.co. Después quedan en este dispositivo y funciona sin conexión.`,
+      ready: 'El modelo de voz ya está descargado en este dispositivo.',
+      privacy: 'El sonido no sale de aquí: se escucha en este dispositivo.',
+      advice:
+        'Conviene repasar el resultado: se equivoca con nombres propios y cuando hay ruido. Si hay música, silencia antes su pista.',
+      noSound: 'En la timeline no hay nada que suene.',
+      busy: 'Ya se están preparando.',
+      start: 'Empezar',
+      downloadAndStart: (size: string) => `Descargar ${size} y empezar`,
+      removeModel: (size: string) => `Borrar el modelo (${size})`,
+      progress: 'Progreso de los subtítulos automáticos',
+      downloading: (done: string, total: string) => `Descargando el modelo: ${done} de ${total}`,
+      preparing: 'Preparando el modelo…',
+      listening: 'Escuchando el proyecto',
+      cancel: 'Cancelar subtítulos automáticos',
+      name: 'Subtítulos automáticos',
+      errors: {
+        network:
+          'No se ha podido descargar el modelo de voz. Comprueba la conexión y vuelve a probar.',
+        silence: 'No se ha oído a nadie hablar.',
+        failed:
+          'No se han podido hacer los subtítulos. Puede que al dispositivo le falte memoria: cierra otras pestañas y vuelve a probar.',
+      },
+    },
   },
 
   timeline: {

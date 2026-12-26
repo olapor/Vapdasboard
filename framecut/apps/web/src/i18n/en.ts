@@ -356,6 +356,35 @@ export const en: Messages = {
         : `${count} were discarded because they had no text or their times were reversed.`,
     failed: (name) => `There are no readable SRT or VTT captions in “${name}”.`,
     dismiss: 'Dismiss this message',
+    auto: {
+      open: 'Automatic captions',
+      intro:
+        'Listens to everything that plays in the project and writes what is said, with its timing, on a new track.',
+      language: 'Spoken language',
+      download: (size) =>
+        `The first time, ${size} are downloaded from huggingface.co. After that they stay on this device and it works offline.`,
+      ready: 'The speech model is already on this device.',
+      privacy: 'The sound never leaves this device.',
+      advice:
+        'Check the result: it gets proper names wrong and struggles with noise. If there is music, mute its track first.',
+      noSound: 'Nothing in the timeline makes a sound.',
+      busy: 'They are already being made.',
+      start: 'Start',
+      downloadAndStart: (size) => `Download ${size} and start`,
+      removeModel: (size) => `Delete the model (${size})`,
+      progress: 'Automatic captions progress',
+      downloading: (done, total) => `Downloading the model: ${done} of ${total}`,
+      preparing: 'Preparing the model…',
+      listening: 'Listening to the project',
+      cancel: 'Cancel automatic captions',
+      name: 'Automatic captions',
+      errors: {
+        network: 'The speech model could not be downloaded. Check your connection and try again.',
+        silence: 'Nobody was heard speaking.',
+        failed:
+          'The captions could not be made. The device may be short of memory: close other tabs and try again.',
+      },
+    },
   },
 
   timeline: {

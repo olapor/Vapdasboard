@@ -1,7 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
 import { parseSubtitles, subtitleClips } from '@framecut/core';
-import type { Command, ExecuteOptions, ProjectDocument } from '@framecut/core';
+import type { Command, Cue, ExecuteOptions, ProjectDocument } from '@framecut/core';
 import { decodeSubtitles } from './decode-subtitles';
 
 export type SubtitleNotice =
@@ -18,6 +18,8 @@ export interface SubtitleImporter {
   /** Resultado de los últimos archivos añadidos. */
   store: StoreApi<{ notices: readonly SubtitleNotice[] }>;
   add: (files: readonly File[]) => Promise<void>;
+  /** Coloca subtítulos que no vienen de un archivo. `false` si no hay ninguno. */
+  place: (name: string, cues: readonly Cue[]) => boolean;
   dismiss: () => void;
 }
 
@@ -33,12 +35,16 @@ export function createSubtitleImporter({
   const store = createStore<{ notices: readonly SubtitleNotice[] }>(() => ({ notices: [] }));
   const createId = () => crypto.randomUUID();
 
-  const place = async (file: File): Promise<SubtitleNotice> => {
+  const read = async (file: File): Promise<SubtitleNotice> => {
     const { name } = file;
     if (file.size > MAX_BYTES) return { status: 'failed', name };
     const { cues, discarded } = parseSubtitles(
       decodeSubtitles(new Uint8Array(await file.arrayBuffer())),
     );
+    return place(name, cues, discarded);
+  };
+
+  const place = (name: string, cues: readonly Cue[], discarded = 0): SubtitleNotice => {
     const clips = subtitleClips(cues, document().settings.frameRate, createId);
     const [first] = clips;
     if (!first) return { status: 'failed', name };
@@ -61,13 +67,19 @@ export function createSubtitleImporter({
       const notices: SubtitleNotice[] = [];
       for (const file of files) {
         notices.push(
-          await place(file).catch((error: unknown) => {
+          await read(file).catch((error: unknown) => {
             console.error(error);
             return { status: 'failed' as const, name: file.name };
           }),
         );
       }
       store.setState({ notices });
+    },
+    place(name, cues) {
+      const notice = place(name, cues);
+      if (notice.status === 'failed') return false;
+      store.setState({ notices: [notice] });
+      return true;
     },
     dismiss: () => store.setState({ notices: [] }),
   };
