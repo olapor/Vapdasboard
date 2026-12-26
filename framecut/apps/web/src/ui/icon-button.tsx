@@ -9,7 +9,7 @@ export const iconButtonClass =
 
 interface IconButtonProps extends Omit<ComponentProps<'button'>, 'aria-label' | 'children'> {
   label: string;
-  hint?: string;
+  hint?: string | undefined;
   children: ReactNode;
 }
 

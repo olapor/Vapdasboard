@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createMediaClip, createProject, FLICKS_PER_SECOND } from '@framecut/core';
-import { outputSize, shownTime } from './monitor-frame';
+import { frameFileName, outputSize, shownTime } from './monitor-frame';
 
 const HD = { width: 1920, height: 1080 };
 
@@ -32,4 +32,8 @@ it('en el final exacto muestra el último fotograma', () => {
   expect(shownTime(document, FLICKS_PER_SECOND)).toBe((FLICKS_PER_SECOND * 24) / 25);
   expect(shownTime(document, FLICKS_PER_SECOND / 5)).toBe(FLICKS_PER_SECOND / 5);
   expect(shownTime(document, FLICKS_PER_SECOND * 2)).toBe(FLICKS_PER_SECOND * 2);
+});
+
+it('nombra el fotograma guardado sin caracteres prohibidos en ningún sistema', () => {
+  expect(frameFileName('Boda: 1/2', '00:01:02;03')).toBe('Boda- 1-2 00-01-02-03.png');
 });

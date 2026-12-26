@@ -261,6 +261,14 @@ export const en: Messages = {
   canvas: {
     box: (name) => `${name} in the frame. Use the arrow keys to move it`,
     editText: 'Edit the text in the frame',
+    options: 'Monitor options',
+    safeAreas: 'Safe areas',
+    grid: 'Rule-of-thirds grid',
+    fullScreen: 'Full screen',
+    exitFullScreen: 'Exit full screen',
+    saveFrame: 'Save this frame',
+    frameSaved: 'Frame saved to your downloads.',
+    frameFailed: 'The frame could not be saved. Check that no file is missing.',
   },
 
   timeline: {

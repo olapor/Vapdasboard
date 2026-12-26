@@ -269,6 +269,14 @@ export const es = {
   canvas: {
     box: (name: string) => `${name} en la imagen. Usa las flechas para moverlo`,
     editText: 'Editar el texto en la imagen',
+    options: 'Opciones del monitor',
+    safeAreas: 'Zonas seguras',
+    grid: 'Rejilla de tercios',
+    fullScreen: 'Pantalla completa',
+    exitFullScreen: 'Salir de pantalla completa',
+    saveFrame: 'Guardar este fotograma',
+    frameSaved: 'Fotograma guardado en tus descargas.',
+    frameFailed: 'No se ha podido guardar el fotograma. Comprueba que no falte ningún archivo.',
   },
 
   timeline: {

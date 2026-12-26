@@ -33,6 +33,10 @@ export function outputSize(
   };
 }
 
+/** Sin los caracteres que algún sistema no admite en un nombre de archivo. */
+export const frameFileName = (project: string, timecode: string) =>
+  `${project.replaceAll(/[\\/:*?"<>|]/g, '-')} ${timecode.replaceAll(/[:;]/g, '-')}.png`;
+
 export function uniqueProblems(problems: readonly SourceProblem[]): SourceProblem[] {
   return [...new Map(problems.map((problem) => [problem.assetId, problem])).values()];
 }
