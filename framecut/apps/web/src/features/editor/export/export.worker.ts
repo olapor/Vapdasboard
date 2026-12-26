@@ -1,16 +1,19 @@
-import type { ExportSettings, ProjectDocument } from '@framecut/core';
-import { ExportError, exportMp4 } from '@framecut/engine';
+import type { ExportSettings, GifSettings, ProjectDocument } from '@framecut/core';
+import { ExportError, exportGif, exportMp4 } from '@framecut/engine';
 import type { ExportErrorCode } from '@framecut/engine';
 import { mediaStore } from '@/data';
 import { loadDocumentFonts, registerFonts } from '../preview/fonts';
 import type { FontFile } from '../preview/fonts';
-import { MEMORY_LIMIT, openTarget } from './destination';
+import { FILE_TYPES, MEMORY_LIMIT, openTarget } from './destination';
 import type { ExportTarget } from './destination';
 import { createMemoryFile } from './memory-file';
 
+export type ExportJob =
+  { format: 'mp4'; settings: ExportSettings } | { format: 'gif'; settings: GifSettings };
+
 export interface ExportRequest {
   document: ProjectDocument;
-  settings: ExportSettings;
+  job: ExportJob;
   fonts: FontFile[];
   target: ExportTarget;
 }
@@ -31,7 +34,7 @@ const post = (response: ExportResponse) => self.postMessage(response);
 
 /** Un Worker por exportación: cancelar es terminarlo. */
 self.onmessage = async ({ data }: MessageEvent<ExportRequest>) => {
-  const { document, settings, fonts, target } = data;
+  const { document, job, fonts, target } = data;
   try {
     // Con otra letra, el vídeo no sería el que se ha visto.
     registerFonts(fonts);
@@ -44,15 +47,16 @@ self.onmessage = async ({ data }: MessageEvent<ExportRequest>) => {
   try {
     const { writable, blob } =
       target.kind === 'memory'
-        ? createMemoryFile(MEMORY_LIMIT)
+        ? createMemoryFile(MEMORY_LIMIT, FILE_TYPES[job.format].mime)
         : { writable: await openTarget(target), blob: () => undefined };
-    await exportMp4({
+    const options = {
       document,
-      settings,
       writable,
-      load: async (assetId) => (await mediaStore.get(assetId))?.file,
+      load: async (assetId: string) => (await mediaStore.get(assetId))?.file,
       onProgress: report,
-    });
+    };
+    if (job.format === 'gif') await exportGif({ ...options, settings: job.settings });
+    else await exportMp4({ ...options, settings: job.settings });
     post({ type: 'done', blob: blob() });
   } catch (error) {
     console.error(error);

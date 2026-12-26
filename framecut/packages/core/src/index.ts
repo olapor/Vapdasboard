@@ -12,6 +12,7 @@ export * from './commands/history';
 export type { ClipLook } from './commands/arrange-commands';
 export type { ClipSection } from './commands/clip-commands';
 export * from './export/settings';
+export * from './export/gif-settings';
 export * from './frame/audio';
 export * from './frame/evaluate';
 export * from './frame/framing';

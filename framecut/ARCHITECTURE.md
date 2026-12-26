@@ -419,6 +419,10 @@ editando, y cancelar es terminarlo. La reproducción queda en pausa, para no com
   que elija el usuario si el navegador lo permite; si no, en uno temporal del almacén privado (OPFS) que después se
   descarga; y si tampoco, en memoria, con un máximo de 256 MB. Los temporales de una pestaña que se cerró a mitad se
   borran al volver a abrir el editor.
+- **GIF** (`exportGif`, en `export/gif`). Compone al doble de tamaño y promedia. De cada fotograma solo escribe el
+  rectángulo que cambia, con su propia paleta de 255 colores y un tramado fijo que no parpadea; lo quieto queda
+  transparente o, si no cambia nada, alarga el fotograma anterior. Solo guarda en memoria una imagen y medio mega de
+  archivo. Hasta 30 segundos, 800 px de lado y 20 fps; no necesita H.264. El peso que se anuncia es orientativo.
 - **Fallos.** Antes de empezar se comprueba el códec con esos ajustes, el espacio y que no falte ningún archivo. Una capa
   ilegible detiene la exportación: nunca se deja fuera en silencio. Si se pierde la tarjeta gráfica se espera hasta 10 s
   y se repite ese fotograma. Cada causa tiene su código y su texto.

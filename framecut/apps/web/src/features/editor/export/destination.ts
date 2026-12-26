@@ -23,7 +23,13 @@ export interface Destination {
 /** Máximo que se guarda en memoria. Más allá, muchos móviles cierran la pestaña. */
 export const MEMORY_LIMIT = 256 * 1024 ** 2;
 
-const MP4 = 'video/mp4';
+/** Lo que cambia de un formato a otro al guardarlo. */
+export const FILE_TYPES = {
+  mp4: { extension: 'mp4', mime: 'video/mp4' },
+  gif: { extension: 'gif', mime: 'image/gif' },
+} as const;
+export type ExportFormat = keyof typeof FILE_TYPES;
+
 const DIRECTORY = 'exportaciones';
 
 interface SaveFilePicker {
@@ -37,11 +43,15 @@ interface SaveFilePicker {
  * Elige el destino. Hay que llamarla en respuesta directa a una pulsación: puede preguntar dónde
  * guardar. Devuelve `undefined` si el usuario se echa atrás.
  */
-export async function openDestination(fileName: string): Promise<Destination | undefined> {
+export async function openDestination(
+  fileName: string,
+  format: ExportFormat,
+): Promise<Destination | undefined> {
+  const { mime, extension } = FILE_TYPES[format];
   const { showSaveFilePicker } = window as SaveFilePicker;
   if (showSaveFilePicker) {
     try {
-      const types = [{ accept: { [MP4]: ['.mp4'] } }];
+      const types = [{ accept: { [mime]: [`.${extension}`] } }];
       return await chosenFile(
         await showSaveFilePicker.call(window, { suggestedName: fileName, types }),
       );
@@ -51,13 +61,13 @@ export async function openDestination(fileName: string): Promise<Destination | u
     }
   }
   try {
-    return await temporaryFile(fileName);
+    return await temporaryFile(fileName, format);
   } catch (error) {
     console.error(error); // Ventanas privadas de algunos navegadores.
     return {
       target: { kind: 'memory' },
       savedAs: null,
-      file: (blob) => Promise.resolve(new File(blob ? [blob] : [], fileName, { type: MP4 })),
+      file: (blob) => Promise.resolve(new File(blob ? [blob] : [], fileName, { type: mime })),
       discard: () => Promise.resolve(),
     };
   }
@@ -77,12 +87,13 @@ async function chosenFile(handle: FileSystemFileHandle): Promise<Destination> {
   };
 }
 
-async function temporaryFile(fileName: string): Promise<Destination> {
-  const { handle, discard } = await createTemporaryFile(DIRECTORY, 'mp4');
+async function temporaryFile(fileName: string, format: ExportFormat): Promise<Destination> {
+  const { mime, extension } = FILE_TYPES[format];
+  const { handle, discard } = await createTemporaryFile(DIRECTORY, extension);
   return {
     target: { kind: 'temporary', handle },
     savedAs: null,
-    file: async () => new File([await handle.getFile()], fileName, { type: MP4 }),
+    file: async () => new File([await handle.getFile()], fileName, { type: mime }),
     discard,
   };
 }

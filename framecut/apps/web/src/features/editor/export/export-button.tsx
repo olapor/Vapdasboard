@@ -15,7 +15,8 @@ export function ExportButton({ onClick }: { onClick: () => void }) {
   const Icon = { idle: Share, running: undefined, done: Check, failed: TriangleAlert }[
     state.status
   ];
-  const text = t.export.button[state.status];
+  const isGif = 'format' in state && state.format === 'gif';
+  const text = isGif && state.status === 'done' ? t.export.gif.done : t.export.button[state.status];
   const label = percent ? `${text} ${percent}` : text;
   return (
     <>

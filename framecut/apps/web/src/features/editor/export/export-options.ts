@@ -70,6 +70,31 @@ export function estimateBytes(
   return ((videoBitrate + audioBitrate) * seconds) / 8;
 }
 
+/** Lado largo de los tamaños de GIF, sin contar los que agrandarían el proyecto. */
+const GIF_SIDES = [800, 640, 480, 320];
+export const GIF_FPS = [20, 15, 10] as const;
+
+/** De mayor a menor. Un proyecto diminuto se exporta a su tamaño. */
+export function gifSizes({ width, height }: Size): Size[] {
+  const long = Math.max(width, height);
+  const sides = GIF_SIDES.filter((side) => side <= long);
+  return (sides.length > 0 ? sides : [long]).map((side) => ({
+    width: Math.max(16, Math.round((width * side) / long)),
+    height: Math.max(16, Math.round((height * side) / long)),
+  }));
+}
+
+/**
+ * Orientativo y tirando a alto: los vídeos del proyecto de ejemplo, que son suaves, salen entre 0,12 y 0,2. Un
+ * plano con mucho detalle en movimiento pesa más; uno quieto, muchísimo menos.
+ */
+const GIF_BYTES_PER_PIXEL = 0.3;
+/** A partir de aquí, muchas redes y casi todos los correos lo rechazan. */
+export const HEAVY_GIF_BYTES = 15_000_000;
+
+export const estimateGifBytes = ({ width, height }: Size, frames: number) =>
+  Math.round(width * height * frames * GIF_BYTES_PER_PIXEL);
+
 /** Con acentos y emojis cada carácter ocupa varios bytes, y los sistemas admiten 255 en total. */
 const MAX_NAME_BYTES = 200;
 const RESERVED = /^(con|prn|aux|nul|com\d|lpt\d)$/i;

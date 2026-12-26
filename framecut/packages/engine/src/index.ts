@@ -26,6 +26,8 @@ export { createSceneRenderer } from './render/scene-renderer';
 export type { SceneRenderer, SceneRendererOptions } from './render/scene-renderer';
 export { exportMp4 } from './export/export-mp4';
 export type { ExportMp4Options, StreamTargetChunk } from './export/export-mp4';
+export { exportGif } from './export/gif/export-gif';
+export type { ExportGifOptions } from './export/gif/export-gif';
 export { ExportError } from './export/export-error';
 export type { ExportErrorCode } from './export/export-error';
 export { canEncodeVideo } from './export/video-encoding';

@@ -1006,6 +1006,26 @@ export const en: Messages = {
       done: 'Video ready',
       failed: 'Could not export',
     },
+    formats: { mp4: 'MP4 video', gif: 'Animated GIF' },
+    gif: {
+      idle: 'Export GIF',
+      running: 'Exporting GIF',
+      done: 'GIF ready',
+      failed: 'The export failed',
+      size: 'Size',
+      from: 'Starts at (s)',
+      length: 'Lasts (s)',
+      limit: (seconds) =>
+        `A GIF can last ${seconds} seconds at most. Choose which part of the project you want.`,
+      rangeError: (last, max) =>
+        `Start between 0 and ${last} seconds, and make it last between 0.1 and ${max}.`,
+      heavy: (size) =>
+        `It could take up about ${size}, and many sites will not accept it. Try a shorter length, a smaller size or fewer frames. An MP4 would be much smaller.`,
+      note: 'No sound, 256 colours, and it loops forever. It is created on this device.',
+      runningNote:
+        'You can keep editing: changes do not affect this GIF. Playback is not available meanwhile, and this tab must stay open.',
+      download: 'Save GIF',
+    },
     empty:
       'This project is empty, so there is nothing to export. Add a clip or some text to the timeline.',
     noEncoder:

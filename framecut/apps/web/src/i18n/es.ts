@@ -1026,6 +1026,26 @@ export const es = {
       done: 'Vídeo listo',
       failed: 'No se ha podido exportar',
     },
+    formats: { mp4: 'Vídeo MP4', gif: 'GIF animado' },
+    gif: {
+      idle: 'Exportar GIF',
+      running: 'Exportando GIF',
+      done: 'GIF listo',
+      failed: 'No se ha podido exportar',
+      size: 'Tamaño',
+      from: 'Empieza en (s)',
+      length: 'Dura (s)',
+      limit: (seconds: number) =>
+        `Un GIF puede durar ${seconds} segundos como mucho. Elige qué parte del proyecto quieres.`,
+      rangeError: (last: string, max: string) =>
+        `Empieza entre 0 y ${last} segundos, y que dure entre 0,1 y ${max}.`,
+      heavy: (size: string) =>
+        `Puede pesar unos ${size}, y muchos sitios no lo admitirán. Prueba con menos duración, tamaño o fotogramas. En MP4 pesaría mucho menos.`,
+      note: 'Sin sonido, con 256 colores y repetido sin fin. Se crea en este dispositivo.',
+      runningNote:
+        'Puedes seguir editando: los cambios no afectan a este GIF. Mientras tanto no se puede reproducir, y hay que dejar esta pestaña abierta.',
+      download: 'Guardar GIF',
+    },
     empty:
       'Este proyecto está vacío, así que no hay nada que exportar. Añade algún clip o un texto a la timeline.',
     noEncoder:

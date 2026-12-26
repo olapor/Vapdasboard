@@ -2,19 +2,20 @@ import { createStore } from 'zustand/vanilla';
 import { download } from '@/ui/download';
 import { keepScreenOn } from '@/ui/keep-screen-on';
 import type { StoreApi } from 'zustand/vanilla';
-import { exportFrameCount } from '@framecut/core';
-import type { ExportSettings, ProjectDocument } from '@framecut/core';
+import { exportFrameCount, gifFrameCount } from '@framecut/core';
+import type { ProjectDocument } from '@framecut/core';
 import { pageFonts } from '../preview/fonts';
 import { openDestination, removeStaleExports } from './destination';
-import type { Destination } from './destination';
-import { estimateBytes, exportFileName } from './export-options';
-import type { ExportFailureCode, ExportRequest, ExportResponse } from './export.worker';
+import type { Destination, ExportFormat } from './destination';
+import { estimateBytes, estimateGifBytes, exportFileName } from './export-options';
+import type { ExportFailureCode, ExportJob, ExportRequest, ExportResponse } from './export.worker';
 import { createRemainingTime } from './remaining-time';
 
 export type ExportState =
   | { status: 'idle' }
   | {
       status: 'running';
+      format: ExportFormat;
       frames: number;
       total: number;
       /** Aún no se sabe cuando es `undefined`. */
@@ -22,6 +23,7 @@ export type ExportState =
     }
   | {
       status: 'done';
+      format: ExportFormat;
       file: File;
       /** Nombre con el que ya está guardado, si el usuario eligió dónde. */
       savedAs: string | null;
@@ -36,7 +38,7 @@ export interface Exporter {
    * Exporta una instantánea del documento: se puede seguir editando. Hay que llamarla en respuesta
    * directa a una pulsación, porque puede preguntar dónde guardar.
    */
-  start: (document: ProjectDocument, settings: ExportSettings) => Promise<void>;
+  start: (document: ProjectDocument, job: ExportJob) => Promise<void>;
   cancel: () => void;
   /** Guarda el resultado en la carpeta de descargas. */
   download: () => void;
@@ -79,7 +81,7 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
     store.setState({ status: 'failed', code, detail }, true);
   };
 
-  const finish = async (blob: Blob | undefined) => {
+  const finish = async (format: ExportFormat, blob: Blob | undefined) => {
     const current = destination;
     if (!current) return;
     stop();
@@ -90,7 +92,7 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
       // Ya es del usuario: nada de lo que venga después debe borrarlo.
       if (savedAs !== null) destination = undefined;
       store.setState(
-        { status: 'done', file, savedAs, delivery: savedAs === null ? null : 'saved' },
+        { status: 'done', format, file, savedAs, delivery: savedAs === null ? null : 'saved' },
         true,
       );
     } catch (error) {
@@ -104,11 +106,12 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
     worker = new Worker(new URL('./export.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }: MessageEvent<ExportResponse>) => {
       if (data.type === 'failed') fail(data.code, data.detail);
-      else if (data.type === 'done') void finish(data.blob);
+      else if (data.type === 'done') void finish(request.job.format, data.blob);
       else {
         const { frames, total } = data;
         const secondsLeft = remaining(frames, total, performance.now());
-        store.setState({ status: 'running', frames, total, secondsLeft }, true);
+        const { format } = request.job;
+        store.setState({ status: 'running', format, frames, total, secondsLeft }, true);
       }
     };
     // El Worker captura sus errores; si aun así cae, suele ser por falta de memoria.
@@ -132,26 +135,28 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
 
   return {
     store,
-    async start(document, settings) {
+    async start(document, job) {
+      const { format } = job;
       if (choosing || isRunning(store.getState())) return;
       choosing = true;
-      const chosen = await openDestination(exportFileName(document.name)).finally(() => {
-        choosing = false;
-      });
+      const chosen = await openDestination(exportFileName(document.name, format), format).finally(
+        () => {
+          choosing = false;
+        },
+      );
       if (!chosen) return;
       if (disposed) return chosen.discard();
       discard();
       destination = chosen;
-      const total = exportFrameCount(document, settings);
-      const seconds = (total * settings.frameRate.den) / settings.frameRate.num;
+      const { total, bytes } = measure(document, job);
       const { kind } = chosen.target;
-      const fits = kind !== 'temporary' || (await hasSpace(estimateBytes(settings, seconds)));
+      const fits = kind !== 'temporary' || (await hasSpace(bytes));
       // Mejor saberlo ahora que tras media hora de espera.
       if (!fits) return fail('storage-full');
-      store.setState({ status: 'running', frames: 0, total, secondsLeft: undefined }, true);
+      store.setState({ status: 'running', format, frames: 0, total, secondsLeft: undefined }, true);
       onRunning(true);
       releaseScreen = keepScreenOn();
-      launch({ document, settings, target: chosen.target, fonts: pageFonts() });
+      launch({ document, job, target: chosen.target, fonts: pageFonts() });
     },
     cancel() {
       if (!isRunning(store.getState())) return;
@@ -191,6 +196,18 @@ export function createExporter(onRunning: (running: boolean) => void): Exporter 
       if (!(state.status === 'done' && state.delivery)) discard();
     },
   };
+}
+
+/** Fotogramas y peso previsto. */
+function measure(document: ProjectDocument, job: ExportJob) {
+  if (job.format === 'gif') {
+    const total = gifFrameCount(document, job.settings);
+    return { total, bytes: estimateGifBytes(job.settings, total) };
+  }
+  const { frameRate } = job.settings;
+  const total = exportFrameCount(document, job.settings);
+  const seconds = (total * frameRate.den) / frameRate.num;
+  return { total, bytes: estimateBytes(job.settings, seconds) };
 }
 
 /** El archivo temporal cuenta en el espacio que el navegador concede a la página. */

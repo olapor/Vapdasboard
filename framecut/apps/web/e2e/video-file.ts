@@ -203,3 +203,13 @@ export function clapper(file: string): { flashes: number[]; beeps: number[] } {
     beeps: starts(sound.length, 48_000, (i) => Math.abs(sound[i] ?? 0) > 0.2),
   };
 }
+
+/** Tamaño de un GIF y lo que dura cada fotograma, en segundos. */
+export function gifFrames(file: string) {
+  const result = probe(file, '-show_packets', '-show_streams');
+  const [stream] = result['streams'] as StreamInfo[];
+  if (stream?.codec_name !== 'gif') throw new Error('No es un GIF');
+  const packets = result['packets'] as { duration_time: string }[];
+  const delays = packets.map((packet) => Number(packet.duration_time));
+  return { width: stream.width, height: stream.height, delays };
+}

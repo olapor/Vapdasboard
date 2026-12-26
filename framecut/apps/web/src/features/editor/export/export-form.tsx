@@ -201,7 +201,7 @@ interface ChoiceProps {
   children: ReactNode;
 }
 
-function Choice({ label, value, onChange, children }: ChoiceProps) {
+export function Choice({ label, value, onChange, children }: ChoiceProps) {
   return (
     <label className="flex flex-col gap-1.5 font-medium">
       {label}

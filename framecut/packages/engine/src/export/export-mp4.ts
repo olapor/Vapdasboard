@@ -17,12 +17,12 @@ import {
 } from 'mediabunny';
 import type { StreamTargetChunk } from 'mediabunny';
 import { createAudioMixer } from '../audio/audio-mixer';
-import { SourceError } from '../frames/media-library';
-import type { LoadMedia, SourceProblem } from '../frames/media-library';
+import type { LoadMedia } from '../frames/media-library';
 import { RenderError } from '../render/compositor';
 import type { Gl } from '../render/gl';
 import { createSceneRenderer } from '../render/scene-renderer';
 import { cancelOutput, createAacEncoder } from './aac-encoder';
+import { checkSources, failOn, visibleAssets } from './check-sources';
 import { asExportError, ExportError } from './export-error';
 import { createNv12Reader } from './nv12-reader';
 import type { Nv12Picture, Nv12Reader } from './nv12-reader';
@@ -81,7 +81,8 @@ async function writeMp4(
   if (total === 0) throw new ExportError('empty');
   const encoding = await findVideoEncoding(settings);
   if (!encoding) throw new ExportError('unsupported-video');
-  await checkSources(document, load);
+  const segments = audioSegments(document);
+  await checkSources([...visibleAssets(document), ...segments.map(({ assetId }) => assetId)], load);
 
   const release: (() => unknown)[] = [];
   try {
@@ -114,7 +115,6 @@ async function writeMp4(
     output.addAudioTrack(audio.source, { maximumPacketCount: audio.maximumPacketCount });
     await output.start();
 
-    const segments = audioSegments(document);
     let mixed = 0;
     /** El sonido va por delante, de medio en medio segundo. */
     const mixUntil = async (time: number) => {
@@ -141,23 +141,6 @@ async function writeMp4(
   } finally {
     for (const dispose of release.toReversed()) await dispose();
   }
-}
-
-/** Comprueba antes de empezar que están todos los archivos que se ven o se oyen. */
-async function checkSources(document: ProjectDocument, load: LoadMedia): Promise<void> {
-  const visible = document.tracks
-    .filter((track) => !track.hidden && track.kind === 'video')
-    .flatMap((track) => track.clips)
-    .flatMap((clip) => (clip.kind === 'media' ? [clip.assetId] : []));
-  const audible = audioSegments(document).map((segment) => segment.assetId);
-  for (const assetId of new Set([...visible, ...audible])) {
-    if (!(await load(assetId))) throw new SourceError({ assetId, reason: 'missing' });
-  }
-}
-
-/** Una capa que no se puede leer detiene la exportación: nunca se deja fuera sin avisar. */
-function failOn([problem]: readonly SourceProblem[]): void {
-  if (problem) throw new SourceError(problem);
 }
 
 /** Un fotograma ya encargado a la tarjeta gráfica, o `undefined` si es idéntico al anterior. */

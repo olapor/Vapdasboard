@@ -19,7 +19,10 @@ interface RunningProps {
   onHide: () => void;
 }
 
-export function ExportRunning({ state: { frames, total, secondsLeft }, onHide }: RunningProps) {
+export function ExportRunning({
+  state: { format, frames, total, secondsLeft },
+  onHide,
+}: RunningProps) {
   const t = useMessages();
   const locale = useLocale();
   const { exporter } = useSession();
@@ -47,7 +50,9 @@ export function ExportRunning({ state: { frames, total, secondsLeft }, onHide }:
           {t.export.frames(number.format(frames), number.format(total))}
         </p>
       </div>
-      <p className="text-muted">{t.export.runningNote}</p>
+      <p className="text-muted">
+        {format === 'gif' ? t.export.gif.runningNote : t.export.runningNote}
+      </p>
       <div className="flex flex-wrap justify-end gap-2">
         <Button variant="secondary" onClick={exporter.cancel}>
           {t.export.cancel}
@@ -60,9 +65,10 @@ export function ExportRunning({ state: { frames, total, secondsLeft }, onHide }:
   );
 }
 
-export function ExportDone({ state: { file, savedAs, delivery } }: { state: StateOf<'done'> }) {
+export function ExportDone({ state }: { state: StateOf<'done'> }) {
   const t = useMessages();
   const locale = useLocale();
+  const { format, file, savedAs, delivery } = state;
   const { exporter } = useSession();
   const [shareFailed, setShareFailed] = useState(false);
   // En muchos ordenadores existe la función, pero no admite archivos.
@@ -103,7 +109,7 @@ export function ExportDone({ state: { file, savedAs, delivery } }: { state: Stat
         {savedAs === null && (
           <Button onClick={exporter.download}>
             <Download className="size-4" aria-hidden="true" />
-            {t.export.download}
+            {format === 'gif' ? t.export.gif.download : t.export.download}
           </Button>
         )}
       </div>

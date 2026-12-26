@@ -1,15 +1,17 @@
 import { describe, expect, it } from 'vitest';
-import { exportSettingsSchema, FRAME_RATES } from '@framecut/core';
+import { exportSettingsSchema, FRAME_RATES, gifSettingsSchema } from '@framecut/core';
 import {
   AUDIO_BITRATE,
   estimateBytes,
   exportFileName,
+  gifSizes,
   presetBitrate,
   QUALITIES,
   sizeKey,
   sizeOptions,
 } from './export-options';
 
+const HUGE = { width: 7680, height: 4320 };
 const keys = (width: number, height: number) => sizeOptions({ width, height }).map(sizeKey);
 
 describe('resoluciones', () => {
@@ -79,6 +81,24 @@ describe('bitrate', () => {
 
   it('estima el tamaño a partir de los dos bitrates', () => {
     expect(estimateBytes({ videoBitrate: 8_000_000, audioBitrate: 192_000 }, 10)).toBe(10_240_000);
+  });
+});
+
+describe('GIF', () => {
+  it('conserva la proporción y nunca agranda', () => {
+    const gif = (width: number, height: number) => gifSizes({ width, height }).map(sizeKey);
+    expect(gif(1920, 1080)).toEqual(['800x450', '640x360', '480x270', '320x180']);
+    expect(gif(1080, 1920)[2]).toBe('270x480');
+    expect(gif(500, 500)).toEqual(['480x480', '320x320']);
+    expect(gif(200, 100)).toEqual(['200x100']);
+    for (const size of [...gifSizes({ width: 7680, height: 16 }), ...gifSizes(HUGE)]) {
+      const settings = { ...size, fps: 15, start: 0, duration: 1 };
+      expect(gifSettingsSchema.safeParse(settings).success).toBe(true);
+    }
+  });
+
+  it('su nombre lleva su extensión', () => {
+    expect(exportFileName('Mi vídeo', 'gif')).toBe('Mi vídeo.gif');
   });
 });
 

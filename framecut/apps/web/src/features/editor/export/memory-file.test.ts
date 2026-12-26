@@ -9,7 +9,7 @@ const chunk = (position: number, ...bytes: number[]) => ({
 });
 
 it('reúne trozos desordenados y entre bloques', async () => {
-  const { writable, blob } = createMemoryFile(10_000_000);
+  const { writable, blob } = createMemoryFile(10_000_000, 'video/mp4');
   const writer = writable.getWriter();
   const edge = 4 * 1024 ** 2;
   await writer.write(chunk(edge - 2, 1, 2, 3, 4));
@@ -21,7 +21,7 @@ it('reúne trozos desordenados y entre bloques', async () => {
 });
 
 it('avisa al llegar al límite', async () => {
-  const writer = createMemoryFile(3).writable.getWriter();
+  const writer = createMemoryFile(3, 'video/mp4').writable.getWriter();
   writer.closed.catch(() => undefined);
   await writer.write(chunk(0, 1, 2, 3));
   await expect(writer.write(chunk(3, 4))).rejects.toEqual(new ExportError('memory-limit'));

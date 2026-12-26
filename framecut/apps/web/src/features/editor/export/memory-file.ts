@@ -4,7 +4,7 @@ import type { StreamTargetChunk } from '@framecut/engine';
 const BLOCK = 4 * 1024 ** 2;
 
 /** Archivo en memoria que crece por bloques, sin volver a copiar lo ya escrito. */
-export function createMemoryFile(limit: number) {
+export function createMemoryFile(limit: number, type: string) {
   const blocks: Uint8Array<ArrayBuffer>[] = [];
   let size = 0;
   const writable = new WritableStream<StreamTargetChunk>({
@@ -23,7 +23,7 @@ export function createMemoryFile(limit: number) {
   const blob = () =>
     new Blob(
       blocks.map((block, index) => block.subarray(0, size - index * BLOCK)),
-      { type: 'video/mp4' },
+      { type },
     );
   return { writable, blob };
 }

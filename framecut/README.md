@@ -18,7 +18,7 @@ funciona sin conexión. Todo ocurre en el propio dispositivo: los vídeos no sal
   y VTT, exportación SRT, plantillas y palabra resaltada; también automáticos, sin que el sonido salga del dispositivo.
 - **Sonido**: volumen, fundidos, quitar silencios, normalizar, bajar la música con la voz y separar el audio.
 - **Grabar** voz, cámara o pantalla.
-- **Exportar** a MP4 (H.264 y AAC), con el chip de vídeo del equipo si lo hay, y copias de seguridad para llevar un proyecto a otro equipo.
+- **Exportar** a MP4 (H.264 y AAC) o a GIF animado de hasta 30 segundos, con el chip de vídeo del equipo si lo hay, y copias de seguridad para llevar un proyecto a otro equipo.
 
 Solo se ha probado en Chromium. La velocidad al exportar depende del dispositivo.
 

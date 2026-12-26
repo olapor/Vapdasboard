@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import { createProject, expectAccessible, fixture, openInspector, openTab, saved } from './helpers';
+import { downloadExport, startExport, withoutPicker } from './export-helpers';
+import { withClips } from './monitor-helpers';
+import { clapper } from './video-file';
 
 const clip = (page: Page, name: string) =>
   page.locator('[data-clip-id]').getByRole('button', { name });
@@ -94,4 +97,32 @@ test('arrastrar un punto es un solo paso y devuelve a su sitio lo que empujó', 
   await expect(duration(page)).toHaveValue('00:00:03:00');
   await openTab(page, 'Timeline');
   await expect(clip(page, 'naranja.png')).toHaveAccessibleName(/de 00:00:03:00 a/);
+});
+
+test('en el vídeo exportado, imagen y sonido siguen la misma curva', async ({ page }, info) => {
+  test.skip(info.project.name !== 'escritorio', 'No depende del tamaño de pantalla');
+  test.setTimeout(60_000);
+  await withoutPicker(page);
+  await withClips(page, 'claqueta.mp4');
+  await clip(page, 'claqueta.mp4')
+    .first()
+    .click({ position: { x: 30, y: 8 } });
+  await page.getByRole('radio', { name: 'Velocidad' }).check({ force: true });
+  await page.getByRole('button', { name: 'Curva', exact: true }).click();
+  // Lento al principio y rápido al final.
+  await points(page).first().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowDown');
+  await points(page).last().focus();
+  for (let i = 0; i < 4; i++) await page.keyboard.press('Shift+ArrowUp');
+  await startExport(page, { resolution: '640 × 360' });
+  const { file } = await downloadExport(page, info);
+  const { flashes, beeps } = clapper(file);
+  console.log('Pitidos (s):', beeps.map((time) => time.toFixed(3)).join(' '));
+  expect(beeps).toHaveLength(4);
+  const gaps = beeps.slice(1).map((time, index) => time - (beeps[index] ?? 0));
+  expect(gaps[0]).toBeGreaterThan((gaps[2] ?? 0) + 0.3);
+  beeps.forEach((time, index) => {
+    // Un fotograma, más lo que el estirado puede mover un ataque.
+    expect(Math.abs((flashes[index] ?? NaN) - time)).toBeLessThan(0.04 + 0.025);
+  });
 });
