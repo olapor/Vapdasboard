@@ -674,7 +674,7 @@ function reduction(texture: Texture, { framing, transform }: ClipLayer, output: 
 }
 
 function textImage(
-  { text: style, reveal }: Extract<ClipLayer['source'], { kind: 'text' }>,
+  { text: style, reveal, highlight }: Extract<ClipLayer['source'], { kind: 'text' }>,
   scale: number,
   output: Size,
   maxSide: number,
@@ -689,7 +689,7 @@ function textImage(
   const sharpness = Math.min(wanted, maxSide / Math.max(output.width, output.height));
   const width = Math.round(output.width * sharpness);
   const height = Math.round(output.height * sharpness);
-  const version = JSON.stringify([style, visible, width, height]);
+  const version = JSON.stringify([style, visible, width, height, highlight]);
   return {
     slot: `text:${version}`,
     version,
@@ -698,7 +698,7 @@ function textImage(
     rotation: 0,
     flip: false,
     straightAlpha: true,
-    withSource: (use) => use(rasterizeText(style, { width, height }, visible / letters)),
+    withSource: (use) => use(rasterizeText(style, { width, height }, visible / letters, highlight)),
   };
 }
 

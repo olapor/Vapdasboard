@@ -7,6 +7,7 @@ import type {
   Framing,
   LayerEffect,
   LayerTransform,
+  TextHighlight,
   TextStyle,
   ToneCurves,
 } from '../frame/graph';
@@ -186,6 +187,11 @@ export const textStyleSchema = z.strictObject({
     .nullable(),
 }) satisfies z.ZodType<TextStyle>;
 
+export const textHighlightSchema = z.strictObject({
+  type: z.enum(['color', 'box', 'fill', 'appear']),
+  color: hexColor,
+}) satisfies z.ZodType<TextHighlight>;
+
 export const textAnimationTypeSchema = z.enum([
   'fade',
   'slide-up',
@@ -301,6 +307,13 @@ export const textClipSchema = z.strictObject({
     in: textAnimationSchema.nullable(),
     out: textAnimationSchema.nullable(),
   }),
+  /** Resalta la palabra que suena. */
+  highlight: textHighlightSchema.exactOptional(),
+  /**
+   * Cuándo empieza cada palabra, desde el inicio del clip y, como los keyframes, puede que fuera de él. Si no
+   * hay tantas como en el texto, no se usan.
+   */
+  words: z.array(z.int()).max(MAX_TEXT_LENGTH).exactOptional(),
 });
 
 export const clipSchema = z.discriminatedUnion('kind', [mediaClipSchema, textClipSchema]);

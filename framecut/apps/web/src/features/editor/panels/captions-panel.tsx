@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
-import { Download, Paintbrush, Plus, Upload } from 'lucide-react';
+import { AudioLines, Download, Paintbrush, Palette, Plus, Upload } from 'lucide-react';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
 import { addCaption, captionTrack, exportCaptions } from '../captions/caption-actions';
+import { AutoCaptionsDialog } from '../captions/auto-captions-dialog';
+import { AutoCaptionsStatus } from '../captions/auto-captions-status';
 import { CaptionRow } from '../captions/caption-row';
+import { CaptionStylesDialog } from '../captions/caption-styles-dialog';
 import { SubtitleNotice } from '../captions/subtitle-notice';
 import { SUBTITLE_TYPES } from '../media/add-files';
 import { useDocument, useEditor, useSession } from '../session/session-context';
@@ -18,6 +21,8 @@ export function CaptionsPanel(props: PanelProps) {
   const session = useSession();
   const input = useRef<HTMLInputElement>(null);
   const list = useRef<HTMLUListElement>(null);
+  const [auto, setAuto] = useState(false);
+  const [styling, setStyling] = useState(false);
   const [chosen, setChosen] = useState<string>();
   /** El recién añadido: hay que esperar a que exista su campo para llevarle el foco. */
   const [added, setAdded] = useState<string>();
@@ -59,6 +64,8 @@ export function CaptionsPanel(props: PanelProps) {
           event.target.value = ''; // Permite volver a elegir el mismo archivo.
         }}
       />
+      <CaptionStylesDialog open={styling} onClose={() => setStyling(false)} trackId={track?.id} />
+      <AutoCaptionsDialog open={auto} onClose={() => setAuto(false)} />
       {empty ? (
         <div className="min-h-0 grow overflow-y-auto p-3">
           <div className="flex min-h-full flex-col items-center justify-center gap-3 p-3 text-center text-balance">
@@ -67,19 +74,30 @@ export function CaptionsPanel(props: PanelProps) {
             <Button onClick={() => input.current?.click()}>
               <Upload className="size-4" aria-hidden="true" /> {t.captions.import}
             </Button>
+            <Button variant="secondary" onClick={() => setAuto(true)}>
+              <AudioLines className="size-4" aria-hidden="true" /> {t.captions.auto.open}
+            </Button>
             <Button variant="secondary" onClick={add}>
               <Plus className="size-4" aria-hidden="true" /> {t.captions.add}
             </Button>
+            <AutoCaptionsStatus />
             <SubtitleNotice />
           </div>
         </div>
       ) : (
         <>
           <div className="flex shrink-0 flex-col gap-2 border-b border-line p-2">
-            <div className="flex flex-wrap items-center">
-              <Button variant="secondary" className="mr-auto" onClick={add}>
+            <div className="flex flex-wrap items-center justify-between">
+              <Button variant="secondary" className="w-full" onClick={add}>
                 <Plus className="size-4" aria-hidden="true" /> {t.captions.add}
               </Button>
+              <IconButton
+                label={t.captions.styles.title}
+                aria-disabled={captions.length === 0 || locked}
+                onClick={() => setStyling(captions.length > 0 && !locked)}
+              >
+                <Palette className="size-4" aria-hidden="true" />
+              </IconButton>
               <IconButton
                 label={t.captions.matchStyle}
                 hint={model ? undefined : t.captions.matchHint}
@@ -93,6 +111,9 @@ export function CaptionsPanel(props: PanelProps) {
                 }}
               >
                 <Paintbrush className="size-4" aria-hidden="true" />
+              </IconButton>
+              <IconButton label={t.captions.auto.open} onClick={() => setAuto(true)}>
+                <AudioLines className="size-4" aria-hidden="true" />
               </IconButton>
               <IconButton label={t.captions.import} onClick={() => input.current?.click()}>
                 <Upload className="size-4" aria-hidden="true" />
@@ -130,6 +151,7 @@ export function CaptionsPanel(props: PanelProps) {
               </Field>
             )}
             {locked && <p className="text-muted">{t.clip.locked}</p>}
+            <AutoCaptionsStatus />
             <SubtitleNotice />
           </div>
           <div className="min-h-0 grow overflow-y-auto">

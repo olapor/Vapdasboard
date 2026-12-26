@@ -21,4 +21,4 @@ FRAMECUT es un editor de vídeo en el navegador (Next.js 16, pnpm 10.28, TypeScr
    ni me pidas claves en el chat.
 
 Solo se ha probado en Chromium. La exportación ocurre en el dispositivo de quien usa la aplicación.
-6. Hay dos cosas a medias en `docs/pendiente/` (lee su `LEEME.md`). No las mezcles sin probarlas.
+6. Los subtítulos automáticos y los proyectos en la nube ya están integrados. La nube sigue apagada hasta poner las claves de R2.

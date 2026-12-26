@@ -28,6 +28,8 @@ const nextConfig: NextConfig = {
         browser: '@mediabunny/aac-encoder',
         default: './src/server/browser-only.ts',
       },
+      // Los subtítulos automáticos solo usan el procesador. El motor con WebGPU pesa el doble.
+      'onnxruntime-web/webgpu': 'onnxruntime-web/wasm',
     },
   },
   experimental: {

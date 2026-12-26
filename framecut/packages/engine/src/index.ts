@@ -7,6 +7,13 @@ export * from './media-error';
 export * from './peaks';
 export { createAudioMixer } from './audio/audio-mixer';
 export type { AudioMix, AudioMixer } from './audio/audio-mixer';
+export {
+  audibleStretch,
+  SPEECH_MARGIN,
+  SPEECH_MIX_RATE,
+  SPEECH_RATE,
+  toSpeech,
+} from './audio/speech';
 export type { StereoBlock } from './audio/dsp';
 export type { LoadMedia, SourceProblem, SourceProblemReason } from './frames/media-library';
 export * from './render/compositor';

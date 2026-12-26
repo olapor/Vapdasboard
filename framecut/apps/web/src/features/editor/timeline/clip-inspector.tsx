@@ -10,6 +10,7 @@ import {
   TimeSection,
   TransformSection,
 } from '../inspector/clip-sections';
+import { HighlightSection } from '../inspector/highlight-section';
 import { TextSection } from '../inspector/text-section';
 import { InspectorTabs } from '../inspector/inspector-tabs';
 import { useSession } from '../session/session-context';
@@ -38,7 +39,12 @@ export function ClipInspector({ clip, track, asset }: ClipInspectorProps) {
       <InspectorTabs
         groups={{
           ...(clip.kind === 'text' && {
-            text: <TextSection clip={clip} track={track} />,
+            text: (
+              <>
+                <TextSection clip={clip} track={track} />
+                <HighlightSection clip={clip} track={track} />
+              </>
+            ),
             animation: <AnimationSection clip={clip} track={track} />,
           }),
           ...(visual && { basic: <TransformSection clip={clip} track={track} /> }),

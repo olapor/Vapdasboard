@@ -7,7 +7,8 @@ const root = path.join(import.meta.dirname, '..');
 const build = path.join(root, '.next');
 
 const assets = readdirSync(path.join(build, 'static'), { recursive: true, withFileTypes: true })
-  .filter((entry) => entry.isFile() && !entry.name.endsWith('.map'))
+  // El motor de los subtítulos automáticos pesa mucho: lo descarga y lo guarda quien los pide.
+  .filter((entry) => entry.isFile() && !/\.(map|wasm)$/.test(entry.name))
   .map((entry) => path.relative(build, path.join(entry.parentPath, entry.name)))
   .map((file) => `/_next/${file.split(path.sep).join('/')}`)
   .sort();

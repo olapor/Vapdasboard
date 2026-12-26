@@ -191,6 +191,7 @@ export function copyLook(session: EditorSession): boolean {
     delete style.content;
     look.text = style as NonNullable<ClipLook['text']>;
     look.animation = clip.animation;
+    look.highlight = clip.highlight ?? null;
   } else {
     look.framing = clip.framing;
     look.chroma = clip.chroma;

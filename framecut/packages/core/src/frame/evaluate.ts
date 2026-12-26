@@ -6,6 +6,7 @@ import { transitionWindow } from '../project/transition';
 import type { FrameRate } from '../time';
 import { neutralFraming } from './graph';
 import type { ClipLayer, FrameGraph, FrameLayer, LayerSource } from './graph';
+import { activeHighlight } from './spoken-word';
 import { clipMotion } from './text-motion';
 
 /** Qué se ve en un instante. Función pura: mismo documento y tiempo, misma imagen. */
@@ -84,7 +85,9 @@ function clipLayer(
 
 function layerSource(document: ProjectDocument, clip: Clip, time: number): LayerSource | undefined {
   if (clip.kind === 'text') {
-    return { kind: 'text', text: clip.text, reveal: clipMotion(clip, time).reveal };
+    const highlight = activeHighlight(clip, time);
+    const { reveal } = clipMotion(clip, time);
+    return { kind: 'text', text: clip.text, reveal, ...(highlight && { highlight }) };
   }
   const asset = document.assets[clip.assetId];
   if (!asset || asset.kind === 'audio') return undefined;

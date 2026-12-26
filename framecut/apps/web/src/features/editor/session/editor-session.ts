@@ -21,6 +21,8 @@ import { createExporter } from '../export/exporter';
 import type { Exporter } from '../export/exporter';
 import { createSubtitleImporter } from '../captions/subtitle-importer';
 import type { SubtitleImporter } from '../captions/subtitle-importer';
+import { createTranscriber } from '../captions/transcriber';
+import type { Transcriber } from '../captions/transcriber';
 import { analyzeInWorker } from '../media/analyze-in-worker';
 import { createImporter } from '../media/importer';
 import type { Importer } from '../media/importer';
@@ -76,6 +78,7 @@ export interface EditorSession {
   /** Qué se ve en la biblioteca. Se conserva al cambiar de pestaña, no al cerrar el proyecto. */
   library: StoreApi<LibraryView>;
   subtitles: SubtitleImporter;
+  transcriber: Transcriber;
   media: MediaCache;
   filmstrip: FilmstripStore;
   playback: Playback;
@@ -155,6 +158,11 @@ export function createEditorSession(
     execute: run,
     onImported: (clipId) => store.setState({ selection: { kind: 'clips', ids: [clipId] } }),
   });
+  const transcriber = createTranscriber({
+    document: () => store.getState().edit.document,
+    place: subtitles.place,
+    keepScreenOn,
+  });
   const media = createMediaCache(mediaStore);
   const filmstrip = createFilmstripStore(mediaStore);
   store.subscribe((state, previous) => {
@@ -214,6 +222,7 @@ export function createEditorSession(
     importer,
     library: createStore<LibraryView>(() => ALL_ASSETS),
     subtitles,
+    transcriber,
     media,
     filmstrip,
     playback,
@@ -260,6 +269,7 @@ export function createEditorSession(
       filmstrip.dispose();
       exporter.dispose();
       recorder.dispose();
+      transcriber.dispose();
       playback.dispose();
       // Los archivos siguen protegidos hasta que el documento que los menciona está guardado.
       void autosaver.flush().finally(releaseEditingLock);

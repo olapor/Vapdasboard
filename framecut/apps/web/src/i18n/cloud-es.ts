@@ -20,9 +20,9 @@ export const cloudEs = {
     working: 'Un momento…',
     checkMailTitle: 'Revisa tu correo',
     signUpSent: (email: string) =>
-      `Si ${email} se puede registrar, te hemos enviado un enlace para confirmarlo. Si no llega en unos minutos, mira en la carpeta de spam. Si ya tenías cuenta, entra con ella.`,
+      `Si ${email} se puede registrar, te hemos enviado un enlace para confirmarlo. Si no llega en unos minutos, mira en la carpeta de spam. Hay un máximo de correos por hora: si tampoco está ahí, vuelve a crear la cuenta más tarde. Si ya tenías cuenta, entra con ella.`,
     recoverySent: (email: string) =>
-      `Si ${email} tiene cuenta, te hemos enviado un enlace para cambiar la contraseña. Ábrelo en este mismo navegador. Si no llega en unos minutos, mira en la carpeta de spam.`,
+      `Si ${email} tiene cuenta, te hemos enviado un enlace para cambiar la contraseña. Ábrelo en este mismo navegador. Si no llega en unos minutos, mira en la carpeta de spam. Hay un máximo de correos por hora: si tampoco está ahí, pídelo más tarde.`,
     resend: 'Enviar otra vez el enlace de confirmación',
     recoverTitle: 'Recuperar la contraseña',
     recoverBody: 'Escribe tu correo y te enviaremos un enlace para elegir otra.',

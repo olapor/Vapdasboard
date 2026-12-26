@@ -56,6 +56,7 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
     password: password.data,
     options: { emailRedirectTo: returnUrl('registro') },
   });
+  noteUnsentMail(error);
   if (error && !revealsAccount(error)) return { email, error: describeAuthError(error) };
   // Solo ocurre si el propietario ha desactivado la confirmación del correo.
   if (data.session) redirect(safeDestination(text(form, 'seguir')));
@@ -67,6 +68,7 @@ export async function resendConfirmation(_: FormState, form: FormData): Promise<
   const { error } = await (
     await sessionClient()
   ).auth.resend({ type: 'signup', email, options: { emailRedirectTo: returnUrl('registro') } });
+  noteUnsentMail(error);
   if (error && !revealsAccount(error)) return { email, error: describeAuthError(error) };
   return { email, done: true };
 }
@@ -77,6 +79,7 @@ export async function requestRecovery(_: FormState, form: FormData): Promise<For
   const { error } = await (
     await sessionClient()
   ).auth.resetPasswordForEmail(email, { redirectTo: returnUrl('recuperar') });
+  noteUnsentMail(error);
   if (error && !revealsAccount(error)) return { email, error: describeAuthError(error) };
   return { email, done: true };
 }
@@ -163,6 +166,12 @@ export async function deleteAccount(_: FormState, form: FormData): Promise<FormS
   afterCleanup();
   await forgetSession();
   redirect('/entrar?aviso=borrada');
+}
+
+/** La pantalla no puede decirlo sin descubrir quién tiene cuenta, pero el registro del servidor sí. */
+function noteUnsentMail(error: { code?: string | undefined } | null): void {
+  if (error?.code === 'over_email_send_rate_limit')
+    console.warn('Cuentas: correo no enviado, límite');
 }
 
 async function requireUser(): Promise<User> {

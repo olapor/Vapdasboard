@@ -5,6 +5,7 @@ import {
   keyframesSchema,
   mediaClipSchema,
   textClipSchema,
+  textHighlightSchema,
   textStyleSchema,
 } from '../project/clip';
 import type { Clip } from '../project/clip';
@@ -18,6 +19,8 @@ import {
   moveOutgoingTransition,
   sortClips,
 } from '../timeline/track';
+import { assignCopy, sameData } from './assign-copy';
+import { setHighlight } from './caption-commands';
 import { define } from './define';
 import { editableClip } from './editable-clip';
 
@@ -36,6 +39,7 @@ export const clipLookSchema = z.strictObject({
   /** Todo el estilo menos lo escrito. Solo se aplica a textos. */
   text: textStyleSchema.omit({ content: true }).exactOptional(),
   animation: textClipSchema.shape.animation.exactOptional(),
+  highlight: textHighlightSchema.nullable().exactOptional(),
 });
 export type ClipLook = z.infer<typeof clipLookSchema>;
 
@@ -187,6 +191,7 @@ export const arrangeCommands = {
         if (clip.kind === 'text') {
           if (look.text) assignCopy(clip.text, look.text);
           if (look.animation) assignCopy(clip, { animation: look.animation });
+          if (look.highlight !== undefined) setHighlight(clip, look.highlight);
         } else if (look.framing) {
           assignCopy(clip, { framing: look.framing, chroma: look.chroma ?? null });
         }
@@ -233,13 +238,3 @@ export const arrangeCommands = {
     },
   }),
 };
-
-/** Copia cada valor, porque dos clips no pueden compartir objetos. Lo que ya es igual no se toca. */
-function assignCopy<T extends object>(target: T, values: Partial<T>): void {
-  for (const key of Object.keys(values) as (keyof T)[]) {
-    const value = values[key];
-    if (value !== undefined && !sameData(target[key], value)) target[key] = deepCopy(value);
-  }
-}
-
-const sameData = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);

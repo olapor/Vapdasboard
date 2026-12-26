@@ -21,9 +21,9 @@ export const cloudEn: typeof cloudEs = {
     working: 'One moment…',
     checkMailTitle: 'Check your email',
     signUpSent: (email) =>
-      `If ${email} can be registered, we’ve sent a link to confirm it. If it doesn’t arrive in a few minutes, look in your spam folder. If you already had an account, sign in with it.`,
+      `If ${email} can be registered, we’ve sent a link to confirm it. If it doesn’t arrive in a few minutes, look in your spam folder. Only a few emails can go out each hour: if it isn’t there either, create the account again later. If you already had an account, sign in with it.`,
     recoverySent: (email) =>
-      `If ${email} has an account, we’ve sent a link to change its password. Open it in this same browser. If it doesn’t arrive in a few minutes, look in your spam folder.`,
+      `If ${email} has an account, we’ve sent a link to change its password. Open it in this same browser. If it doesn’t arrive in a few minutes, look in your spam folder. Only a few emails can go out each hour: if it isn’t there either, ask for it later.`,
     resend: 'Send the confirmation link again',
     recoverTitle: 'Recover your password',
     recoverBody: 'Enter your email and we’ll send you a link to choose a new one.',
