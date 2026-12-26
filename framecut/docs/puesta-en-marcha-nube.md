@@ -85,8 +85,8 @@ Usa las claves nuevas, no las antiguas `anon` y `service_role`, que Supabase est
 
 Hacen falta dos cosas distintas:
 
-- **La web** (Next.js): **Cloudflare Workers**, plan gratuito. No se duerme y admite uso comercial sin tarjeta según se
-  sabe hoy; comprueba sus [límites](https://developers.cloudflare.com/workers/platform/limits/): 100 000 peticiones
+- **La web** (Next.js): **Cloudflare Workers**, plan gratuito. Los archivos se sirven sin límite de visitas; comprueba sus
+  [límites](https://developers.cloudflare.com/workers/platform/limits/): 100 000 peticiones
   dinámicas al día y 10 ms de CPU en cada una. En el panel, **Workers & Pages → Create application → GitHub**:
 
   | Campo | Valor |
