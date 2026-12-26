@@ -1,16 +1,26 @@
-import { Fragment, memo } from 'react';
+import { Fragment, memo, useState } from 'react';
 import type { ComponentType } from 'react';
-import { Ellipsis, EyeOff, Lock, VolumeX } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Ellipsis,
+  EyeOff,
+  FoldHorizontal,
+  Lock,
+  PencilLine,
+  VolumeX,
+} from 'lucide-react';
 import { clipEnd } from '@framecut/core';
 import type { FrameRate, Track, TrackKind } from '@framecut/core';
+import { RenameDialog } from '@/features/projects/rename-dialog';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
 import { IconButton } from '@/ui/icon-button';
 import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
-import { useSession, useVisibleDocument } from '../session/session-context';
+import { useDocument, useEditor, useSession, useVisibleDocument } from '../session/session-context';
 import { ClipView } from './clip-view';
 import { CutView } from './cut-view';
-import { TRACK_HEIGHT } from './geometry';
+import { timeToX, TRACK_HEIGHT } from './geometry';
 import { useTimelineView } from './timeline-view';
 
 const TRACK_COLORS: Record<TrackKind, string> = {
@@ -27,6 +37,13 @@ interface TrackRowProps {
 /** Memorizada: mover un clip solo repinta las pistas que cambian. */
 export const TrackRow = memo(function TrackRow({ track, frameRate }: TrackRowProps) {
   const assets = useVisibleDocument((document) => document.assets);
+  const { visible } = useTimelineView();
+  const zoom = useEditor((state) => state.zoom);
+  // Con cientos de clips, dibujar los que no se ven bloquea la página. El margen evita que aparezcan
+  // de golpe al desplazarse o al recorrerlos con el tabulador.
+  const margin = visible.to - visible.from;
+  const isNear = (from: number, to: number) =>
+    timeToX(to, zoom) >= visible.from - margin && timeToX(from, zoom) <= visible.to + margin;
   return (
     <li data-track-id={track.id} className="flex" style={{ height: TRACK_HEIGHT }}>
       <TrackHeader track={track} />
@@ -40,6 +57,7 @@ export const TrackRow = memo(function TrackRow({ track, frameRate }: TrackRowPro
         {track.clips.map((clip, index) => {
           const asset = clip.kind === 'media' ? assets[clip.assetId] : undefined;
           if (clip.kind === 'media' && !asset) return null;
+          if (!isNear(clip.start, clipEnd(clip))) return null;
           const next = track.clips[index + 1];
           return (
             // El corte va detrás de su clip también al recorrerlos con el tabulador.
@@ -60,6 +78,11 @@ function TrackHeader({ track }: { track: Track }) {
   const t = useMessages();
   const session = useSession();
   const { headerWidth } = useTimelineView();
+  const [renaming, setRenaming] = useState(false);
+  const last = useDocument((document) => document.tracks.at(-1)?.id === track.id);
+  const first = useDocument((document) => document.tracks[0]?.id === track.id);
+  const move = (offset: 1 | -1) =>
+    session.execute({ type: 'tracks.move', payload: { trackId: track.id, offset } });
   const update = (changes: { muted?: boolean; hidden?: boolean; locked?: boolean }) =>
     session.execute({ type: 'tracks.update', payload: { trackId: track.id, changes } });
   const states: [boolean, ComponentType<{ className?: string }>, string][] = [
@@ -77,7 +100,9 @@ function TrackHeader({ track }: { track: Track }) {
         className={cx('absolute inset-y-0 left-0 w-1', TRACK_COLORS[track.kind])}
       />
       <div className="min-w-0 grow">
-        <span className="block font-semibold">{track.name}</span>
+        <span className="block truncate font-semibold" title={track.name}>
+          {track.name}
+        </span>
         <span className="flex h-4 items-center gap-1.5 text-xs text-muted">
           {states.some(([active]) => active)
             ? states.map(
@@ -121,6 +146,24 @@ function TrackHeader({ track }: { track: Track }) {
             {t.timeline.lockOption}
           </MenuCheckItem>
           <MenuSeparator />
+          <MenuItem onSelect={() => setRenaming(true)}>
+            <PencilLine className="size-4" aria-hidden="true" /> {t.timeline.renameTrack}
+          </MenuItem>
+          <MenuItem disabled={last} onSelect={() => move(1)}>
+            <ArrowUp className="size-4" aria-hidden="true" /> {t.timeline.trackUp}
+          </MenuItem>
+          <MenuItem disabled={first} onSelect={() => move(-1)}>
+            <ArrowDown className="size-4" aria-hidden="true" /> {t.timeline.trackDown}
+          </MenuItem>
+          <MenuItem
+            disabled={track.locked || track.clips.length === 0}
+            onSelect={() =>
+              session.execute({ type: 'clips.closeGaps', payload: { trackId: track.id } })
+            }
+          >
+            <FoldHorizontal className="size-4" aria-hidden="true" /> {t.timeline.closeGaps}
+          </MenuItem>
+          <MenuSeparator />
           <MenuItem
             danger
             onSelect={() =>
@@ -131,6 +174,20 @@ function TrackHeader({ track }: { track: Track }) {
           </MenuItem>
         </MenuContent>
       </Menu>
+      {renaming && (
+        <RenameDialog
+          title={t.timeline.renameTrack}
+          currentName={track.name}
+          onClose={() => setRenaming(false)}
+          onRename={(name) => {
+            setRenaming(false);
+            session.execute({
+              type: 'tracks.update',
+              payload: { trackId: track.id, changes: { name } },
+            });
+          }}
+        />
+      )}
     </div>
   );
 }

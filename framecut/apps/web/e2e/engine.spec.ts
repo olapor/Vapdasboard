@@ -185,6 +185,7 @@ test.describe('sonido', () => {
     duration: 4 * S,
     sourceIn: 0,
     speed: 1,
+    keepPitch: false,
     gain: [{ time: 0, value: 1 }],
     ...changes,
   });
@@ -230,6 +231,17 @@ test.describe('sonido', () => {
     expect(worst(whole.left, blocks.left)).toBeLessThan(1e-4);
     // AAC rellena el ruido de los ataques con valores al azar: ahí nunca coincide del todo.
     expect(worst(whole.left.slice(RATE), tail.left)).toBeLessThan(0.02);
+  });
+
+  test('conservando el tono solo cambia el ritmo', async ({ page }) => {
+    const segments = [segment('claqueta.mp4', { speed: 2, keepPitch: true, duration: 2 * S })];
+    const { left, problems } = await mix(page, segments, 2 * RATE, 4800);
+    expect(problems).toEqual([]);
+    for (const second of [1, 2, 3]) {
+      expect(Math.abs(onset(left, second / 2 - 0.25) - second / 2)).toBeLessThan(0.025);
+    }
+    expect(pitch(left, 0.52, 0.56)).toBeGreaterThan(900);
+    expect(pitch(left, 0.52, 0.56)).toBeLessThan(1100);
   });
 
   test('velocidad, volumen y mezcla de frecuencias de muestreo', async ({ page }) => {

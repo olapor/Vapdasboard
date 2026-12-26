@@ -19,6 +19,9 @@ interface CutViewProps {
   frameRate: FrameRate;
 }
 
+/** Lo mínimo que debe quedar libre de un clip para poder tocarlo. */
+const MIN_TARGET = 24;
+
 const useTitle = (clip: Clip) => {
   const assets = useVisibleDocument((document) => document.assets);
   return useClipTitle(clip, clip.kind === 'media' ? assets[clip.assetId] : undefined);
@@ -44,15 +47,17 @@ export function CutView({ from, to, track, frameRate }: CutViewProps) {
   const nameOf = (type: TransitionType) =>
     track.kind === 'audio' ? t.transition.crossfade : t.transition.types[type];
 
-  // En clips más estrechos que el botón, estorbaría para seleccionarlos. Basta con acercar la vista.
+  // Queda siempre dónde tocar cada clip. En los más estrechos no se muestra: basta con acercar la vista.
   const size = coarse ? 44 : 24;
-  const roomy = toPixels(Math.min(from.duration, to.duration), zoom) >= size;
+  const narrowest = toPixels(Math.min(from.duration, to.duration), zoom);
+  const roomy = narrowest >= (coarse ? size / 2 + MIN_TARGET : size);
+  const reach = Math.min(1, Math.max(0.5, (narrowest - MIN_TARGET) / size));
   if (!transition && (!roomy || track.locked || !fitTransition({ from, to }, 1, frameRate))) {
     return null;
   }
 
   // Con el dedo, el botón se aparta del tirador de recorte del clip seleccionado.
-  const shift = !coarse || fromSelected === toSelected ? -0.5 : fromSelected ? 0 : -1;
+  const shift = !coarse || fromSelected === toSelected ? -0.5 : fromSelected ? reach - 1 : -reach;
   const cutX = timeToX(to.start, zoom);
   const range = transition && transitionWindow(to.start, transition.duration, frameRate);
 

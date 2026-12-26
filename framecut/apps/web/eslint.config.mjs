@@ -8,6 +8,8 @@ const config = [
     ignores: [
       'public/sw.js',
       '.next/**',
+      '.open-next/**',
+      '.wrangler/**',
       'next-env.d.ts',
       'playwright-report/**',
       'test-results/**',

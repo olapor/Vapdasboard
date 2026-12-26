@@ -1,5 +1,6 @@
 import { Plus, X } from 'lucide-react';
 import {
+  blendModeSchema,
   colorSchema,
   effectTypeSchema,
   flicksToSeconds,
@@ -15,13 +16,20 @@ import {
 import type { AnimatableProperty, Clip, ClipSection, MediaClip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
+import { Checkbox } from '@/ui/checkbox';
 import { CommitInput } from '@/ui/commit-input';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/ui/menu';
 import { useDocument, useSession } from '../session/session-context';
+import { ChromaSection } from './chroma-section';
+import { CurvesSection } from './curves-section';
+import { differs } from './differs';
+import { FiltersSection } from './filters-section';
+import { FramingSection } from './framing-section';
 import { PropertyRow } from './property-row';
 import { Section } from './section';
+import { SoundTools } from './sound-tools';
 import { ValueRow } from './value-row';
 
 interface SectionProps<T extends Clip = Clip> {
@@ -43,9 +51,6 @@ function useReset(clip: Clip) {
       : undefined;
 }
 
-export const differs = <T extends object>(value: T, initial: T) =>
-  Object.entries(initial).some(([key, expected]) => value[key as keyof T] !== expected);
-
 const animated = (clip: Clip, properties: readonly AnimatableProperty[]) =>
   properties.some((property) => clip.keyframes[property]);
 
@@ -53,6 +58,10 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
   const t = useMessages();
   const session = useSession();
   const frameRate = useDocument((document) => document.settings.frameRate);
+  const audible = useDocument((document) => {
+    const asset = clip.kind === 'media' ? document.assets[clip.assetId] : undefined;
+    return !!asset && asset.kind !== 'image' && asset.audio !== null;
+  });
   const speed = clip.kind === 'media' && hasSpeed ? clip.speed : undefined;
 
   const commitTime = (apply: (time: number) => void) => (text: string) => {
@@ -125,23 +134,72 @@ export function TimeSection({ clip, track, hasSpeed }: SectionProps & { hasSpeed
           )}
         </Field>
       )}
+      {clip.kind === 'media' && speed !== undefined && speed !== 1 && audible && (
+        <Checkbox
+          label={t.clip.keepPitch}
+          checked={clip.audio.keepPitch !== false}
+          onChange={(keepPitch) =>
+            session.execute({ type: 'clips.setKeepPitch', payload: { clipId: clip.id, keepPitch } })
+          }
+        />
+      )}
     </Section>
   );
 }
 
+/** Colocación, mezcla con lo de debajo y, si es una imagen, qué parte de ella se ve. */
 export function TransformSection({ clip, track }: SectionProps) {
+  const t = useMessages();
+  const session = useSession();
   const reset = useReset(clip);
-  const changed = differs(clip.transform, IDENTITY_TRANSFORM) || animated(clip, TRANSFORM);
+  const changed =
+    differs(clip.transform, IDENTITY_TRANSFORM) ||
+    animated(clip, TRANSFORM) ||
+    clip.blend !== 'normal';
   return (
-    <Section id="transform" locked={track.locked} onReset={reset('transform', changed)}>
-      {TRANSFORM.map((property) => (
-        <PropertyRow key={property} clip={clip} property={property} />
-      ))}
-    </Section>
+    <>
+      <Section id="transform" locked={track.locked} onReset={reset('transform', changed)}>
+        {TRANSFORM.map((property) => (
+          <PropertyRow key={property} clip={clip} property={property} />
+        ))}
+        <Field label={t.clip.blend}>
+          {(id) => (
+            <select
+              id={id}
+              className="field"
+              value={clip.blend}
+              onChange={(event) => {
+                const blend = blendModeSchema.options.find((mode) => mode === event.target.value);
+                if (!blend) return;
+                session.execute({ type: 'clips.setBlend', payload: { clipId: clip.id, blend } });
+              }}
+            >
+              {blendModeSchema.options.map((mode) => (
+                <option key={mode} value={mode}>
+                  {t.clip.blends[mode]}
+                </option>
+              ))}
+            </select>
+          )}
+        </Field>
+      </Section>
+      {clip.kind === 'media' && <FramingSection clip={clip} track={track} />}
+      {clip.kind === 'media' && <ChromaSection clip={clip} track={track} />}
+    </>
   );
 }
 
-export function ColorSection({ clip, track }: SectionProps) {
+export function ColorSection({ clip, track }: SectionProps<MediaClip>) {
+  return (
+    <>
+      <FiltersSection clip={clip} track={track} />
+      <AdjustmentsSection clip={clip} track={track} />
+      <CurvesSection clip={clip} track={track} />
+    </>
+  );
+}
+
+function AdjustmentsSection({ clip, track }: SectionProps) {
   const t = useMessages();
   const session = useSession();
   const reset = useReset(clip);
@@ -179,7 +237,10 @@ export function EffectsSection({ clip, track }: SectionProps) {
   const session = useSession();
   const reset = useReset(clip);
   const available = effectTypeSchema.options.filter(
-    (type) => !clip.effects.some((effect) => effect.type === type),
+    (type) =>
+      !clip.effects.some((effect) => effect.type === type) &&
+      // Un texto no tiene imagen con la que llenar el fondo.
+      !(type === 'backdrop' && clip.kind === 'text'),
   );
   return (
     <Section id="effects" locked={track.locked} onReset={reset('effects', clip.effects.length > 0)}>
@@ -249,6 +310,7 @@ export function AudioSection({ clip, track }: SectionProps<MediaClip>) {
       <PropertyRow clip={clip} property="volume" />
       <FadeRow clip={clip} edge="fadeIn" />
       <FadeRow clip={clip} edge="fadeOut" />
+      <SoundTools clip={clip} />
     </Section>
   );
 }

@@ -1,23 +1,29 @@
 import type { Draft } from 'immer';
 import { z } from 'zod';
-import { assetSchema } from '../project/asset';
+import { assetNameSchema, assetSchema } from '../project/asset';
 import { clipSchema, clipEnd, speedSchema } from '../project/clip';
-import { projectNameSchema, projectSettingsSchema, trackKindSchema } from '../project/schema';
+import {
+  projectNameSchema,
+  projectSettingsSchema,
+  trackKindSchema,
+  trackSchema,
+} from '../project/schema';
 import { changeClipSpeed, splitClip, trimClip } from '../timeline/edit';
 import { snapToFrame } from '../timeline/timing';
 import {
+  canPlace,
   clearRange,
-  clipContent,
   conformTrack,
   findClip,
   moveOutgoingTransition,
   nextTrackName,
   pushOverlaps,
   sortClips,
-  trackAccepts,
 } from '../timeline/track';
 import type { Clip } from '../project/clip';
-import type { ProjectDocument } from '../project/schema';
+import type { ProjectDocument, Track } from '../project/schema';
+import { arrangeCommands } from './arrange-commands';
+import { captionCommands } from './caption-commands';
 import { clipCommands } from './clip-commands';
 import { define } from './define';
 import { editableClip } from './editable-clip';
@@ -25,7 +31,9 @@ import { transitionCommands } from './transition-commands';
 
 export const commandRegistry = {
   ...clipCommands,
+  ...arrangeCommands,
   ...transitionCommands,
+  ...captionCommands,
   'project.rename': define({
     payload: z.strictObject({ name: projectNameSchema }),
     apply: (draft, { name }) => {
@@ -50,6 +58,14 @@ export const commandRegistry = {
     payload: z.strictObject({ assets: z.array(assetSchema) }),
     apply: (draft, { assets }) => {
       for (const asset of assets) draft.assets[asset.id] ??= asset;
+    },
+  }),
+  /** Solo cambia cómo se llama en el proyecto: el archivo original no se toca. */
+  'assets.rename': define({
+    payload: z.strictObject({ id: z.string(), name: assetNameSchema }),
+    apply: (draft, { id, name }) => {
+      const asset = draft.assets[id];
+      if (asset) asset.name = name;
     },
   }),
   'assets.remove': define({
@@ -85,7 +101,7 @@ export const commandRegistry = {
         if (!found || found.track.locked) return [];
         const position = snapToFrame(start, draft.settings.frameRate);
         if (found.track.id === trackId && found.clip.start === position) return [];
-        return [{ trackId, clip: { ...found.clip, start: position } }];
+        return [{ trackId, clip: { ...found.clip, start: position }, from: found.track }];
       });
       if (!items.every((item) => fits(draft, item))) return;
       // Primero se retiran todos: un grupo no debe recortarse a sí mismo al desplazarse.
@@ -194,6 +210,7 @@ export const commandRegistry = {
         muted: z.boolean().exactOptional(),
         hidden: z.boolean().exactOptional(),
         locked: z.boolean().exactOptional(),
+        name: trackSchema.shape.name.exactOptional(),
       }),
     }),
     apply: (draft, { trackId, changes }) => {
@@ -206,12 +223,13 @@ export const commandRegistry = {
 interface Placement {
   trackId: string;
   clip: Clip;
+  /** Pista de la que viene. */
+  from?: Track;
 }
 
-function fits(draft: ProjectDocument, { trackId, clip }: Placement): boolean {
+function fits(draft: ProjectDocument, { trackId, clip, from }: Placement): boolean {
   const track = draft.tracks.find((candidate) => candidate.id === trackId);
-  const content = clipContent(draft, clip);
-  return !!track && !!content && !track.locked && trackAccepts(track.kind, content);
+  return !!track && canPlace(draft, clip, track, from);
 }
 
 /** Todo o nada: si un clip no cabe en su destino, no se coloca ninguno. */

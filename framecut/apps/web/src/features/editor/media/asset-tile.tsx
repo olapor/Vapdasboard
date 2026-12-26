@@ -1,4 +1,4 @@
-import { AudioLines, FileX, Plus } from 'lucide-react';
+import { AudioLines, Check, FileX, Plus } from 'lucide-react';
 import type { Asset } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
@@ -10,7 +10,13 @@ import { useLoaded } from './use-loaded';
 
 export const ASSET_DRAG_TYPE = 'application/x-framecut-asset';
 
-export function AssetTile({ asset }: { asset: Asset }) {
+interface AssetTileProps {
+  asset: Asset;
+  /** Está en la timeline. */
+  used: boolean;
+}
+
+export function AssetTile({ asset, used }: AssetTileProps) {
   const session = useSession();
   const t = useMessages();
   const thumbnail = useLoaded(session.media.thumbnail, asset.id);
@@ -70,6 +76,15 @@ export function AssetTile({ asset }: { asset: Asset }) {
       >
         <Plus className="size-4" aria-hidden="true" />
       </IconButton>
+      {used && (
+        <span
+          title={t.media.used}
+          className="pointer-events-none absolute top-1 right-1 grid size-5 place-items-center rounded-full bg-edge text-on-edge"
+        >
+          <Check className="size-3.5" strokeWidth={3} aria-hidden="true" />
+          <span className="sr-only">{t.media.used}</span>
+        </span>
+      )}
     </li>
   );
 }

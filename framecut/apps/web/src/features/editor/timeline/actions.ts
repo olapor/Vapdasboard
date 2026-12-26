@@ -156,6 +156,21 @@ export function splitAtPlayhead(session: EditorSession): void {
   });
 }
 
+/** Recorta hasta el cabezal los clips que cruza y cierra el hueco. */
+export function trimToPlayhead(session: EditorSession, edge: 'start' | 'end'): void {
+  const { playhead } = session.store.getState();
+  const targets = crossingClips(session);
+  if (targets.length === 0) return;
+  const mergeKey = `trim-${createId()}`;
+  for (const { id: clipId } of targets) {
+    const payload = { clipId, edge, time: playhead };
+    session.execute({ type: 'clips.trimRipple', payload }, { mergeKey });
+  }
+  session.closeGesture();
+  // Lo que estaba bajo el cabezal pasa al principio del clip: se le sigue.
+  if (edge === 'start') session.seek(Math.max(...targets.map((clip) => clip.start)));
+}
+
 export function removeSelected(session: EditorSession, ripple: boolean): void {
   const transition = selectedTransition(session);
   if (transition) {

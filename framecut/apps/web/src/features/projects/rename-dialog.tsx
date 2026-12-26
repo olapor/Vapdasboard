@@ -7,16 +7,18 @@ import { Button } from '@/ui/button';
 import { Dialog } from '@/ui/dialog';
 
 interface RenameDialogProps {
+  /** Por defecto, el de cambiar el nombre de un proyecto. */
+  title?: string;
   currentName: string;
   onClose: () => void;
   onRename: (name: string) => void;
 }
 
-export function RenameDialog({ currentName, onClose, onRename }: RenameDialogProps) {
+export function RenameDialog({ title, currentName, onClose, onRename }: RenameDialogProps) {
   const t = useMessages();
   const [invalid, setInvalid] = useState(false);
   return (
-    <Dialog open onOpenChange={onClose} title={t.projects.rename}>
+    <Dialog open onOpenChange={onClose} title={title ?? t.projects.rename}>
       <form
         className="flex flex-col gap-4"
         onSubmit={(event) => {

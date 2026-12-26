@@ -119,22 +119,38 @@ export const exportSettings = (changes: Partial<ExportSettings> = {}): ExportSet
   ...changes,
 });
 
-/** Vídeo, título, color, efecto, transición y sonido a la vez. */
+/** Vídeo, título con estilo, encuadre, curvas, fusión, color, efecto, transición y sonido a la vez. */
 export async function richProject(settings: Partial<ProjectSettings> = {}) {
   const first = mediaClip({ assetId: 'h264-aac', seconds: 2 });
   const second = mediaClip({ assetId: 'claqueta', seconds: 2, at: 2 });
   first.color = { ...first.color, saturation: -0.4, temperature: 0.5, contrast: 0.2 };
   second.effects = [{ type: 'vignette', amount: 0.6 }];
   second.transform = { ...second.transform, scale: 0.8, rotation: 6, x: 0.05 };
+  second.framing = { ...second.framing, fit: 'cover', radius: 0.3, flipX: true };
+  second.curves = {
+    ...second.curves,
+    master: [
+      { x: 0, y: 0.05 },
+      { x: 1, y: 0.95 },
+    ],
+  };
+  // Con letra, contorno y sombra propios, y mezclado con lo de debajo.
+  const lettering = createTextClip({
+    id: `texto-${nextId++}`,
+    start: flicks(0.4),
+    duration: flicks(2.8),
+    preset: 'comic',
+    content: 'FRAMECUT ñ €',
+  });
+  lettering.blend = 'hard-light';
+  // Sin colores vivos: el submuestreo de color de H.264 los emborrona en los bordes, y aquí se mide la composición.
+  lettering.text.color = '#f0f0f0';
+  if (lettering.text.shadow) lettering.text.shadow.color = '#303030';
   const cut = { from: first.id, to: second.id, type: 'dissolve' as const, duration: flicks(0.8) };
   const music = mediaClip({ assetId: 'h264-aac', seconds: 3, at: 0.4 });
   music.audio = { volume: 0.4, fadeIn: flicks(0.4), fadeOut: flicks(0.4) };
   return project(
-    [
-      track('audio', [music]),
-      track('video', [first, second], [cut]),
-      track('text', [title('FRAMECUT ñ €', 0.4, 2.8)]),
-    ],
+    [track('audio', [music]), track('video', [first, second], [cut]), track('text', [lettering])],
     settings,
   );
 }

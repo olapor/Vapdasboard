@@ -2,7 +2,8 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { HardDrive, Plus } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { HardDrive, Plus, Sparkles } from 'lucide-react';
 import { MediaError } from '@framecut/engine';
 import { mediaStore, projectRepository } from '@/data';
 import type { ProjectSummary } from '@/data';
@@ -26,6 +27,7 @@ import { NewProjectDialog } from './new-project-dialog';
 import { ProjectCard } from './project-card';
 import { backUpProject, copyProject, renameProject, withSuffix } from './project-operations';
 import { RenameDialog } from './rename-dialog';
+import { createSampleProject } from './sample-project';
 
 type ListState =
   { status: 'loading' } | { status: 'error' } | { status: 'ready'; projects: ProjectSummary[] };
@@ -39,6 +41,8 @@ export function ProjectsScreen() {
   const [detaching, setDetaching] = useState<ProjectSummary>();
   const [actionError, setActionError] = useState<string>();
   const [notice, setNotice] = useState<string>();
+  const [preparing, setPreparing] = useState(false);
+  const router = useRouter();
 
   const refresh = useCallback(async () => {
     try {
@@ -99,6 +103,21 @@ export function ProjectsScreen() {
         return full ? t.backup.storageFull : t.backup.openFailed;
       },
     );
+
+  const onOpenSample = async () => {
+    setPreparing(true);
+    await run(async () => {
+      setNotice(t.sample.preparing);
+      try {
+        const id = await createSampleProject(t.sample, projectRepository, mediaStore);
+        router.push(`/editor/${id}`);
+      } catch (error) {
+        setNotice(undefined);
+        throw error;
+      }
+    }, t.sample.failed);
+    setPreparing(false);
+  };
 
   const projects = useMemo(() => (list.status === 'ready' ? list.projects : []), [list]);
   const cloud = useCloud();
@@ -173,6 +192,9 @@ export function ProjectsScreen() {
             <div className="flex flex-wrap gap-2">
               <Button onClick={() => setCreating(true)}>
                 <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
+              </Button>
+              <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
+                <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
               </Button>
               <OpenBackup onOpen={onOpenBackup} />
             </div>

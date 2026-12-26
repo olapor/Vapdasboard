@@ -1,4 +1,5 @@
 import {
+  Ellipsis,
   Magnet,
   Maximize2,
   Plus,
@@ -25,6 +26,7 @@ import {
   splitAtPlayhead,
 } from './actions';
 import { AddTextItems } from './add-text-items';
+import { ClipMenuItems } from './clip-menu';
 import { LANE_PADDING } from './geometry';
 import { ZOOM_STEP } from './scale';
 
@@ -85,6 +87,16 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
               {t.timeline.trackKinds[kind]}
             </MenuItem>
           ))}
+        </MenuContent>
+      </Menu>
+      <Menu>
+        <MenuTrigger asChild>
+          <IconButton label={t.timeline.actions.more}>
+            <Ellipsis className="size-4" aria-hidden="true" />
+          </IconButton>
+        </MenuTrigger>
+        <MenuContent align="start">
+          <ClipMenuItems Item={MenuItem} Separator={MenuSeparator} />
         </MenuContent>
       </Menu>
       {/* En un teléfono se amplía pellizcando; aquí no cabrían todos los botones. */}

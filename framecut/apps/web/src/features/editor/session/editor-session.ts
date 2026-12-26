@@ -14,15 +14,27 @@ import type { MediaStore, ProjectRepository } from '@/data';
 import { holdLock, isHeldTwice } from '@/data/locks';
 import { holdEditingLock } from '@/data/media-store';
 import { forgetUnsaved, keepUnsaved } from '@/data/rescue';
+import { createTemporaryFile, removeStaleFiles } from '@/data/temporary-files';
+import { download } from '@/ui/download';
+import { keepScreenOn } from '@/ui/keep-screen-on';
 import { createExporter } from '../export/exporter';
 import type { Exporter } from '../export/exporter';
+import { createSubtitleImporter } from '../captions/subtitle-importer';
+import type { SubtitleImporter } from '../captions/subtitle-importer';
 import { analyzeInWorker } from '../media/analyze-in-worker';
 import { createImporter } from '../media/importer';
 import type { Importer } from '../media/importer';
+import { ALL_ASSETS } from '../media/library';
+import type { LibraryView } from '../media/library';
 import { createMediaCache } from '../media/media-cache';
 import type { MediaCache } from '../media/media-cache';
 import { createPlayback } from '../preview/playback';
 import type { Playback } from '../preview/playback';
+import { createFilmstripStore } from '../timeline/filmstrip-store';
+import type { FilmstripStore } from '../timeline/filmstrip-store';
+import { openCapture } from '../record/capture';
+import { createRecorder } from '../record/recorder';
+import type { Recorder } from '../record/recorder';
 import { DEFAULT_ZOOM, maxZoom, MIN_ZOOM } from '../timeline/scale';
 import { createAutosaver } from './autosaver';
 import type { SaveStatus } from './autosaver';
@@ -56,9 +68,14 @@ export interface EditorState {
 export interface EditorSession {
   store: StoreApi<EditorState>;
   importer: Importer;
+  /** Qué se ve en la biblioteca. Se conserva al cambiar de pestaña, no al cerrar el proyecto. */
+  library: StoreApi<LibraryView>;
+  subtitles: SubtitleImporter;
   media: MediaCache;
+  filmstrip: FilmstripStore;
   playback: Playback;
   exporter: Exporter;
+  recorder: Recorder;
   /** Parte visible de la timeline. En un teléfono desaparece al cambiar de pestaña. */
   timelineScroll: { left: number; top: number };
   rememberScroll: (left: number, top: number) => void;
@@ -126,9 +143,32 @@ export function createEditorSession(
     mediaStore,
     onImported: (asset) => run({ type: 'assets.add', payload: { assets: [asset] } }),
   });
+  const subtitles = createSubtitleImporter({
+    document: () => store.getState().edit.document,
+    execute: run,
+    onImported: (clipId) => store.setState({ selection: { kind: 'clips', ids: [clipId] } }),
+  });
   const media = createMediaCache(mediaStore);
+  const filmstrip = createFilmstripStore(mediaStore);
+  store.subscribe((state, previous) => {
+    if (state.playing !== previous.playing) filmstrip.setPaused(state.playing);
+  });
   const playback = createPlayback(store);
   const exporter = createExporter(playback.setHeld);
+  const recorder = createRecorder({
+    openCapture,
+    startRecording: async (options) => (await import('@framecut/engine')).startRecording(options),
+    async createFile(extension) {
+      const file = await createTemporaryFile('grabaciones', extension);
+      if ('createWritable' in file.handle) return file;
+      await file.discard();
+      throw new Error('Este navegador solo escribe en su almacén desde un Worker');
+    },
+    importFile: (file) => importer.add([file]),
+    rescue: (file) => download(file, file.name),
+    keepScreenOn,
+  });
+  void removeStaleFiles('grabaciones');
   const frameRate = () => store.getState().edit.document.settings.frameRate;
 
   const timelineScroll = { left: 0, top: 0 };
@@ -140,8 +180,10 @@ export function createEditorSession(
     // Lo pendiente de guardar se recupera al volver. Se pregunta solo por lo que se perdería.
     const importing = importer.store.getState().entries.some(({ status }) => status === 'running');
     const unsaved = autosaver.unsaved();
+    const recording = ['recording', 'saving'].includes(recorder.store.getState().status);
     if (
       importing ||
+      recording ||
       store.getState().saveStatus === 'conflict' ||
       (unsaved && !keepUnsaved(unsaved))
     ) {
@@ -163,9 +205,13 @@ export function createEditorSession(
   return {
     store,
     importer,
+    library: createStore<LibraryView>(() => ALL_ASSETS),
+    subtitles,
     media,
+    filmstrip,
     playback,
     exporter,
+    recorder,
     timelineScroll,
     rememberScroll: (left, top) => void Object.assign(timelineScroll, { left, top }),
     select: (selection) => store.setState({ selection }),
@@ -203,7 +249,9 @@ export function createEditorSession(
       releaseProjectLock();
       importer.dispose();
       media.dispose();
+      filmstrip.dispose();
       exporter.dispose();
+      recorder.dispose();
       playback.dispose();
       // Los archivos siguen protegidos hasta que el documento que los menciona está guardado.
       void autosaver.flush().finally(releaseEditingLock);

@@ -9,6 +9,7 @@ import type { EditorSession } from '../session/editor-session';
 import { selectedClipIds } from './actions';
 import { startMove, startTrim } from './clip-gestures';
 import { useClipTitle } from './clip-title';
+import { Filmstrip } from './filmstrip';
 import { timeToX } from './geometry';
 import { toPixels } from './scale';
 import { useTimelineView } from './timeline-view';
@@ -33,7 +34,7 @@ const isMultiSelect = (event: MouseEvent) => event.shiftKey || event.ctrlKey || 
 export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
   const t = useMessages();
   const session = useSession();
-  const { scrollerRef } = useTimelineView();
+  const { scrollerRef, headerWidth } = useTimelineView();
   const zoom = useEditor((state) => state.zoom);
   const selected = useEditor(
     ({ selection }) => selection?.kind === 'clips' && selection.ids.includes(clip.id),
@@ -62,9 +63,9 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
     <div
       data-clip-id={clip.id}
       className={cx(
-        'group absolute inset-y-1 overflow-hidden rounded-ctl',
+        'group absolute inset-y-1 overflow-clip rounded-ctl',
         CLIP_COLORS[track.kind],
-        selected && 'z-10 outline-2 -outline-offset-2 outline-edge',
+        selected && 'z-10',
       )}
       style={{ left: timeToX(clip.start, zoom), width }}
     >
@@ -80,11 +81,18 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
         onPointerDown={onPointerDown}
         onClick={(event) => session.select(selectionAfterClick(session, clip.id, event))}
         className={cx(
-          'absolute inset-0 text-left -outline-offset-4 select-none',
+          'absolute inset-0 flex flex-col text-left -outline-offset-4 select-none',
           selected && !track.locked && 'cursor-grab touch-none',
         )}
       >
-        {asset && asset.kind !== 'audio' && <ClipThumbnail assetId={asset.id} />}
+        {asset && asset.kind !== 'audio' && track.kind !== 'audio' && (
+          <>
+            <ClipThumbnail assetId={asset.id} />
+            {clip.kind === 'media' && asset.kind === 'video' && (
+              <Filmstrip clip={clip} asset={asset} />
+            )}
+          </>
+        )}
         {clip.kind === 'media' && asset && asset.kind !== 'image' && asset.audio && (
           <>
             <Waveform
@@ -98,17 +106,23 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
           </>
         )}
         <span
+          style={{ left: headerWidth + 4 }}
           className={cx(
-            'absolute top-0.5 truncate rounded-sm px-1 text-xs',
-            track.kind === 'video' ? 'left-1 max-w-[calc(100%-0.5rem)] bg-well/75' : 'inset-x-1',
+            // Acompaña al desplazarse por un clip largo.
+            'sticky mt-0.5 block w-fit max-w-[calc(100%-0.5rem)] truncate rounded-sm px-1 text-xs',
+            track.kind === 'video' && 'bg-well/75',
             // Los tiradores de recorte no deben tapar el principio del nombre.
-            selected && !track.locked && 'mx-1.5 pointer-coarse:mx-5.5',
+            selected && !track.locked ? 'mx-2.5 pointer-coarse:mx-6.5' : 'mx-1',
           )}
         >
           {title}
         </span>
         <KeyframeMarks clip={clip} frameRate={frameRate} />
       </button>
+      {selected && (
+        // Encima de los fotogramas, que si no taparían el borde.
+        <span className="pointer-events-none absolute inset-0 rounded-ctl border-2 border-edge" />
+      )}
       {!track.locked && width > 12 && (
         <>
           <TrimHandle edge="start" selected={selected} onTrim={onTrim} />
@@ -179,12 +193,9 @@ function ClipThumbnail({ assetId }: { assetId: string }) {
   const thumbnail = useLoaded(media.thumbnail, assetId);
   if (thumbnail?.status !== 'ok' || !thumbnail.url) return null;
   return (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img
-      src={thumbnail.url}
-      alt=""
-      draggable={false}
-      className="pointer-events-none absolute inset-y-0 left-0 h-full max-w-none object-contain"
+    <span
+      className="pointer-events-none absolute inset-0 bg-[auto_100%] bg-repeat-x"
+      style={{ backgroundImage: `url("${thumbnail.url}")` }}
     />
   );
 }

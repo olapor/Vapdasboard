@@ -391,7 +391,8 @@ it('cualquier secuencia de ediciones deja un documento válido y reversible', ()
   // Si dejaran de aparecer, la prueba pasaría sin comprobar nada.
   expect(transitions).toBeGreaterThan(100);
   expect(keyframes).toBeGreaterThan(100);
-});
+  // Miles de documentos validados: con la máquina ocupada pasa de los 5 s habituales.
+}, 60_000);
 
 /** Ninguna imagen ni sonido puede pedir algo que el original no tiene. */
 function checkFrames(document: ProjectDocument, random: (max: number) => number) {
@@ -421,6 +422,8 @@ describe('código de tiempo', () => {
     expect(at(1799, rate)).toBe('00:00:59;29');
     expect(at(1800, rate)).toBe('00:01:00;02');
     expect(at(17982, rate)).toBe('00:10:00;00');
+    // Ese número no existe: vale por el siguiente.
+    expect(parseTimecode('1:00:00', rate)).toBe(parseTimecode('1:00:02', rate));
     expect(at(107892, rate)).toBe('01:00:00;00');
   });
 

@@ -20,6 +20,25 @@ export function trackAccepts(track: TrackKind, content: ClipContent): boolean {
   return track === 'video' ? content === 'video' || content === 'image' : track === content;
 }
 
+/**
+ * Si un clip cabe en una pista. `from` es la que ocupa, si ya está en la timeline: un vídeo en una pista
+ * de audio es solo su sonido, y no puede cruzar a las de vídeo ni al revés sin querer.
+ */
+export function canPlace(
+  document: Pick<ProjectDocument, 'assets'>,
+  clip: Clip,
+  target: Track,
+  from?: Track,
+): boolean {
+  if (target.locked) return false;
+  const asset = clip.kind === 'media' ? document.assets[clip.assetId] : undefined;
+  if (asset?.kind === 'video' && (from ?? target).kind === 'audio') {
+    return target.kind === 'audio' && asset.audio !== null;
+  }
+  const content = clipContent(document, clip);
+  return content !== undefined && trackAccepts(target.kind, content);
+}
+
 export function findClip(
   document: ProjectDocument,
   clipId: string,

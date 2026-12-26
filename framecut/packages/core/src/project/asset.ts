@@ -38,6 +38,9 @@ export const assetSchema = z.discriminatedUnion('kind', [
   z.strictObject({ ...base, kind: z.literal('image'), width: pixels, height: pixels }),
 ]);
 
+export const MAX_ASSET_NAME_LENGTH = 255;
+export const assetNameSchema = z.string().trim().min(1).max(MAX_ASSET_NAME_LENGTH);
+
 export type AudioInfo = z.infer<typeof audioInfoSchema>;
 export type Asset = z.infer<typeof assetSchema>;
 export type AssetKind = Asset['kind'];

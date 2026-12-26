@@ -12,7 +12,15 @@ import {
   splitAtPlayhead,
   stepPlayhead,
   stepPlayheadSeconds,
+  trimToPlayhead,
 } from './timeline/actions';
+import { freezeFrame } from './timeline/freeze';
+import {
+  copySelected,
+  cutSelected,
+  duplicateSelected,
+  pasteAtPlayhead,
+} from './timeline/clipboard';
 import { ZOOM_STEP } from './timeline/scale';
 import { useWorkspace } from './workspace-store';
 import type { ToggleablePanel } from './workspace-store';
@@ -44,6 +52,13 @@ const PRESSABLE = 'button, summary, [role="button"], [role="tab"]';
 
 const EDITING: ReadonlySet<ShortcutId> = new Set<ShortcutId>([
   'play-pause',
+  'copy',
+  'cut',
+  'paste',
+  'duplicate',
+  'trim-start',
+  'trim-end',
+  'freeze',
   'split',
   'remove',
   'ripple-remove',
@@ -88,6 +103,23 @@ export function useShortcuts({ desktop, openHelp }: UseShortcutsOptions) {
       case 'redo':
         if (target?.matches(TEXT_ENTRY)) return false; // El campo tiene su propio historial de texto.
         session[id]();
+        return true;
+      case 'copy':
+        // Con texto de la página seleccionado, copiar se refiere a él.
+        return window.getSelection()?.isCollapsed !== false && copySelected(session);
+      case 'cut':
+        return cutSelected(session);
+      case 'paste':
+        return pasteAtPlayhead(session);
+      case 'duplicate':
+        duplicateSelected(session);
+        return true; // Sin selección tampoco debe abrir los favoritos del navegador.
+      case 'trim-start':
+      case 'trim-end':
+        trimToPlayhead(session, id === 'trim-start' ? 'start' : 'end');
+        return true;
+      case 'freeze':
+        void freezeFrame(session);
         return true;
       case 'split':
         splitAtPlayhead(session);

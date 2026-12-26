@@ -1,4 +1,4 @@
-import type { LayerTransform } from '@framecut/core';
+import type { Framing, LayerTransform } from '@framecut/core';
 
 export interface Size {
   width: number;
@@ -9,12 +9,6 @@ export interface Size {
 export type Matrix = readonly number[];
 
 export type QuarterTurn = 0 | 90 | 180 | 270;
-
-/** El mayor tamaño con la proporción de `source` que cabe entero en `frame`. */
-export function contain(source: Size, frame: Size): Size {
-  const ratio = Math.min(frame.width / source.width, frame.height / source.height);
-  return { width: source.width * ratio, height: source.height * ratio };
-}
 
 /** Lleva la capa, con coordenadas de 0 a 1 y origen arriba a la izquierda, al espacio de recorte. */
 export function layerMatrix(size: Size, transform: LayerTransform, output: Size): Matrix {
@@ -47,6 +41,27 @@ export function orientationMatrix(rotation: QuarterTurn, flip: boolean): Matrix 
   const [a, b, c, d, e, f] = QUARTER_TURNS[rotation];
   // Al guardarse, primero se gira y luego se voltea: aquí se deshace en orden inverso.
   return flip ? [-a, -b, 0, c, d, 0, e + a, f + b, 1] : [a, b, 0, c, d, 0, e, f, 1];
+}
+
+/**
+ * De la capa ya recortada y volteada a la imagen guardada: primero se deshace el recorte, después el
+ * volteo y por último el giro de origen.
+ */
+export function sourceMatrix(
+  rotation: QuarterTurn,
+  flip: boolean,
+  { crop, flipX, flipY }: Pick<Framing, 'crop' | 'flipX' | 'flipY'>,
+): Matrix {
+  const [a = 0, b = 0, , c = 0, d = 0, , e = 0, f = 0] = orientationMatrix(rotation, flip);
+  const width = (1 - crop.left - crop.right) * (flipX ? -1 : 1);
+  const height = (1 - crop.top - crop.bottom) * (flipY ? -1 : 1);
+  const x = flipX ? 1 - crop.left : crop.left;
+  const y = flipY ? 1 - crop.top : crop.top;
+  return [
+    ...[a * width, b * width, 0],
+    ...[c * height, d * height, 0],
+    ...[a * x + c * y + e, b * x + d * y + f, 1],
+  ];
 }
 
 const QUARTER_TURNS: Record<

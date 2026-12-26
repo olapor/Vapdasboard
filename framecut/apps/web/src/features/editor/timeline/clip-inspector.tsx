@@ -25,7 +25,7 @@ interface ClipInspectorProps {
 export function ClipInspector({ clip, track, asset }: ClipInspectorProps) {
   const t = useMessages();
   const title = useClipTitle(clip, asset);
-  const visual = asset?.kind !== 'audio';
+  const visual = track.kind !== 'audio';
   const audible = asset && asset.kind !== 'image' && asset.audio;
   return (
     <>

@@ -1,15 +1,23 @@
 # FRAMECUT
 
-Editor de vídeo en el navegador, en español e inglés. **Terminadas las fases 1 a 5 de 10, y la
-exportación desde el navegador.**
+Editor de vídeo en el navegador, en español e inglés. Se usa en ordenador, tablet y teléfono, se puede instalar y
+funciona sin conexión. Todo ocurre en el propio dispositivo: los vídeos no salen de él y no hay costes de servidor.
 
-Hoy se pueden importar vídeo, audio e imágenes; montarlos en varias pistas; añadir títulos, transiciones, color,
-efectos, fundidos y animaciones; reproducir el resultado con sonido, y exportarlo a MP4 (H.264 y AAC). Todo se deshace y
-se guarda solo. El vídeo se crea en el propio dispositivo, con la pestaña abierta, y su velocidad depende de él. Los
-proyectos se guardan únicamente en el navegador donde se crean; con «Guardar copia» y «Abrir copia» pasan a otro
-dispositivo. Se puede instalar y usar sin conexión. Solo se ha probado en Chromium.
+**Qué hace hoy**
 
-Las cuentas, los proyectos en la nube y las suscripciones están hechos y apagados: se encienden al poner las claves
+- **Montar**: varias pistas, cortar, recortar, mover con imán, copiar y pegar, duplicar, cerrar huecos, congelar un
+  fotograma, velocidad sin cambiar el tono, menú contextual y atajos de teclado.
+- **Imagen**: mover, escalar y girar sobre el propio monitor, recorte y volteo, fusión, croma, filtros, curvas y color,
+  efectos, transiciones y animación con keyframes.
+- **Texto**: catorce tipos de letra, contorno, sombra, animaciones y plantillas de título. Subtítulos con importación y
+  exportación SRT y VTT.
+- **Sonido**: volumen, fundidos, quitar silencios, normalizar, bajar la música con la voz y separar el audio.
+- **Grabar** voz, cámara o pantalla.
+- **Exportar** a MP4 (H.264 y AAC), y copias de seguridad para llevar un proyecto a otro equipo.
+
+Solo se ha probado en Chromium. La velocidad al exportar depende del dispositivo.
+
+**Las cuentas**, los proyectos en la nube y las suscripciones están hechos y apagados: se encienden al poner las claves
 ([puesta en marcha](./docs/puesta-en-marcha-nube.md)). Sin ellas no aparece nada de eso, y editar nunca pide cuenta.
 El servicio que exporta en el servidor está en [apps/render](./apps/render/README.md). Funciona en local; todavía no está
 conectado a la aplicación.

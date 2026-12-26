@@ -2,20 +2,46 @@ import type { TextStyle } from '@framecut/core';
 
 /** Parte del ancho del proyecto que puede ocupar una línea antes de saltar a la siguiente. */
 export const MAX_LINE_WIDTH = 0.9;
-export const LINE_HEIGHT = 1.2;
 /** Aire de la caja alrededor del texto, en alturas de letra. */
 export const BOX_PADDING = 0.3;
 
-const FAMILIES: Record<TextStyle['font'], string> = {
+/** Nombre con el que `fonts.css` declara cada tipo de letra. Los dos últimos son del sistema. */
+export const FONT_FAMILIES: Record<TextStyle['font'], string> = {
   archivo: '"Archivo Variable", "Helvetica Neue", Arial, sans-serif',
+  montserrat: '"Montserrat Variable", "Helvetica Neue", Arial, sans-serif',
+  oswald: '"Oswald Variable", Impact, sans-serif',
+  anton: 'Anton, Impact, sans-serif',
+  bebas: '"Bebas Neue", Impact, sans-serif',
+  playfair: '"Playfair Display Variable", Georgia, serif',
+  'dm-serif': '"DM Serif Display", Georgia, serif',
+  jetbrains: '"JetBrains Mono Variable", Menlo, Consolas, monospace',
+  caveat: '"Caveat Variable", cursive',
+  pacifico: 'Pacifico, cursive',
+  bangers: 'Bangers, Impact, cursive',
+  marker: '"Permanent Marker", cursive',
   serif: 'Georgia, "Times New Roman", "Liberation Serif", serif',
   mono: 'Menlo, Consolas, "Liberation Mono", monospace',
 };
 
-export const cssFont = (style: Pick<TextStyle, 'font' | 'weight'>, size: number) =>
-  `${style.weight} ${size}px ${FAMILIES[style.font]}`;
+export const cssFont = (style: Pick<TextStyle, 'font' | 'weight' | 'italic'>, size: number) =>
+  `${style.italic ? 'italic ' : ''}${style.weight} ${size}px ${FONT_FAMILIES[style.font]}`;
 
 const segmenter = new Intl.Segmenter(undefined, { granularity: 'grapheme' });
+
+const lettersOf = (text: string) => Array.from(segmenter.segment(text), ({ segment }) => segment);
+
+/** Letras tal como se ven, sin contar los saltos de línea. */
+export const countLetters = (text: string) => lettersOf(text.replaceAll(/[\r\n]/g, '')).length;
+
+/** Las primeras letras de un grupo de líneas. Las que aún no se ven quedan vacías, en su sitio. */
+export function firstLetters(lines: readonly string[], count: number): string[] {
+  let left = count;
+  return lines.map((line) => {
+    const letters = lettersOf(line).slice(0, Math.max(0, left));
+    left -= letters.length;
+    return letters.join('');
+  });
+}
 
 /** Parte una palabra que no cabe en una línea, como una dirección web o una frase en japonés. */
 function breakWord(word: string, maxWidth: number, measure: (text: string) => number): string[] {

@@ -1,9 +1,10 @@
-import '@fontsource-variable/archivo/wdth.css';
+import '@framecut/engine/fonts.css';
 import { audioSegments, frameDuration } from '@framecut/core';
 import {
   createAudioMixer,
   createNv12Reader,
   createSceneRenderer,
+  loadTextFonts,
   RenderError,
 } from '@framecut/engine';
 import type { LoadMedia, SourceProblem } from '@framecut/engine';
@@ -24,7 +25,7 @@ class MediaProblem extends Error {
 async function renderJob(job: PageJob): Promise<PageOutcome> {
   const load = importedFiles(job.assetIds);
   // Sin sus fuentes, los textos saldrían con otra letra: mejor fallar que exportarlos así.
-  await Promise.all([...document.fonts].map((font) => font.load()));
+  await loadTextFonts(job.document, document.fonts);
   try {
     await Promise.all([renderVideo(job, load), renderAudio(job, load)]);
     return { ok: true };

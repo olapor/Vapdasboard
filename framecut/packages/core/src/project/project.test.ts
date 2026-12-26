@@ -122,10 +122,28 @@ describe('documentos de la versión 1', () => {
       ...clip,
       kind: 'media',
       transform: { x: 0, y: 0, scale: 1, rotation: 0, opacity: 1 },
-      color: { exposure: 0, contrast: 0, saturation: 0, temperature: 0, tint: 0 },
+      color: {
+        exposure: 0,
+        contrast: 0,
+        saturation: 0,
+        temperature: 0,
+        tint: 0,
+        highlights: 0,
+        shadows: 0,
+      },
+      curves: { master: [], red: [], green: [], blue: [] },
+      blend: 'normal',
       effects: [],
       keyframes: {},
       audio: { volume: 1, fadeIn: 0, fadeOut: 0 },
+      framing: {
+        fit: 'contain',
+        crop: { left: 0, top: 0, right: 0, bottom: 0 },
+        flipX: false,
+        flipY: false,
+        radius: 0,
+      },
+      chroma: null,
     });
     expect(parseProjectDocument(result.document)).toEqual(result);
   });
@@ -139,5 +157,86 @@ describe('documentos de la versión 1', () => {
     ],
   ])('siguen rechazándose si están dañados: %s', (_, input) => {
     expect(parseProjectDocument(input)).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+});
+
+describe('documentos de la versión 2', () => {
+  /** Escritos a mano, como los guardaba la fase 5. */
+  const common = {
+    start: 0,
+    duration: 705600000,
+    transform: { x: 0.1, y: 0, scale: 2, rotation: 3, opacity: 0.5 },
+    color: { exposure: 0.1, contrast: 0, saturation: -1, temperature: 0, tint: 0 },
+    effects: [{ type: 'grain', amount: 0.3 }],
+    keyframes: { x: [{ time: 0, value: 1, curve: 'smooth' }] },
+  };
+  const image = {
+    ...common,
+    id: 'c1',
+    kind: 'media',
+    assetId: 'i',
+    sourceIn: 0,
+    sourceOut: 705600000,
+    speed: 1,
+    audio: { volume: 1, fadeIn: 0, fadeOut: 0 },
+  };
+  const text = {
+    ...common,
+    id: 't1',
+    kind: 'text',
+    text: {
+      content: 'Hola',
+      font: 'mono',
+      weight: 400,
+      size: 0.1,
+      color: '#ff0000',
+      align: 'left',
+      box: '#00ff00',
+    },
+  };
+  const track = { muted: false, hidden: false, locked: false };
+  const stored = {
+    ...project(),
+    schemaVersion: 2,
+    assets: { i: { kind: 'image', id: 'i', name: 'i.png', bytes: 1, width: 4, height: 2 } },
+    tracks: [
+      {
+        ...track,
+        id: 'v',
+        kind: 'video',
+        name: 'V1',
+        clips: [image, { ...image, id: 'c2', start: 705600000 }],
+        transitions: [{ from: 'c1', to: 'c2', type: 'slide-left', duration: 705600000 / 5 }],
+      },
+      { ...track, id: 't', kind: 'text', name: 'T1', clips: [text], transitions: [] },
+    ],
+  };
+
+  it('conservan todo y ganan valores que no cambian la imagen', () => {
+    const copy: unknown = JSON.parse(JSON.stringify(stored));
+    const result = parseProjectDocument(stored);
+    if (!result.ok) throw new Error(result.detail);
+    expect(stored).toEqual(copy);
+    expect(result.document).toMatchObject({ ...stored, schemaVersion: SCHEMA_VERSION });
+    expect(result.document.tracks[1]?.clips[0]).toMatchObject({
+      color: { exposure: 0.1, highlights: 0, shadows: 0 },
+      blend: 'normal',
+      animation: { in: null, out: null },
+      text: { lineHeight: 1.2, letterSpacing: 0, boxOpacity: 1, outline: null, shadow: null },
+    });
+    expect(parseProjectDocument(result.document)).toEqual(result);
+  });
+
+  it.each([
+    ['un ajuste de color perdido', { ...image, color: { exposure: 0 } }],
+    ['color que no es un objeto', { ...image, color: 'rojo' }],
+    ['texto nulo', { ...text, text: null }],
+  ])('siguen rechazándose si están dañados: %s', (_, clip) => {
+    const kind = clip.kind === 'text' ? 'text' : 'video';
+    const damaged = {
+      ...stored,
+      tracks: [{ ...track, id: 'x', kind, name: 'X', clips: [clip], transitions: [] }],
+    };
+    expect(parseProjectDocument(damaged)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 });

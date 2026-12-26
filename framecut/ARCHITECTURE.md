@@ -118,6 +118,7 @@ Regla de dependencias: `web → engine → core`, `render → engine → core` y
 | Mediabunny (MPL-2.0)    | Leer y escribir MP4/MOV/WebM | 2    | TypeScript puro sobre WebCodecs; lee por fragmentos sin cargar el archivo entero                        |
 | Vite (solo desarrollo)  | Banco de pruebas             | 4    | Compila el motor en una página vacía para comprobar píxeles; no llega a producción. Ya venía con Vitest |
 | @mediabunny/aac-encoder | AAC al exportar              | 6    | Chrome de Linux y Firefox no codifican AAC. MPL-2.0; lleva dentro el codificador de FFmpeg (LGPL-2.1)   |
+| Fontsource              | Letras de los textos         | 5    | Doce familias libres (OFL 1.1; Permanent Marker, Apache 2.0) servidas con la aplicación                 |
 | Supabase                | Cuentas                      | 7    | Requisito. `@supabase/ssr` guarda la sesión en cookies; solo se usa en el servidor                      |
 | `pg` (solo desarrollo)  | Pruebas de base de datos     | 7    | Contra un Postgres temporal. R2 y Stripe se usan sin SDK: basta firmar peticiones                       |
 | Stripe                  | Pagos                        | 8    | Requisito                                                                                               |
@@ -142,7 +143,7 @@ Definido con Zod en `packages/core/src/project/schema.ts`, que es la fuente de v
 
 ```ts
 ProjectDocument {
-  schemaVersion: 2
+  schemaVersion: 3
   id, name, createdAt
   settings: { width, height, frameRate: {num, den}, sampleRate, background }
   assets: Record<AssetId, Asset>
@@ -155,16 +156,20 @@ Track {
   transitions: { from: ClipId, to: ClipId, type, duration }[]
 }
 
-Clip = común + ({ kind: 'media', assetId, sourceIn, sourceOut, speed, audio }
-              | { kind: 'text', text: TextStyle })
+Clip = común + ({ kind: 'media', assetId, sourceIn, sourceOut, speed, audio, framing, chroma }
+              | { kind: 'text', text: TextStyle, animation: { in, out } })
 común {
   id, start, duration                // posición y duración en la timeline
   transform: { x, y, scale, rotation, opacity }
-  color: { exposure, contrast, saturation, temperature, tint }
+  color: { exposure, contrast, saturation, temperature, tint, highlights, shadows }
+  curves: { master, red, green, blue }  // puntos { x, y } de 0 a 1; vacía, sin cambios
+  blend                              // modo de fusión con lo de debajo
   effects: { type, amount }[]        // en orden de aplicación, uno de cada tipo como mucho
   keyframes: { [x | y | scale | rotation | opacity | volume]?: { time, value, curve }[] }
 }
 audio: { volume, fadeIn, fadeOut }   // volumen de 0 a 2; fundidos en flicks de la timeline
+framing: { fit: 'contain' | 'cover' | 'stretch', crop: { left, top, right, bottom }, flipX, flipY, radius }
+chroma: { color, tolerance, softness, spill } | null
 ```
 
 Los tipos de `transform`, `color`, `effects` y `text` son los del FrameGraph (`frame/graph.ts`): lo que se guarda es lo
@@ -206,9 +211,19 @@ fuera del clip no se puede cambiar. Al quitar el último, la propiedad se queda 
 parte de un clip, no hereda fundido. `audioSegments` entrega la ganancia ya multiplicada (volumen, keyframes, fundidos y
 fundido cruzado) como puntos unidos por rectas, con más puntos donde hay curva.
 
+**Encuadre.** El recorte se refiere a la imagen tal como se ve, ya volteada, y el ajuste a lo que queda tras recortar:
+recortar una imagen ajustada la hace crecer hasta volver a caber. `framedSize`, en el núcleo, da el tamaño que ocupa con
+escala 1; quien necesite saber dónde cae una capa en el monitor debe usarla.
+
+**Animación de los textos.** `textMotion` la calcula en `evaluate` y la suma a la transformación, así que convive con los
+keyframes. Si las dos no caben, cede la de salida, sin cambiar lo guardado. Al dividir, cada mitad se queda la de su borde.
+
+**Filtros y plantillas.** No se guardan: al elegirlos escriben ajustes normales, que se pueden retocar. Un filtro
+sustituye color, curvas y los efectos de aspecto (blanco y negro, grano y viñeta), y conserva los demás.
+
 `schemaVersion` permite migrar documentos antiguos al abrirlos (`project/migrate.ts`). La versión 1, de las fases 1 a 3,
-solo tenía clips de medios sin ajustes: se completan con valores que no alteran nada y se guardan como versión 2 con el
-siguiente cambio. Un documento de una versión **posterior** a
+solo tenía clips de medios sin ajustes: se completan con valores que no alteran nada y se guardan como versión actual con el
+siguiente cambio. La 2 pasa a la 3 del mismo modo. La migración va de versión en versión. Un documento de una versión **posterior** a
 la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 
 ### 6.3 Base de datos (Fase 7)
@@ -282,6 +297,18 @@ Un comando es un objeto serializable `{ type, payload }`. Al ejecutarlo:
 - **Coste.** Immer comparte estructura: modificar un clip crea referencias nuevas solo para él y sus
   contenedores, así que solo se repinta lo que cambió.
 
+### Herramientas de montaje
+
+- **Portapapeles** (`timeline/clipboard.ts`): vive mientras la aplicación está abierta y sirve entre proyectos. Pegar
+  nunca pisa nada: busca una pista libre o crea otra. El sistema operativo no interviene.
+- **Las que escuchan** (`core/timeline/sound-tools.ts`): quitar silencios, normalizar y bajar la música con la voz usan
+  los picos guardados al importar. Son funciones puras, sin red ni modelos, y su resultado es un comando reversible.
+- **Congelar fotograma**: lee ese fotograma del original, lo importa como imagen y lo inserta retrasando la pista.
+- **Tira de fotogramas** (`timeline/filmstrip*`): un Worker decodifica solo fotogramas clave, de uno en uno y solo los
+  que están a la vista. Se detiene al reproducir. Las pistas solo dibujan los clips cercanos a lo visible.
+- **Proyecto de ejemplo** (`projects/sample-project.ts`): se monta con los mismos comandos que usaría una persona. Sus
+  vídeos y su música son propios, generados con `apps/web/scripts/ejemplo`: no hay licencias de terceros.
+
 ## 8. Previsualización (Fase 4)
 
 `evaluate(doc, t)` es una función pura del núcleo que devuelve un **FrameGraph**: qué capas hay en el instante
@@ -302,9 +329,17 @@ directamente de IndexedDB. El código está en `packages/engine` (`render`, `fra
 Los efectos se aplican a la capa antes de colocarla, y los textos se maquetan siempre a 1080 líneas y se escalan: el
 salto de línea no cambia con el tamaño del monitor. Todas las cachés tienen límite y cada fotograma se cierra.
 
+**Orden dentro de una capa**: encuadre, croma, color, curvas, efectos, colocación con sus esquinas y, por último, fusión.
+El efecto `backdrop` no toca la capa: dibuja antes, detrás de ella, una copia desenfocada que llena el proyecto. Solo si
+alguna capa tiene un modo de fusión se compone en una superficie aparte, porque del lienzo no se puede leer.
+
+**Letras.** `packages/engine/src/fonts.css` las declara para la web y para el servidor. `loadTextFonts` descarga las que usa
+el documento, y solo los caracteres necesarios, antes de dibujar. `serif` y `mono` son del sistema y pueden variar.
+
 **Sonido.** `createAudioMixer` mezcla `audioSegments(doc)` con aritmética propia, en vez de con nodos de Web Audio: la
-exportación usa la misma mezcla y suena igual. Cambiar la velocidad de un clip **cambia también su tono**. No hay
-limitador: si la suma pasa del máximo, se recorta.
+exportación usa la misma mezcla y suena igual. Al cambiar la velocidad **se conserva el tono** (`time-stretch.ts`, WSOLA:
+repite u omite trozos de 40 ms eligiendo los que continúan la onda); se puede desactivar en cada clip. No hay limitador:
+si la suma pasa del máximo, se recorta.
 
 **Reproducción.**
 
