@@ -195,9 +195,18 @@ test('los fundidos de audio suenan con su forma', async ({ page }) => {
   await openTab(page, 'Timeline');
   await control(page, 'Reproducir').click();
   const heard = await envelope(page, 3.6);
-  const full = Math.max(...heard.map(({ volume }) => volume));
-  const crossing = (level: number, list: typeof heard) =>
-    list.find(({ volume }) => volume >= level * full)?.time ?? NaN;
+  // El valor central y no el pico: el tono del archivo, comprimido, ya varía un 8 %.
+  const loud = heard.map(({ volume }) => volume).sort((a, b) => a - b);
+  const full = loud.filter((volume) => volume > (loud.at(-1) ?? 0) / 2);
+  const middle = full[Math.floor(full.length / 2)] ?? NaN;
+  /** Instante en que se cruza ese nivel, entre las dos medidas que lo rodean. */
+  const crossing = (level: number, list: typeof heard) => {
+    const index = list.findIndex(({ volume }) => volume >= level * middle);
+    const [before, after] = [list[index - 1], list[index]];
+    if (!before || !after) return NaN;
+    const part = (level * middle - before.volume) / (after.volume - before.volume);
+    return before.time + (after.time - before.time) * part;
+  };
   const backwards = heard.toReversed();
   const entry = crossing(0.8, heard) - crossing(0.2, heard);
   const exit = crossing(0.2, backwards) - crossing(0.8, backwards);

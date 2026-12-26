@@ -216,7 +216,7 @@ fundido cruzado) como puntos unidos por rectas, con más puntos donde hay curva.
 recortar una imagen ajustada la hace crecer hasta volver a caber. `framedSize`, en el núcleo, da el tamaño que ocupa con
 escala 1; quien necesite saber dónde cae una capa en el monitor debe usarla.
 
-**Animación de los textos.** `textMotion` la calcula en `evaluate` y la suma a la transformación, así que convive con los
+**Animación de entrada y salida.** La tienen los textos, los vídeos y las imágenes. `clipMotion` la calcula en `evaluate` y la suma a la transformación, así que convive con los
 keyframes. Si las dos no caben, cede la de salida, sin cambiar lo guardado. Al dividir, cada mitad se queda la de su borde.
 
 **Filtros y plantillas.** No se guardan: al elegirlos escriben ajustes normales, que se pueden retocar. Un filtro
@@ -224,7 +224,8 @@ sustituye color, curvas y los efectos de aspecto (blanco y negro, grano y viñet
 
 `schemaVersion` permite migrar documentos antiguos al abrirlos (`project/migrate.ts`). La versión 1, de las fases 1 a 3,
 solo tenía clips de medios sin ajustes: se completan con valores que no alteran nada y se guardan como versión actual con el
-siguiente cambio. La 2 pasa a la 3 del mismo modo. La migración va de versión en versión. Un documento de una versión **posterior** a
+siguiente cambio. La 2 pasa a la 3 del mismo modo. La 4 añadió la animación de los
+clips de medios, los elementos (`image.element`) y los marcadores (`markers`). La migración va de versión en versión. Un documento de una versión **posterior** a
 la aplicación se rechaza con un mensaje claro: abrirlo podría destruir datos.
 
 ### 6.3 Base de datos (Fase 7)
@@ -307,6 +308,14 @@ Un comando es un objeto serializable `{ type, payload }`. Al ejecutarlo:
 - **Congelar fotograma**: lee ese fotograma del original, lo importa como imagen y lo inserta retrasando la pista.
 - **Tira de fotogramas** (`timeline/filmstrip*`): un Worker decodifica solo fotogramas clave, de uno en uno y solo los
   que están a la vista. Se detiene al reproducir. Las pistas solo dibujan los clips cercanos a lo visible.
+- **Elementos** (`editor/elements`): formas y pegatinas son dibujos propios en código. Al añadirlos se convierten en una
+  imagen del proyecto, así que el compositor y la exportación no saben de ellos. El recurso guarda en `element` cómo se
+  dibujó, y cambiar un color lo vuelve a dibujar y sustituye el recurso con `clips.replaceMedia`.
+- **Sonidos** (`editor/sounds`): los genera `apps/web/scripts/sonidos/generar.py` y están en `public/sonidos`. No se
+  precargan: cada uno se descarga al escucharlo o añadirlo, y desde entonces es un archivo más del proyecto.
+- **Plantillas de proyecto** (`projects/templates.ts`): datos con los tiempos en compases de su música, que `montage.ts`
+  convierte en comandos. Un hueco es una imagen dibujada con `element.kind = 'slot'`; al reemplazarla conserva el sitio,
+  el encuadre, los efectos y las transiciones. Si el vídeo dura menos que el hueco, el clip se acorta.
 - **Proyecto de ejemplo** (`projects/sample-project.ts`): se monta con los mismos comandos que usaría una persona. Sus
   vídeos y su música son propios, generados con `apps/web/scripts/ejemplo`: no hay licencias de terceros.
 
