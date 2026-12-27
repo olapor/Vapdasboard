@@ -80,10 +80,14 @@ export async function downloadFile(url: string, name: string): Promise<File> {
 }
 
 /** Pasa por la misma importación que un archivo del usuario. */
-export async function storeFile(file: File, mediaStore: MediaStore): Promise<Asset> {
+export async function storeFile(
+  file: File,
+  mediaStore: MediaStore,
+  onProgress: (fraction: number) => void = () => undefined,
+  signal: AbortSignal = new AbortController().signal,
+): Promise<Asset> {
   const id = crypto.randomUUID();
-  const { signal } = new AbortController();
-  const { asset, thumbnail, peaks } = await analyzeInWorker(file, () => undefined, signal);
+  const { asset, thumbnail, peaks } = await analyzeInWorker(file, onProgress, signal);
   await mediaStore.put({ id, file, thumbnail, peaks });
   return { ...asset, id };
 }

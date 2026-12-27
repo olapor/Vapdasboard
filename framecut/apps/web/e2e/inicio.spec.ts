@@ -33,7 +33,7 @@ test('la presentación explica el editor, lleva a él y no ofrece cuentas que no
   await expect(page.getByRole('link', { name: /cuenta|planes/i })).toHaveCount(0);
   await page.screenshot({ path: testInfo.outputPath('inicio.png'), fullPage: true });
   await page.getByRole('link', { name: 'Empezar a editar' }).first().click();
-  await expect(page.getByRole('heading', { name: 'Proyectos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 });
 
 test.describe('en inglés', () => {

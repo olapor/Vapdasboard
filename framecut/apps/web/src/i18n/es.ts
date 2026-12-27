@@ -1,4 +1,8 @@
+import { automationEs } from './automation-es';
+import { channelEs } from './channel-es';
 import { cloudEs } from './cloud-es';
+import { communityEs } from './community-es';
+import { teleprompterEs } from './teleprompter-es';
 
 export const es = {
   languageName: 'Español',
@@ -13,6 +17,18 @@ export const es = {
   fps: (value: string) => `${value} fps`,
 
   ...cloudEs,
+  ...automationEs,
+  ...channelEs,
+  ...communityEs,
+  ...teleprompterEs,
+  loading: 'Cargando',
+  joint: {
+    sections: 'Secciones',
+    automate: 'Crear',
+    projects: 'Proyectos',
+    channel: 'Mi canal',
+    community: 'Comunidad',
+  },
 
   notFound: {
     title: 'Esta página no existe',
@@ -47,7 +63,7 @@ export const es = {
   projects: {
     templateParts: (videos: number, seconds: number) => `${videos} vídeos · ${seconds} s`,
     hero: '¿Qué vas a montar?',
-    heroBody: 'Toca un formato y empieza. Sin cuenta, sin marcas de agua.',
+    heroBody: 'Toca un formato y empieza. Gratis y sin marca de agua.',
     quick: 'Empezar con un formato',
     quickNames: {
       vertical: ['Vertical', 'TikTok, Reels y Shorts'],

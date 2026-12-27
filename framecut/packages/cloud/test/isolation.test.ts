@@ -4,7 +4,10 @@ import { createObjectKey } from '../src';
 import { newDocument, socket, TestDatabase } from './postgres/database';
 
 /** Tablas de otras migraciones, con sus propias pruebas de aislamiento. */
-const COVERED_ELSEWHERE = ['render_jobs'];
+const COVERED_ELSEWHERE = ['render_jobs', 'social_connections'];
+/** Sin acceso para ningún usuario. Las de la comunidad se prueban en community.test.ts. */
+const isCoveredElsewhere = (name: string) =>
+  COVERED_ELSEWHERE.includes(name) || name.startsWith('community_');
 
 /** Columna que identifica al dueño, o `null` si la tabla es solo del servidor. */
 const TABLES: Record<string, string | null> = {
@@ -78,7 +81,7 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
       `select relname as name from pg_class
        where relnamespace = 'public'::regnamespace and relkind in ('r', 'p', 'v', 'm', 'f')`,
     );
-    const names = rows.map(({ name }) => name).filter((name) => !COVERED_ELSEWHERE.includes(name));
+    const names = rows.map(({ name }) => name).filter((name) => !isCoveredElsewhere(name));
     expect(names.sort()).toEqual(Object.keys(TABLES).sort());
     for (const [table, column] of OWNED) {
       expect(await db.count(table, `${column} = $1`, [berto]), table).toBeGreaterThan(0);
@@ -130,6 +133,18 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
 
   it.each(SERVER_ONLY)('%s: tampoco la lee un usuario', async (table) => {
     await expect(asAna(`select 1 from ${table}`)).rejects.toThrow('permission denied');
+  });
+
+  it('las cuentas de redes conectadas solo las toca el servidor', async () => {
+    for (const sql of [
+      'select 1 from social_connections',
+      'insert into social_connections default values',
+      'update social_connections set name = name',
+      'delete from social_connections',
+    ]) {
+      await expect(asAna(sql), sql).rejects.toThrow('permission denied');
+      await expect(db.as('anon', null, sql), sql).rejects.toThrow('permission denied');
+    }
   });
 
   it('las claves de almacenamiento no se enseñan ni a su dueño', async () => {
@@ -212,6 +227,21 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
         .sort();
     expect(names('anon')).toEqual([]);
     expect(names('signed_in')).toEqual([
+      'community_block',
+      'community_create_poll',
+      'community_delete_post',
+      'community_join',
+      'community_me',
+      'community_my_polls',
+      'community_poll_image',
+      'community_poll_results',
+      'community_polls_to_vote',
+      'community_recipe_list',
+      'community_report',
+      'community_share_recipe',
+      'community_unblock',
+      'community_use_recipe',
+      'community_vote',
       'create_project',
       'delete_asset',
       'delete_project',

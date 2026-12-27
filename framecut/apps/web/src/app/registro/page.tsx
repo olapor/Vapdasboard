@@ -3,7 +3,7 @@ import { redirect } from 'next/navigation';
 import { AccountShell } from '@/features/account/account-shell';
 import { AccountsOff } from '@/features/account/accounts-off';
 import { SignUpForm } from '@/features/account/auth-forms';
-import { isGoogleEnabled } from '@/features/account/providers';
+import { signInMethods } from '@/features/account/providers';
 import { getMessages } from '@/i18n/server';
 import { cloudConfig } from '@/server/cloud';
 import { safeDestination } from '@/server/safe-destination';
@@ -20,7 +20,7 @@ export default async function SignUpPage({ searchParams }: PageProps<'/registro'
   const t = await getMessages();
   return (
     <AccountShell title={t.account.signUpTitle}>
-      <SignUpForm destination={destination} google={await isGoogleEnabled()} />
+      <SignUpForm destination={destination} google={(await signInMethods()).google} />
     </AccountShell>
   );
 }

@@ -13,6 +13,13 @@ const CODES: Record<string, AccountErrorCode> = {
   validation_failed: 'email',
   signup_disabled: 'signupClosed',
   email_provider_disabled: 'signupClosed',
+  webauthn_credential_not_found: 'passkeyUnknown',
+  webauthn_challenge_expired: 'passkey',
+  webauthn_challenge_not_found: 'passkey',
+  webauthn_verification_failed: 'passkey',
+  webauthn_credential_exists: 'passkeyExists',
+  too_many_passkeys: 'passkeyLimit',
+  passkey_disabled: 'passkey',
   email_address_not_authorized: 'mailNotReady',
 };
 

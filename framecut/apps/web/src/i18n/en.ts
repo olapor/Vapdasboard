@@ -1,4 +1,8 @@
+import { automationEn } from './automation-en';
+import { channelEn } from './channel-en';
 import { cloudEn } from './cloud-en';
+import { communityEn } from './community-en';
+import { teleprompterEn } from './teleprompter-en';
 import type { Messages } from './es';
 
 export const en: Messages = {
@@ -14,6 +18,18 @@ export const en: Messages = {
   fps: (value) => `${value} fps`,
 
   ...cloudEn,
+  ...automationEn,
+  ...channelEn,
+  ...communityEn,
+  ...teleprompterEn,
+  loading: 'Loading',
+  joint: {
+    sections: 'Sections',
+    automate: 'Create',
+    projects: 'Projects',
+    channel: 'My channel',
+    community: 'Community',
+  },
 
   notFound: {
     title: 'This page doesn’t exist',
@@ -48,7 +64,7 @@ export const en: Messages = {
   projects: {
     templateParts: (videos: number, seconds: number) => `${videos} videos · ${seconds} s`,
     hero: 'What are you making?',
-    heroBody: 'Tap a format and go. No account, no watermarks.',
+    heroBody: 'Tap a format and go. Free, no watermark.',
     quick: 'Start with a format',
     quickNames: {
       vertical: ['Vertical', 'TikTok, Reels and Shorts'],

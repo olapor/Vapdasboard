@@ -265,7 +265,7 @@ test('salir del editor lo detiene todo', async ({ page }) => {
   await expect.poll(() => seconds(page)).toBeGreaterThan(0.2);
   expect(page.workers().length).toBeGreaterThanOrEqual(2);
   await page.getByRole('link', { name: 'Volver a Proyectos' }).click();
-  await expect(page.getByRole('heading', { name: 'Proyectos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
   await expect.poll(() => page.workers().length).toBe(0);
   const states = await page.evaluate(() =>
     (window as unknown as { contexts: AudioContext[] }).contexts.map((context) => context.state),

@@ -11,12 +11,22 @@ import {
 import { FLICKS_PER_SECOND, settleWords, withoutEcho } from '@framecut/core';
 import type { AudioSegment, SpokenWord } from '@framecut/core';
 import { mediaStore } from '@/data';
-import { SPEECH_CACHE, SPEECH_MODEL, SPEECH_MODEL_REVISION, SPEECH_READY } from './speech-model';
+import {
+  PRECISE_MODEL,
+  PRECISE_MODEL_REVISION,
+  PRECISE_READY,
+  SPEECH_CACHE,
+  SPEECH_MODEL,
+  SPEECH_MODEL_REVISION,
+  SPEECH_READY,
+} from './speech-model';
 import type { SpeechLanguage } from './speech-model';
 
 export interface TranscribeRequest {
   segments: AudioSegment[];
   language: SpeechLanguage;
+  /** Con el modelo grande. */
+  precise?: boolean;
 }
 
 export type TranscribeFailure = 'network' | 'failed';
@@ -51,7 +61,10 @@ let failedDownload = false;
  * lo guardado basta para trabajar sin conexión.
  */
 const download = async (input: string | URL, init?: RequestInit): Promise<Response> => {
-  const url = String(input).replace('/resolve/main/', `/resolve/${SPEECH_MODEL_REVISION}/`);
+  const revision = String(input).includes(PRECISE_MODEL)
+    ? PRECISE_MODEL_REVISION
+    : SPEECH_MODEL_REVISION;
+  const url = String(input).replace('/resolve/main/', `/resolve/${revision}/`);
   const saved = await (await caches.open(SPEECH_CACHE)).match(url, { ignoreVary: true });
   if (saved) return saved;
   try {
@@ -75,9 +88,10 @@ async function loadRuntime(): Promise<ArrayBuffer> {
   return response.arrayBuffer();
 }
 
-async function loadModel(): Promise<AutomaticSpeechRecognitionPipeline> {
+async function loadModel(precise: boolean): Promise<AutomaticSpeechRecognitionPipeline> {
+  const ready = precise ? PRECISE_READY : SPEECH_READY;
   const cache = await caches.open(SPEECH_CACHE);
-  const saved = (await cache.match(SPEECH_READY)) !== undefined;
+  const saved = (await cache.match(ready)) !== undefined;
   env.cacheKey = SPEECH_CACHE;
   env.useWasmCache = false;
   env.allowLocalModels = false;
@@ -88,23 +102,31 @@ async function loadModel(): Promise<AutomaticSpeechRecognitionPipeline> {
   wasm.wasmPaths = { wasm: RUNTIME.href };
   wasm.numThreads = 1;
   wasm.wasmBinary = await loadRuntime();
-  const model = await pipeline('automatic-speech-recognition', SPEECH_MODEL, {
-    revision: SPEECH_MODEL_REVISION,
-    device: 'wasm',
-    dtype: 'q8',
-    progress_callback: (progress) => {
-      if (progress.status !== 'progress_total' || saved) return;
-      const { loaded, total } = progress;
-      send(loaded < total ? { type: 'downloading', loaded, total } : { type: 'preparing' });
+  const model = await pipeline(
+    'automatic-speech-recognition',
+    precise ? PRECISE_MODEL : SPEECH_MODEL,
+    {
+      revision: precise ? PRECISE_MODEL_REVISION : SPEECH_MODEL_REVISION,
+      device: 'wasm',
+      dtype: 'q8',
+      progress_callback: (progress) => {
+        if (progress.status !== 'progress_total' || saved) return;
+        const { loaded, total } = progress;
+        send(loaded < total ? { type: 'downloading', loaded, total } : { type: 'preparing' });
+      },
     },
-  });
-  await cache.put(SPEECH_READY, new Response(''));
+  );
+  await cache.put(ready, new Response(''));
   return model;
 }
 
-async function transcribe({ segments, language }: TranscribeRequest): Promise<SpokenWord[]> {
+async function transcribe({
+  segments,
+  language,
+  precise = false,
+}: TranscribeRequest): Promise<SpokenWord[]> {
   send({ type: 'preparing' });
-  const model = await loadModel();
+  const model = await loadModel(precise);
   const mixer = createAudioMixer(async (assetId) => (await mediaStore.get(assetId))?.file);
   const total =
     Math.max(...segments.map(({ start, duration }) => start + duration)) / FLICKS_PER_SECOND;

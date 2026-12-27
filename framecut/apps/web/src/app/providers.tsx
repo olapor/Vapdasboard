@@ -6,7 +6,9 @@ import { LocaleProvider } from '@/i18n';
 import type { Locale } from '@/i18n/locale';
 import { CloudFeaturesContext } from '@/features/account/cloud-features';
 import type { CloudFeatures } from '@/features/account/cloud-features';
+import { OpeningLock } from '@/features/account/passkey-ui';
 import { IconContext } from '@/ui/icons';
+import { Splash } from '@/ui/splash';
 import { useServiceWorker } from '@/pwa/service-worker';
 
 interface ProvidersProps {
@@ -23,7 +25,10 @@ export function Providers({ locale, cloud, children }: ProvidersProps) {
     <LocaleProvider locale={locale}>
       <CloudFeaturesContext value={cloud}>
         <IconContext value={ICONS}>
-          <Tooltip.Provider delayDuration={400}>{children}</Tooltip.Provider>
+          <Tooltip.Provider delayDuration={400}>
+            <OpeningLock>{children}</OpeningLock>
+            <Splash />
+          </Tooltip.Provider>
         </IconContext>
       </CloudFeaturesContext>
     </LocaleProvider>

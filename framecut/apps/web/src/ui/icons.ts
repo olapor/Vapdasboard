@@ -1,6 +1,25 @@
 'use client';
 
 /** Todos los iconos salen de aquí: cambiar de juego es cambiar este archivo. Phosphor, licencia MIT. */
+export { UserFocusIcon as ScanFace } from '@phosphor-icons/react/dist/csr/UserFocus';
+export { ArrowRightIcon as ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight';
+export { StopIcon as Square } from '@phosphor-icons/react/dist/csr/Stop';
+export { PlugsConnectedIcon as Unplug } from '@phosphor-icons/react/dist/csr/PlugsConnected';
+export { DownloadSimpleIcon as ImageDown } from '@phosphor-icons/react/dist/csr/DownloadSimple';
+export { ImageIcon as Image } from '@phosphor-icons/react/dist/csr/Image';
+export { PaperPlaneTiltIcon as Send } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
+export { TextAaIcon as SpellCheck } from '@phosphor-icons/react/dist/csr/TextAa';
+export { ChartBarIcon as ChartNoAxesColumn } from '@phosphor-icons/react/dist/csr/ChartBar';
+export { FilmStripIcon as Film } from '@phosphor-icons/react/dist/csr/FilmStrip';
+export { UsersThreeIcon as UsersRound } from '@phosphor-icons/react/dist/csr/UsersThree';
+export { ArrowsClockwiseIcon as RefreshCw } from '@phosphor-icons/react/dist/csr/ArrowsClockwise';
+export { ArrowSquareOutIcon as ExternalLink } from '@phosphor-icons/react/dist/csr/ArrowSquareOut';
+export { ChatCircleIcon as MessageSquare } from '@phosphor-icons/react/dist/csr/ChatCircle';
+export { ProhibitIcon as Ban } from '@phosphor-icons/react/dist/csr/Prohibit';
+export { FlagIcon as Flag } from '@phosphor-icons/react/dist/csr/Flag';
+export { MinusIcon as Minus } from '@phosphor-icons/react/dist/csr/Minus';
+export { CameraRotateIcon as SwitchCamera } from '@phosphor-icons/react/dist/csr/CameraRotate';
+export { VideoCameraSlashIcon as VideoOff } from '@phosphor-icons/react/dist/csr/VideoCameraSlash';
 export { IconContext } from '@phosphor-icons/react/dist/lib/context';
 export type { Icon } from '@phosphor-icons/react';
 export { ArrowDownIcon as ArrowDown } from '@phosphor-icons/react/dist/csr/ArrowDown';

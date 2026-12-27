@@ -8,6 +8,8 @@ import { signOut } from '@/features/account/actions';
 import { ChangePasswordForm } from '@/features/account/auth-forms';
 import { Flash } from '@/features/account/flash';
 import { SubmitButton } from '@/features/account/form-parts';
+import { PasskeySettings } from '@/features/account/passkey-settings';
+import { signInMethods } from '@/features/account/providers';
 import { readUsage, UsageSection } from '@/features/account/usage';
 import { hasPassword } from '@/features/account/user';
 import { SubscriptionSummary } from '@/features/plans/subscription-summary';
@@ -45,7 +47,12 @@ export default async function AccountPage({ searchParams }: PageProps<'/cuenta'>
   if (!accounts) return <AccountsOff />;
   const user = await currentUser();
   if (!user) redirect('/entrar?seguir=/cuenta');
-  const [t, name, account] = await Promise.all([getMessages(), readName(user.id), readUsage()]);
+  const [t, name, account, { passkeys }] = await Promise.all([
+    getMessages(),
+    readName(user.id),
+    readUsage(),
+    signInMethods(),
+  ]);
   const password = hasPassword(user);
   const email = user.email ?? '';
   return (
@@ -73,6 +80,7 @@ export default async function AccountPage({ searchParams }: PageProps<'/cuenta'>
           </Section>
         )}
         <Section title={t.account.security}>
+          {passkeys && <PasskeySettings />}
           {password ? <ChangePasswordForm /> : <p>{t.account.googleOnly}</p>}
         </Section>
         <Section title={t.account.deleteTitle}>

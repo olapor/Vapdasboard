@@ -18,6 +18,7 @@ const timedFetch: typeof fetch = (input, init) =>
 export function createSessionClient(accounts: AccountsConfig, cookies: CookieMethodsServer) {
   return createServerClient(accounts.database.url, accounts.publishableKey, {
     cookies,
+    auth: { experimental: { passkey: true } },
     cookieOptions: {
       name: SESSION_COOKIE,
       path: '/',

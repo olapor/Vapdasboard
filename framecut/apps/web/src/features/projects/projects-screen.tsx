@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { HardDrive, Plus, Sparkles } from '@/ui/icons';
+import { HardDrive, Play, Plus, Scissors } from '@/ui/icons';
 import { DEFAULT_SETTINGS } from '@framecut/core';
 import { MediaError } from '@framecut/engine';
 import { mediaStore, projectRepository } from '@/data';
@@ -11,6 +11,7 @@ import type { ProjectSummary } from '@/data';
 import { BACKUP_EXTENSION, BackupError, restoreBackup } from '@/data/backup';
 import { restoreUnsaved } from '@/data/rescue';
 import { AccountLink } from '@/features/account/account-link';
+import { Sections } from '@/features/automation/sections';
 import { CloudOnly } from '@/features/cloud/cloud-only';
 import { ProjectCloud } from '@/features/cloud/project-cloud';
 import { isProblem } from '@/features/cloud/status-label';
@@ -18,7 +19,7 @@ import { useCloud, useCloudIds } from '@/features/cloud/use-cloud';
 import { exportFileName } from '@/features/editor/export/export-options';
 import { useMessages } from '@/i18n';
 import { LanguageSelect } from '@/i18n/language-select';
-import { Button } from '@/ui/button';
+import { Button, ButtonLink } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/dialog';
 import { download } from '@/ui/download';
 import { Logo } from '@/ui/logo';
@@ -170,13 +171,16 @@ export function ProjectsScreen() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 sm:px-8">
-      <header className="flex h-16 items-center justify-between">
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 pb-20 sm:px-8 sm:pb-0">
+      <header className="flex h-16 items-center justify-between gap-4">
         <Logo />
+        <Sections />
         <div className="flex items-center gap-2">
           <InstallApp />
           <AccountLink />
-          <LanguageSelect />
+          <div className="max-sm:hidden">
+            <LanguageSelect />
+          </div>
         </div>
       </header>
       <main className="flex grow flex-col pb-10">
@@ -222,8 +226,11 @@ export function ProjectsScreen() {
               <Button variant="secondary" onClick={() => setCreating(true)}>
                 <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
               </Button>
+              <ButtonLink href="/automatizar" variant="secondary" prefetch={false}>
+                <Scissors className="size-4" aria-hidden="true" /> {t.automation.open}
+              </ButtonLink>
               <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
-                <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
+                <Play className="size-4" aria-hidden="true" /> {t.sample.open}
               </Button>
               <OpenBackup onOpen={onOpenBackup} />
             </div>
@@ -296,6 +303,9 @@ export function ProjectsScreen() {
             {t.landing.link}
           </Link>
         </p>
+        <div className="mt-4 pl-6 sm:hidden">
+          <LanguageSelect />
+        </div>
       </main>
 
       <NewProjectDialog open={creating} onOpenChange={setCreating} />

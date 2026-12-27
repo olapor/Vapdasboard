@@ -59,7 +59,7 @@ test('el botón de instalar aparece cuando se puede y lanza el aviso del navegad
   page,
 }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Proyectos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Instalar' })).toHaveCount(0);
   await page.evaluate(() => {
     const prompt = () => Promise.resolve(void (document.title = 'instalando'));

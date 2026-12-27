@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getMessages } from '@/i18n/server';
+import { AccountGate } from '@/features/account/account-gate';
 import { EditorScreen } from '@/features/editor/editor-screen';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -8,5 +9,9 @@ export async function generateMetadata(): Promise<Metadata> {
 
 export default async function EditorPage({ params }: PageProps<'/editor/[projectId]'>) {
   const { projectId } = await params;
-  return <EditorScreen key={projectId} projectId={projectId} />;
+  return (
+    <AccountGate destination={`/editor/${projectId}`} once>
+      <EditorScreen key={projectId} projectId={projectId} />
+    </AccountGate>
+  );
 }

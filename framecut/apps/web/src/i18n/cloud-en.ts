@@ -12,7 +12,7 @@ export const cloudEn: typeof cloudEs = {
     passwordHint: (min) => `At least ${min} characters.`,
     signInTitle: 'Sign in to FRAMECUT',
     signUpTitle: 'Create an account',
-    optional: 'An account is optional: you can edit and export without one.',
+    optional: 'Your videos and projects stay on your device. The account is free.',
     noAccount: 'No account yet?',
     haveAccount: 'Already have an account?',
     google: 'Continue with Google',
@@ -77,7 +77,24 @@ export const cloudEn: typeof cloudEs = {
       'pago-no-disponible': 'Couldn’t open the payment page. You haven’t been charged.',
       google: 'Couldn’t sign in with Google. Try again or use your email.',
     },
+    key: {
+      generic: 'your face or fingerprint',
+      signIn: (method) => `Sign in with ${method}`,
+      withPassword: 'Use my password',
+      lockTitle: 'Hello again',
+      offer: (method) => `Sign in with ${method} next time`,
+      enable: 'Turn on',
+      enableNamed: (method) => `Turn on ${method} on this device`,
+      body: 'These devices can sign in with a face or fingerprint, without a password.',
+      unnamed: 'Device',
+      remove: 'Remove',
+      unsupported: 'This browser can’t sign in with a face or fingerprint. Update it.',
+    },
     errors: {
+      passkey: 'That couldn’t be verified. Try again or use your password.',
+      passkeyUnknown: 'That key no longer works. Sign in with your password and turn it on again.',
+      passkeyExists: 'This device can already sign in this way.',
+      passkeyLimit: 'Too many devices. Remove one from your account.',
       credentials: 'The email or password is incorrect.',
       unconfirmed: 'You still need to confirm your email with the link we sent you.',
       weakPassword:
@@ -177,7 +194,7 @@ export const cloudEn: typeof cloudEs = {
     intro:
       'Open a tab, drop in your videos and cut them together. They stay on your device: nothing to upload.',
     start: 'Start editing',
-    startNote: 'Free, no account, no watermark.',
+    startNote: 'Free, no watermark.',
     open: 'Open the editor',
     editorAlt:
       'The editor with a project open: files on the left, the picture in the centre, text settings on the right, and the timeline with video, text and sound below.',
@@ -238,8 +255,8 @@ export const cloudEn: typeof cloudEs = {
       ],
     },
     account: {
-      title: 'An account is optional',
-      body: 'You can create an account, but you don’t need one to edit or export.',
+      title: 'You sign in with your account',
+      body: 'Creating an account is free. Your videos and projects stay on your device.',
       withCloud:
         'With an account you can upload the projects you choose to the cloud and open them on another device. What you don’t upload stays on yours.',
       create: 'Create account',

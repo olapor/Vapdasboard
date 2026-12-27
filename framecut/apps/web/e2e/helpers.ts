@@ -55,6 +55,8 @@ export const saved = (page: Page) =>
   expect(page.getByRole('banner').getByRole('status')).toHaveText('Guardado');
 
 export async function expectAccessible(page: Page) {
+  // Mientras la pantalla de carga se desvanece, su texto no contrasta con nada.
+  await expect(page.locator('.splash')).toHaveCount(0);
   // Nada debe ensanchar la página: en un teléfono, los controles quedarían fuera de la vista.
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
   const { violations } = await new AxeBuilder({ page })

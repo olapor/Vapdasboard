@@ -11,7 +11,7 @@ export const cloudEs = {
     passwordHint: (min: number) => `Al menos ${min} caracteres.`,
     signInTitle: 'Entrar en FRAMECUT',
     signUpTitle: 'Crear una cuenta',
-    optional: 'La cuenta es opcional: puedes editar y exportar sin ella.',
+    optional: 'Tus vídeos y proyectos se quedan en tu dispositivo. La cuenta es gratis.',
     noAccount: '¿No tienes cuenta?',
     haveAccount: '¿Ya tienes cuenta?',
     google: 'Continuar con Google',
@@ -75,7 +75,24 @@ export const cloudEs = {
       'pago-no-disponible': 'No se pudo abrir la página de pago. No se ha cobrado nada.',
       google: 'No se pudo entrar con Google. Inténtalo otra vez o usa tu correo.',
     },
+    key: {
+      generic: 'tu cara o tu huella',
+      signIn: (method: string) => `Entrar con ${method}`,
+      withPassword: 'Usar mi contraseña',
+      lockTitle: 'Hola otra vez',
+      offer: (method: string) => `Entra con ${method} la próxima vez`,
+      enable: 'Activar',
+      enableNamed: (method: string) => `Activar ${method} en este dispositivo`,
+      body: 'Estos dispositivos pueden entrar con la cara o la huella, sin contraseña.',
+      unnamed: 'Dispositivo',
+      remove: 'Quitar',
+      unsupported: 'Este navegador no permite entrar con la cara o la huella. Actualízalo.',
+    },
     errors: {
+      passkey: 'No se ha podido comprobar. Inténtalo otra vez o usa tu contraseña.',
+      passkeyUnknown: 'Esa llave ya no vale. Entra con tu contraseña y actívala otra vez.',
+      passkeyExists: 'Este dispositivo ya puede entrar así.',
+      passkeyLimit: 'Hay demasiados dispositivos. Quita uno en tu cuenta.',
       credentials: 'El correo o la contraseña no son correctos.',
       unconfirmed: 'Falta confirmar tu correo con el enlace que te enviamos.',
       weakPassword:
@@ -182,7 +199,7 @@ export const cloudEs = {
     intro:
       'Abre una pestaña, suelta tus vídeos y móntalos. Se quedan en tu dispositivo: no hay que subirlos a ninguna parte.',
     start: 'Empezar a editar',
-    startNote: 'Gratis, sin cuenta y sin marca de agua.',
+    startNote: 'Gratis y sin marca de agua.',
     open: 'Abrir el editor',
     editorAlt:
       'El editor con un proyecto abierto: archivos a la izquierda, la imagen en el centro, los ajustes del texto a la derecha y la timeline con vídeo, texto y sonido debajo.',
@@ -244,8 +261,8 @@ export const cloudEs = {
       ],
     },
     account: {
-      title: 'La cuenta es opcional',
-      body: 'Puedes crear una cuenta, pero no la necesitas para editar ni para exportar.',
+      title: 'Entras con tu cuenta',
+      body: 'Crear una cuenta es gratis. Tus vídeos y proyectos se quedan en tu dispositivo.',
       withCloud:
         'Con una cuenta puedes subir a la nube los proyectos que tú elijas y abrirlos en otro dispositivo. Lo que no subas se queda en el tuyo.',
       create: 'Crear cuenta',

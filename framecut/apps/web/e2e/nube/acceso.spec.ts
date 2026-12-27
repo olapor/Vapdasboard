@@ -241,7 +241,7 @@ test('el modo sin conexión no guarda nada de la sesión', async ({ page, cloud,
   await context.setOffline(true);
   await page.goto('/cuenta');
   await expect(page).toHaveURL('/');
-  await expect(page.getByRole('heading', { name: 'Proyectos' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Proyectos', exact: true })).toBeVisible();
 });
 
 test('si se publica otra versión con el formulario abierto, la página se actualiza sola', async ({

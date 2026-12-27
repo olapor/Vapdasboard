@@ -94,6 +94,30 @@ const stripeSchema = z
     });
   });
 
+const socialSchema = z
+  .object({
+    SOCIAL_SECRET: required.refine(
+      (value) => Buffer.from(value, 'base64').length === 32,
+      'deben ser 32 bytes en base64',
+    ),
+    YOUTUBE_CLIENT_ID: required.optional(),
+    YOUTUBE_CLIENT_SECRET: required.optional(),
+    TIKTOK_CLIENT_KEY: required.optional(),
+    TIKTOK_CLIENT_SECRET: required.optional(),
+    SOCIAL_TEST_URL: localService.optional(),
+  })
+  .superRefine((env, context) => {
+    const pairs = [
+      ['YOUTUBE_CLIENT_ID', 'YOUTUBE_CLIENT_SECRET'],
+      ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
+    ] as const;
+    for (const pair of pairs) {
+      const missing = pair.filter((name) => !env[name]);
+      if (missing.length !== 1) continue;
+      context.addIssue({ code: 'custom', path: missing, message: 'falta' });
+    }
+  });
+
 export interface DatabaseConfig {
   url: string;
   secretKey: string;
@@ -120,6 +144,21 @@ export interface StripeConfig {
   apiUrl: string;
   webhookSecret: string;
   planByPrice: ReadonlyMap<string, PaidPlanId>;
+}
+
+export interface AppCredentials {
+  clientId: string;
+  clientSecret: string;
+}
+
+/** Redes en las que se puede publicar. Cada una se enciende con las claves de su aplicación. */
+export interface SocialConfig {
+  /** Cifra los permisos guardados. 32 bytes en base64. */
+  secret: string;
+  youtube?: AppCredentials;
+  tiktok?: AppCredentials;
+  /** Servicio de sustitución para las pruebas. */
+  testUrl?: string;
 }
 
 export function readDatabaseConfig(env: Environment): DatabaseConfig {
@@ -163,10 +202,25 @@ export function readStripeConfig(env: Environment): StripeConfig {
   };
 }
 
+export function readSocialConfig(env: Environment): SocialConfig {
+  const values = read(socialSchema, env);
+  const app = (clientId: string | undefined, clientSecret: string | undefined) =>
+    clientId && clientSecret ? { clientId, clientSecret } : undefined;
+  const youtube = app(values.YOUTUBE_CLIENT_ID, values.YOUTUBE_CLIENT_SECRET);
+  const tiktok = app(values.TIKTOK_CLIENT_KEY, values.TIKTOK_CLIENT_SECRET);
+  return {
+    secret: values.SOCIAL_SECRET,
+    ...(youtube && { youtube }),
+    ...(tiktok && { tiktok }),
+    ...(values.SOCIAL_TEST_URL && { testUrl: values.SOCIAL_TEST_URL }),
+  };
+}
+
 export interface CloudConfig {
   accounts?: AccountsConfig;
   storage?: StorageConfig;
   billing?: StripeConfig;
+  social?: SocialConfig;
   /** Partes a medio configurar. Quedan apagadas: la aplicación funciona igual sin ellas. */
   problems: ConfigurationError[];
 }
@@ -200,10 +254,12 @@ export function readCloudConfig(source: Environment): CloudConfig {
   if (!accounts) return { problems };
   const storage = attempt(Object.keys(storageSchema.shape), readStorageConfig);
   const billing = attempt(Object.keys(stripeSchema.shape), readStripeConfig);
+  const social = attempt(Object.keys(socialSchema.shape), readSocialConfig);
   return {
     accounts,
     ...(storage && { storage }),
     ...(billing && { billing }),
+    ...(social && { social }),
     problems,
   };
 }
@@ -231,6 +287,9 @@ const SECRET_NAMES = [
   'R2_SECRET_ACCESS_KEY',
   'STRIPE_SECRET_KEY',
   'STRIPE_WEBHOOK_SECRET',
+  'SOCIAL_SECRET',
+  'YOUTUBE_CLIENT_SECRET',
+  'TIKTOK_CLIENT_SECRET',
 ];
 const SECRET_PREFIX = /^(sb_secret_|whsec_|sk_|rk_)/;
 
