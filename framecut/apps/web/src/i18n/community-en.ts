@@ -7,6 +7,7 @@ export const communityEn: typeof communityEs = {
       'Ask which title or thumbnail works best, vote on other people’s and share your recipes.',
     loading: 'Loading…',
     off: 'The community needs accounts, and they are turned off in this installation.',
+    soon: 'The community opens soon. Meanwhile, everything else is in “Create”.',
     signIn: 'Sign in to vote, ask and share recipes.',
     signInAction: 'Sign in',
 

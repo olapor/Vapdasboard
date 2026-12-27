@@ -14,6 +14,7 @@ import { storeFile } from '@/features/projects/sample-project';
 import { keepScreenOn } from '@/ui/keep-screen-on';
 import { buildPart, cutVideo, placeWords, planParts } from './build';
 import type { Cut } from './build';
+import { captionLines, correctCaptions } from './corrections';
 import { listen, render, RenderFailure } from './jobs';
 import type { Recipe } from './recipe';
 import { slotAt } from './schedule';
@@ -24,6 +25,8 @@ export type Step = 'importing' | 'downloading' | 'listening' | 'rendering' | 'pu
 
 export type Publication = { accountId: string; network: Channel['account']['network'] } & (
   | { status: 'waiting' }
+  /** Espera a que la persona lo dé por bueno. */
+  | { status: 'review' }
   | { status: 'uploading'; value: number }
   | { status: 'published' | 'processing'; url?: string }
   | { status: 'scheduled'; at: Date; url?: string }
@@ -40,10 +43,14 @@ export interface Output {
   /** Lo tiene ya el usuario: se puede cerrar la página sin perderlo. */
   delivered: boolean;
   publications: Publication[];
+  /** Se está rehaciendo con los subtítulos corregidos. De 0 a 1. */
+  redoing?: number | undefined;
+  /** No se ha podido rehacer: sigue el de antes. */
+  redoFailed?: boolean;
   /** Su turno en el calendario, contando desde cero. */
   slot: number;
   /** El proyecto, si ya se ha abierto en el editor. */
-  projectId?: string;
+  projectId?: string | undefined;
 }
 
 export type ItemFailure =
@@ -75,6 +82,8 @@ export interface Batch {
   files: readonly File[];
   recipe: Recipe;
   channels: readonly Channel[];
+  /** No publicar nada hasta que se diga, vídeo a vídeo. */
+  review: boolean;
   /** Texto de la publicación, con sus huecos ya puestos. */
   caption: (name: string, part: number | undefined) => string;
   labels: { part: (number: number) => string; music: string };
@@ -84,7 +93,9 @@ export interface Runner {
   store: StoreApi<RunnerState>;
   start: (batch: Batch) => Promise<void>;
   cancel: () => void;
-  retry: (outputId: string, channel: Channel, text: string) => Promise<void>;
+  /** Publica lo que esperaba el visto bueno, o repite lo que falló. */
+  publish: (outputId: string, accountId: string) => Promise<void>;
+  correct: (outputId: string, texts: ReadonlyMap<string, string>) => Promise<void>;
   markDelivered: (outputId: string) => void;
   /** Guarda el montaje como proyecto y devuelve su identificador. */
   openProject: (outputId: string) => Promise<string>;
@@ -99,6 +110,8 @@ const isAtRisk = ({ items, running }: RunnerState) =>
 export function createRunner(): Runner {
   const store = createStore<RunnerState>(() => ({ items: [], running: false }));
   const destinations = new Map<string, Destination>();
+  /** Cómo y con qué texto se publica cada vídeo: lo que se eligió al empezar. */
+  const plans = new Map<string, { channels: readonly Channel[]; text: string }>();
   let nextSlot = 0;
   let controller: AbortController | undefined;
   /** Los originales no son de ningún proyecto todavía: sin esto, una limpieza los borraría. */
@@ -207,7 +220,7 @@ export function createRunner(): Runner {
     music: Asset | undefined,
     signal: AbortSignal,
   ) => {
-    const { recipe, labels, channels, caption } = batch;
+    const { recipe, labels, channels, caption, review } = batch;
     change(id, { status: 'working' });
     const asset = await storeFile(file, mediaStore, (value) => change(id, { value }), signal);
     if (asset.kind !== 'video') throw new MediaError('unsupported-file');
@@ -239,19 +252,24 @@ export function createRunner(): Runner {
           .join('')
           .trim(),
         publications: channels.map(({ account }) => ({
-          ...{ accountId: account.id, network: account.network, status: 'waiting' },
+          ...{
+            accountId: account.id,
+            network: account.network,
+            status: review ? 'review' : 'waiting',
+          },
         })),
       };
+      const text = caption(title, number);
+      plans.set(output.id, { channels, text });
       destinations.set(output.id, rendered.destination);
       store.setState(({ items }) => ({
         items: items.map((item) =>
           item.id === id ? { ...item, outputs: [...item.outputs, output] } : item,
         ),
       }));
-      if (channels.length > 0) change(id, { step: 'publishing', value: 0 });
-      for (const channel of channels) {
-        await send(output.id, channel, caption(title, number), signal);
-      }
+      if (review || channels.length === 0) continue;
+      change(id, { step: 'publishing', value: 0 });
+      for (const channel of channels) await send(output.id, channel, text, signal);
     }
     change(id, { status: 'done' });
   };
@@ -328,8 +346,48 @@ export function createRunner(): Runner {
       }
     },
     cancel: () => controller?.abort(new DOMException('Cancelado', 'AbortError')),
-    async retry(outputId, channel, text) {
-      await send(outputId, channel, text, new AbortController().signal);
+    async publish(outputId, accountId) {
+      const plan = plans.get(outputId);
+      const channel = plan?.channels.find(({ account }) => account.id === accountId);
+      if (plan && channel) await send(outputId, channel, plan.text, new AbortController().signal);
+    },
+    async correct(outputId, texts) {
+      const output = findOutput(outputId);
+      // Dos exportaciones a la vez dejarían a un teléfono sin memoria.
+      if (!output || store.getState().running) return;
+      const document = correctCaptions(output.document, texts);
+      const { signal } = (controller = new AbortController());
+      store.setState({ running: true });
+      changeOutput(outputId, () => ({ redoing: 0, redoFailed: false }));
+      const releaseScreen = keepScreenOn();
+      try {
+        const rendered = await render(
+          document,
+          (redoing) => changeOutput(outputId, () => ({ redoing })),
+          signal,
+        );
+        const previous = destinations.get(outputId);
+        destinations.set(outputId, rendered.destination);
+        changeOutput(outputId, () => ({
+          ...{ file: rendered.file, delivered: false, projectId: undefined },
+          // Si ya se había abierto en el editor, ese proyecto se queda como estaba y el próximo será otro.
+          document: { ...document, id: crypto.randomUUID() },
+          transcript: captionLines(document)
+            .map(({ text }) => text)
+            .join(' '),
+        }));
+        // Si ya se había abierto en el editor, ese proyecto se queda como estaba y el próximo será otro.
+        void previous?.discard();
+      } catch (error) {
+        if (!signal.aborted) {
+          console.error(error);
+          changeOutput(outputId, () => ({ redoFailed: true }));
+        }
+      } finally {
+        releaseScreen();
+        changeOutput(outputId, () => ({ redoing: undefined }));
+        store.setState({ running: false });
+      }
     },
     markDelivered: (outputId) => changeOutput(outputId, () => ({ delivered: true })),
     async openProject(outputId) {
@@ -344,6 +402,7 @@ export function createRunner(): Runner {
       if (store.getState().running) return;
       for (const destination of destinations.values()) void destination.discard();
       destinations.clear();
+      plans.clear();
       store.setState({ items: [] });
       releaseMedia?.();
       releaseMedia = undefined;

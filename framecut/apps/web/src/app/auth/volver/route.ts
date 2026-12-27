@@ -29,9 +29,8 @@ export async function GET(request: NextRequest) {
     return go(`${failed}?aviso=${purpose === 'google' ? 'google' : 'otro-navegador'}`);
   }
   if (purpose === 'recuperar') return go('/recuperar/nueva');
+  const destination = safeDestination(searchParams.get('seguir'));
   return go(
-    purpose === 'registro'
-      ? '/cuenta?aviso=confirmado'
-      : safeDestination(searchParams.get('seguir')),
+    purpose === 'registro' && destination === '/' ? '/cuenta?aviso=confirmado' : destination,
   );
 }

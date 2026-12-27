@@ -21,9 +21,8 @@ test('el canal se lleva desde aquí: se consulta, se cambia y se contesta', asyn
   const picker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Elegir vídeos' }).click();
   await (await picker).setFiles([clip]);
-  await page.getByRole('button', { name: 'Siguiente: estilo' }).click();
   await page.getByText('Solo a vertical').click();
-  await page.getByRole('button', { name: 'Siguiente: publicar' }).click();
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
   await page.getByRole('checkbox', { name: /Publicar en YouTube/ }).check();
   await page.getByLabel('Quién puede verlo').selectOption('Todo el mundo');
   await page.getByLabel('Texto de la publicación').fill(title);

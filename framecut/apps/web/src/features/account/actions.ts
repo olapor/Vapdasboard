@@ -31,7 +31,7 @@ const text = (form: FormData, name: string) => {
 const returnUrl = (purpose: 'registro' | 'recuperar' | 'google', destination?: string) => {
   const url = new URL('/auth/volver', requireAccounts().siteUrl);
   url.searchParams.set('para', purpose);
-  if (destination) url.searchParams.set('seguir', destination);
+  if (destination && destination !== '/') url.searchParams.set('seguir', destination);
   return url.href;
 };
 
@@ -46,6 +46,7 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
 
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, 'email').trim();
+  const destination = safeDestination(text(form, 'seguir'));
   if (!emailSchema.safeParse(email).success) return { email, error: 'email' };
   const password = newPasswordSchema.safeParse(text(form, 'password'));
   if (!password.success) return { email, error: 'weakPassword' };
@@ -54,12 +55,12 @@ export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   ).auth.signUp({
     email,
     password: password.data,
-    options: { emailRedirectTo: returnUrl('registro') },
+    options: { emailRedirectTo: returnUrl('registro', destination) },
   });
   noteUnsentMail(error);
   if (error && !revealsAccount(error)) return { email, error: describeAuthError(error) };
   // Solo ocurre si el propietario ha desactivado la confirmación del correo.
-  if (data.session) redirect(safeDestination(text(form, 'seguir')));
+  if (data.session) redirect(destination);
   return { email, done: true };
 }
 

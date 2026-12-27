@@ -81,6 +81,11 @@ export class Cloud {
 }
 
 export const test = base.extend<{ cloud: Cloud }>({
+  /** El tutorial tiene su propia prueba: en las demás, taparía la pantalla. */
+  context: async ({ context }, provide) => {
+    await context.addInitScript(() => localStorage.setItem('framecut-tutorial', '1'));
+    await provide(context);
+  },
   cloud: async ({ baseURL }, provide) => {
     const state = (await control(baseURL ?? '')) as State;
     base.skip(state.missing === true, 'No hay servicios de nube en este equipo');

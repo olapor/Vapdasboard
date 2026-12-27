@@ -5,17 +5,56 @@ export const automationEn: typeof automationEs = {
     title: 'Add, choose and publish',
     open: 'Automate videos',
     intro: 'You record. We take care of the editing, the captions and the uploads.',
-    stepsLabel: 'Steps',
-    stepNames: { videos: 'Videos', style: 'Style', publish: 'Publish' },
-    next: (step) => `Next: ${step.toLowerCase()}`,
+    questions: {
+      videos: 'Which video do you want to edit?',
+      style: 'How do you want it?',
+      publish: 'Where should it go?',
+      results: 'Your videos',
+    },
+    stepOf: (step, steps) => `Step ${step} of ${steps}`,
+    nextPlain: 'Next',
+    back: 'Back to the previous step',
+    another: 'Edit another',
+    more: 'More',
+    moreFor: (name) => `More options for ${name}`,
+    ideaReady: (hook) =>
+      `Idea ready: “${hook}”. Record it and, once you have it, choose the video here.`,
+    welcome: {
+      title: 'You record. I do the rest.',
+      body: 'Your videos edit themselves, with captions, ready to publish.',
+      signIn: 'I already have an account',
+    },
+    tour: {
+      title: 'How it works',
+      repeat: 'See the tutorial',
+      skip: 'Skip',
+      done: 'Start',
+      pages: [
+        {
+          title: 'Choose a video',
+          body: 'One or several, from your gallery. Best to start with a short one.',
+        },
+        {
+          title: 'Tap a style',
+          body: 'I remove the silences, add the captions and make it vertical.',
+        },
+        {
+          title: 'Save it or share it',
+          body: 'When it is done, save it or send it to TikTok, YouTube or wherever you like.',
+        },
+        {
+          title: 'There is more below',
+          body: 'See how your videos are doing in “My channel”, and help each other in “Community”.',
+        },
+      ],
+    },
     resultsCount: (count) => (count === 1 ? '1 result' : `${count} results`),
     addMore: 'Add more',
     previewWords: 'Looks great',
-    settings: 'Settings',
-    results: 'Results',
     noResults: 'Your videos will show up here, ready to save, share or touch up.',
     add: 'Choose videos',
-    drop: 'Or drop them here. They stay on your device.',
+    drop: 'Or drop them here.',
+    stays: 'They stay on your device.',
     chosen: 'Chosen videos',
     removeFile: (name) => `Remove ${name}`,
     recipe: 'Recipe',
@@ -26,7 +65,7 @@ export const automationEn: typeof automationEs = {
       music: { name: 'With music', hint: 'Vivid colours and music, no voice' },
       resize: { name: 'Just vertical', hint: 'Whole picture over a blurred background' },
     },
-    adjust: 'Change the details',
+    adjust: 'More options',
     format: 'Format',
     formats: {
       vertical: 'Vertical 9:16',
@@ -64,7 +103,6 @@ export const automationEn: typeof automationEs = {
     start: (count) => (count === 1 ? 'Create video' : `Create ${count} videos`),
     startAndPublish: (count) =>
       count === 1 ? 'Create and publish' : `Create and publish ${count} videos`,
-    startEmpty: 'Choose a video first',
     cancel: 'Stop',
     clear: 'Clear the list',
     clearTitle: 'Clear the list?',
@@ -92,6 +130,16 @@ export const automationEn: typeof automationEs = {
     editFailed: 'It could not be opened in the editor. Check your free space.',
     texts: 'Thumbnail and texts',
     preview: (name) => `Preview of ${name}`,
+
+    corrections: {
+      open: 'Correct captions',
+      title: 'Correct captions',
+      hint: 'Fix anything misspelled and the video will be made again. If you empty a line, that caption goes away.',
+      line: (number) => `Caption ${number}`,
+      save: 'Save and remake',
+      redoing: 'Remaking the video',
+      failed: 'It could not be remade. The previous video is still here.',
+    },
 
     cover: {
       frame: 'Frame',
@@ -308,6 +356,8 @@ export const automationEn: typeof automationEs = {
         'FRAMECUT will no longer be able to publish to that account. What is published stays.',
       removeAction: 'Disconnect',
       privacy: 'Who can see it',
+      review: 'Review each video before publishing it',
+      publishNow: (network) => `Publish to ${network}`,
       schedule: 'Schedule the posts',
       first: 'The first one, on',
       every: 'And then',
@@ -345,6 +395,7 @@ export const automationEn: typeof automationEs = {
       },
       status: {
         waiting: 'Waiting',
+        review: 'Ready to review',
         uploading: (percent) => `Uploading… ${percent}%`,
         published: 'Published',
         scheduled: (date) => `Scheduled: ${date}`,

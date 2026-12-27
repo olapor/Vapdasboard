@@ -84,19 +84,6 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
         </div>
       </fieldset>
 
-      <Field label={a.hook}>
-        {(id) => (
-          <input
-            id={id}
-            className="field"
-            value={recipe.title}
-            maxLength={120}
-            placeholder={a.hookPlaceholder}
-            onChange={(event) => set({ title: event.target.value })}
-          />
-        )}
-      </Field>
-
       <button
         type="button"
         aria-expanded={open}
@@ -109,6 +96,19 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
       </button>
       {open && (
         <div className="flex flex-col gap-4 rounded-2xl bg-panel p-4 sm:p-5">
+          <Field label={a.hook}>
+            {(id) => (
+              <input
+                id={id}
+                className="field"
+                value={recipe.title}
+                maxLength={120}
+                placeholder={a.hookPlaceholder}
+                onChange={(event) => set({ title: event.target.value })}
+              />
+            )}
+          </Field>
+
           <div className="grid gap-4 sm:grid-cols-2">
             {select(
               'format',
@@ -175,18 +175,18 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
               />
             )}
           </div>
-        </div>
-      )}
-      {recipe.captions !== 'none' && (
-        <div>
-          <Checkbox
-            label={a.precise}
-            checked={recipe.precise}
-            onChange={(precise) => set({ precise })}
-          />
-          <p className="text-muted">
-            {a.modelNote(formatBytes(recipe.precise ? PRECISE_BYTES : SPEECH_BYTES, locale))}
-          </p>
+          {recipe.captions !== 'none' && (
+            <div>
+              <Checkbox
+                label={a.precise}
+                checked={recipe.precise}
+                onChange={(precise) => set({ precise })}
+              />
+              <p className="text-muted">
+                {a.modelNote(formatBytes(recipe.precise ? PRECISE_BYTES : SPEECH_BYTES, locale))}
+              </p>
+            </div>
+          )}
         </div>
       )}
     </div>

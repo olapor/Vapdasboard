@@ -113,7 +113,7 @@ export function SignUpForm({ destination, google }: EntryProps) {
   }
   return (
     <>
-      <p className="text-base text-muted">{t.account.optional}</p>
+      {destination === '/' && <p className="text-base text-muted">{t.account.optional}</p>}
       {google && <GoogleButton destination={destination} />}
       <form action={action} className={formClass}>
         <input type="hidden" name="seguir" value={destination} />

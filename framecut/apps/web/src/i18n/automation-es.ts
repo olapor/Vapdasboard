@@ -3,17 +3,56 @@ export const automationEs = {
     title: 'Sube, elige y publica',
     open: 'Automatizar vídeos',
     intro: 'Graba tú. Del montaje, los subtítulos y las subidas nos encargamos nosotros.',
-    stepsLabel: 'Pasos',
-    stepNames: { videos: 'Vídeos', style: 'Estilo', publish: 'Publicar' },
-    next: (step: string) => `Siguiente: ${step.toLowerCase()}`,
+    questions: {
+      videos: '¿Qué vídeo quieres editar?',
+      style: '¿Cómo lo quieres?',
+      publish: '¿Dónde lo publico?',
+      results: 'Tus vídeos',
+    },
+    stepOf: (step: number, steps: number) => `Paso ${step} de ${steps}`,
+    nextPlain: 'Siguiente',
+    back: 'Volver al paso anterior',
+    another: 'Editar otro',
+    more: 'Más',
+    moreFor: (name: string) => `Más opciones de ${name}`,
+    ideaReady: (hook: string) =>
+      `Idea preparada: «${hook}». Grábala y, cuando la tengas, elige el vídeo aquí.`,
+    welcome: {
+      title: 'Graba. Lo demás lo hago yo.',
+      body: 'Edita tus vídeos solo, con subtítulos, y déjalos listos para publicar.',
+      signIn: 'Ya tengo cuenta',
+    },
+    tour: {
+      title: 'Cómo funciona',
+      repeat: 'Ver el tutorial',
+      skip: 'Saltar',
+      done: 'Empezar',
+      pages: [
+        {
+          title: 'Elige un vídeo',
+          body: 'Uno o varios, de tu galería. Mejor si empiezas con uno corto.',
+        },
+        {
+          title: 'Toca un estilo',
+          body: 'Quito los silencios, pongo los subtítulos y lo paso a vertical.',
+        },
+        {
+          title: 'Guárdalo o compártelo',
+          body: 'Cuando termine, lo guardas o lo mandas a TikTok, YouTube o donde quieras.',
+        },
+        {
+          title: 'Tienes más abajo',
+          body: 'En «Mi canal» ves cómo van tus vídeos y en «Comunidad» os ayudáis entre todos.',
+        },
+      ],
+    },
     resultsCount: (count: number) => (count === 1 ? '1 resultado' : `${count} resultados`),
     addMore: 'Añadir más',
     previewWords: 'Así queda',
-    settings: 'Ajustes',
-    results: 'Resultados',
     noResults: 'Aquí irán apareciendo los vídeos, listos para guardar, compartir o retocar.',
     add: 'Elegir vídeos',
-    drop: 'O suéltalos aquí. Se quedan en tu dispositivo.',
+    drop: 'O suéltalos aquí.',
+    stays: 'Se quedan en tu dispositivo.',
     chosen: 'Vídeos elegidos',
     removeFile: (name: string) => `Quitar ${name}`,
     recipe: 'Receta',
@@ -24,7 +63,7 @@ export const automationEs = {
       music: { name: 'Con música', hint: 'Colores vivos y música, sin voz' },
       resize: { name: 'Solo a vertical', hint: 'Entero, con el fondo desenfocado' },
     },
-    adjust: 'Cambiar los detalles',
+    adjust: 'Más opciones',
     format: 'Formato',
     formats: {
       vertical: 'Vertical 9:16',
@@ -62,7 +101,6 @@ export const automationEs = {
     start: (count: number) => (count === 1 ? 'Crear vídeo' : `Crear ${count} vídeos`),
     startAndPublish: (count: number) =>
       count === 1 ? 'Crear y publicar' : `Crear y publicar ${count} vídeos`,
-    startEmpty: 'Elige algún vídeo',
     cancel: 'Parar',
     clear: 'Vaciar la lista',
     clearTitle: '¿Vaciar la lista?',
@@ -96,6 +134,16 @@ export const automationEs = {
     editFailed: 'No se ha podido abrir en el editor. Comprueba el espacio libre.',
     texts: 'Miniatura y textos',
     preview: (name: string) => `Vista previa de ${name}`,
+
+    corrections: {
+      open: 'Corregir subtítulos',
+      title: 'Corregir subtítulos',
+      hint: 'Corrige lo que esté mal escrito y se rehará el vídeo. Si vacías una línea, ese subtítulo desaparece.',
+      line: (number: number) => `Subtítulo ${number}`,
+      save: 'Guardar y rehacer',
+      redoing: 'Rehaciendo el vídeo',
+      failed: 'No se ha podido rehacer. Sigue el vídeo de antes.',
+    },
 
     cover: {
       frame: 'Fotograma',
@@ -311,6 +359,8 @@ export const automationEs = {
       removeBody: 'FRAMECUT dejará de poder publicar en esa cuenta. Lo ya publicado se queda.',
       removeAction: 'Desconectar',
       privacy: 'Quién puede verlo',
+      review: 'Revisar cada vídeo antes de publicarlo',
+      publishNow: (network: string) => `Publicar en ${network}`,
       schedule: 'Programar la publicación',
       first: 'La primera, el',
       every: 'Y después',
@@ -348,6 +398,7 @@ export const automationEs = {
       },
       status: {
         waiting: 'En espera',
+        review: 'Listo para revisar',
         uploading: (percent: number) => `Subiendo… ${percent} %`,
         published: 'Publicado',
         scheduled: (date: string) => `Programado: ${date}`,

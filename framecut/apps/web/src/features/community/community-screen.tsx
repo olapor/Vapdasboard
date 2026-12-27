@@ -45,6 +45,7 @@ function Entrance() {
 }
 
 function Membership() {
+  const c = useMessages().community;
   const { state, reload, setData } = useLoad(readMe);
   // Si falla, se queda lo que había: es solo un aviso de cuánto se puede publicar.
   const refresh = () =>
@@ -53,6 +54,9 @@ function Membership() {
       () => undefined,
     );
   if (state.status === 'loading') return <Loading />;
+  if (state.status === 'failed' && state.code === 'not_installed') {
+    return <p className="rounded-2xl bg-panel p-6 text-base">{c.soon}</p>;
+  }
   if (state.status === 'failed') {
     return <LoadFailed code={state.code} onRetry={() => void reload()} />;
   }

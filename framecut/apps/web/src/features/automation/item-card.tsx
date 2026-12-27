@@ -1,18 +1,31 @@
 import { useEffect, useState } from 'react';
-import { Download, Image as ImageIcon, PencilLine, RotateCcw, Share2 } from 'lucide-react';
+import {
+  Ellipsis,
+  Download,
+  Image as ImageIcon,
+  PencilLine,
+  RotateCcw,
+  Send,
+  Share2,
+  SpellCheck,
+} from 'lucide-react';
 import { projectDuration } from '@framecut/core';
 import { formatBytes, formatDuration } from '@/features/editor/media/format';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { download } from '@/ui/download';
+import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/ui/menu';
 import { Progress } from '@/ui/progress';
+import { captionLines } from './corrections';
 import type { Item, Output, Publication, Runner } from './runner';
 
 interface OutputActions {
   runner: Runner;
   onEdit: (output: Output) => void;
   onCover: (output: Output) => void;
-  onRetry: (output: Output, publication: Publication) => void;
+  onCaptions: (output: Output) => void;
+  /** Hay algo en marcha: no se puede empezar otra cosa. */
+  busy: boolean;
 }
 
 export function ItemCard({ item, ...actions }: OutputActions & { item: Item }) {
@@ -62,7 +75,8 @@ function OutputRow({
   runner,
   onEdit,
   onCover,
-  onRetry,
+  onCaptions,
+  busy,
 }: OutputActions & { output: Output }) {
   const t = useMessages();
   const a = t.automation;
@@ -75,6 +89,11 @@ function OutputRow({
     return () => URL.revokeObjectURL(created);
   }, [file]);
   const { width, height } = document.settings;
+  // Lo que ya está en una red no se puede cambiar desde aquí.
+  const sent = publications.some(
+    ({ status }) => status !== 'review' && status !== 'waiting' && status !== 'failed',
+  );
+  const editable = !sent && captionLines(document).length > 0;
   return (
     <li className="flex flex-col gap-3 rounded-2xl bg-raised p-3 sm:flex-row">
       <video
@@ -94,13 +113,29 @@ function OutputRow({
             {formatBytes(file.size, locale)}
           </p>
         </div>
+        {output.redoing !== undefined && (
+          <div className="flex flex-col gap-1.5">
+            <Progress
+              label={`${a.corrections.redoing}: ${name}`}
+              value={output.redoing}
+              text={`${Math.round(output.redoing * 100)} %`}
+            />
+            <p className="text-muted">{a.corrections.redoing}…</p>
+          </div>
+        )}
+        {output.redoFailed && (
+          <p role="alert" className="text-danger">
+            {a.corrections.failed}
+          </p>
+        )}
         {publications.length > 0 && (
           <ul className="flex flex-col gap-1.5">
             {publications.map((publication) => (
               <PublicationRow
                 key={publication.accountId}
                 publication={publication}
-                onRetry={() => onRetry(output, publication)}
+                onPublish={() => void runner.publish(id, publication.accountId)}
+                disabled={output.redoing !== undefined}
               />
             ))}
           </ul>
@@ -128,12 +163,26 @@ function OutputRow({
               <Share2 className="size-4" aria-hidden="true" /> {a.share}
             </Button>
           )}
-          <Button variant="secondary" onClick={() => onCover(output)}>
-            <ImageIcon className="size-4" aria-hidden="true" /> {a.texts}
-          </Button>
-          <Button variant="secondary" onClick={() => onEdit(output)}>
-            <PencilLine className="size-4" aria-hidden="true" /> {a.edit}
-          </Button>
+          <Menu>
+            <MenuTrigger asChild>
+              <Button variant="secondary" aria-label={a.moreFor(name)}>
+                <Ellipsis className="size-4" aria-hidden="true" /> {a.more}
+              </Button>
+            </MenuTrigger>
+            <MenuContent>
+              {editable && (
+                <MenuItem disabled={busy} onSelect={() => onCaptions(output)}>
+                  <SpellCheck className="size-4" aria-hidden="true" /> {a.corrections.open}
+                </MenuItem>
+              )}
+              <MenuItem onSelect={() => onCover(output)}>
+                <ImageIcon className="size-4" aria-hidden="true" /> {a.texts}
+              </MenuItem>
+              <MenuItem onSelect={() => onEdit(output)}>
+                <PencilLine className="size-4" aria-hidden="true" /> {a.edit}
+              </MenuItem>
+            </MenuContent>
+          </Menu>
         </div>
       </div>
     </li>
@@ -142,10 +191,12 @@ function OutputRow({
 
 function PublicationRow({
   publication,
-  onRetry,
+  onPublish,
+  disabled,
 }: {
   publication: Publication;
-  onRetry: () => void;
+  onPublish: () => void;
+  disabled: boolean;
 }) {
   const c = useMessages().automation.channels;
   const locale = useLocale();
@@ -178,10 +229,17 @@ function PublicationRow({
             {c.view}
           </a>
         )}
+      {publication.status === 'review' && (
+        <Button disabled={disabled} onClick={onPublish}>
+          <Send className="size-4" aria-hidden="true" />{' '}
+          {c.publishNow(c.networks[publication.network])}
+        </Button>
+      )}
       {failed && (
         <button
           type="button"
-          onClick={onRetry}
+          disabled={disabled}
+          onClick={onPublish}
           className="inline-flex min-h-8 items-center gap-1 rounded-ctl underline underline-offset-4 hover:text-edge pointer-coarse:min-h-11"
         >
           <RotateCcw className="size-3.5" aria-hidden="true" /> {c.retry}

@@ -5,6 +5,7 @@ export const communityEs = {
       'Pregunta qué título o miniatura funciona mejor, vota los de otros y comparte tus recetas.',
     loading: 'Cargando…',
     off: 'La comunidad necesita cuentas, y en esta instalación están apagadas.',
+    soon: 'La comunidad abre pronto. Mientras, tienes todo lo demás en «Crear».',
     signIn: 'Entra en tu cuenta para votar, preguntar y compartir recetas.',
     signInAction: 'Entrar',
 

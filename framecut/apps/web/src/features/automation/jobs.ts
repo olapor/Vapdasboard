@@ -84,13 +84,45 @@ export interface Rendered {
   destination: Destination;
 }
 
-/** Exporta a MP4 con el mismo Worker que el editor, sin preguntar dónde guardarlo. */
+/** Con otra resolución no se arreglan: repetir solo haría esperar. */
+const FINAL: readonly ExportFailureCode[] = [
+  ...(['empty', 'fonts', 'source-missing', 'source-unreadable', 'storage-full'] as const),
+];
+const SMALL_SIDE = 720;
+
+/**
+ * Exporta sin preguntar dónde guardarlo. Hay teléfonos que no pueden con el tamaño completo, o que fallan a
+ * mitad: entonces se repite más pequeño, que es mejor que quedarse sin vídeo.
+ */
 export async function render(
   document: ProjectDocument,
   onProgress: (value: number) => void,
   signal: AbortSignal,
 ): Promise<Rendered> {
-  const { width, height, frameRate } = document.settings;
+  const { width, height } = document.settings;
+  try {
+    return await renderAt(document, { width, height }, onProgress, signal);
+  } catch (error) {
+    signal.throwIfAborted();
+    const short = Math.min(width, height);
+    if (short <= SMALL_SIDE || (error instanceof RenderFailure && FINAL.includes(error.code))) {
+      throw error;
+    }
+    console.error('Se repite con menos resolución', error);
+    onProgress(0);
+    const even = (value: number) => Math.round((value * SMALL_SIDE) / short / 2) * 2;
+    return renderAt(document, { width: even(width), height: even(height) }, onProgress, signal);
+  }
+}
+
+/** El mismo Worker que usa el editor. */
+async function renderAt(
+  document: ProjectDocument,
+  { width, height }: { width: number; height: number },
+  onProgress: (value: number) => void,
+  signal: AbortSignal,
+): Promise<Rendered> {
+  const { frameRate } = document.settings;
   const destination = await openTemporary(exportFileName(document.name), 'mp4');
   const request: ExportRequest = {
     document,

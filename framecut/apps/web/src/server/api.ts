@@ -70,6 +70,9 @@ export const readId = (value: string) => {
 export function unwrap<T>({ data, error }: { data: T; error: unknown }): NonNullable<T> | null {
   if (error) {
     const known = toCloudError(error);
+    // La función no existe: a esta base de datos le falta una migración.
+    if ((error as { code?: unknown }).code === 'PGRST202')
+      throw new CloudError('not_installed', 503);
     throw known ?? new Error(`La base de datos rechazó una consulta: ${JSON.stringify(error)}`);
   }
   return data ?? null;

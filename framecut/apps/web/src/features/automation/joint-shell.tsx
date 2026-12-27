@@ -9,10 +9,12 @@ import { useMessages } from '@/i18n';
 import { LanguageSelect } from '@/i18n/language-select';
 import { iconButtonClass } from '@/ui/icon-button';
 import { JointLogo } from './brand';
+import { Tour } from './tour';
 
 interface JointShellProps {
-  title: string;
-  intro: string;
+  /** Faltan cuando la pantalla pone el suyo. */
+  title?: string;
+  intro?: string;
   children: ReactNode;
 }
 
@@ -59,14 +61,19 @@ export function JointShell({ title, intro, children }: JointShellProps) {
         </div>
       </header>
       <main className="flex grow flex-col pb-10">
-        <h1 className="mt-5 text-3xl font-bold text-balance font-wide sm:mt-10 sm:text-4xl">
-          {title}
-        </h1>
-        <p className="mt-2 mb-6 max-w-prose text-base text-muted">{intro}</p>
+        {title && (
+          <h1 className="mt-5 text-3xl font-bold text-balance font-wide sm:mt-10 sm:text-4xl">
+            {title}
+          </h1>
+        )}
+        {intro && <p className="mt-2 mb-6 max-w-prose text-base text-muted">{intro}</p>}
         {children}
       </main>
-      <footer className="flex justify-center py-6 sm:hidden">
-        <LanguageSelect />
+      <footer className="flex items-center justify-center gap-5 py-6">
+        <Tour automatic={path === '/automatizar'} />
+        <div className="sm:hidden">
+          <LanguageSelect />
+        </div>
       </footer>
     </div>
   );
