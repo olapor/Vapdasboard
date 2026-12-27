@@ -14,7 +14,7 @@ export function FrameShape({ width, height, background, className, children }: F
   return (
     <div className={cx('@container-size grid place-items-center', className)}>
       <div
-        className="outline outline-control"
+        className="outline outline-control/60"
         style={{
           aspectRatio: `${width} / ${height}`,
           width: `min(100cqw, calc(100cqh * ${width / height}))`,

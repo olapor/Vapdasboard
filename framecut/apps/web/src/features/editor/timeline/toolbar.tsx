@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import {
   Ellipsis,
   Magnet,
@@ -7,10 +8,11 @@ import {
   Trash2,
   ZoomIn,
   ZoomOut,
-} from 'lucide-react';
-import { flicksToSeconds, formatTimecode, parseTimecode, projectDuration } from '@framecut/core';
+} from '@/ui/icons';
+import { flicksToSeconds, projectDuration } from '@framecut/core';
 import { useMessages } from '@/i18n';
-import { CommitInput } from '@/ui/commit-input';
+import type { Icon } from '@/ui/icons';
+import { cx } from '@/ui/cx';
 import { IconButton } from '@/ui/icon-button';
 import { Menu, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
 import { isMac } from '../platform';
@@ -44,37 +46,26 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
   const zoomBy = (factor: number) => session.setZoom(session.store.getState().zoom * factor);
 
   return (
-    <div className="flex shrink-0 items-center gap-1 border-b border-well px-2 py-1">
-      <PositionInput />
-      <IconButton
+    <div className="flex shrink-0 [scrollbar-width:none] items-center gap-1 overflow-x-auto px-2 py-1.5">
+      <Tool
+        icon={SquareSplitHorizontal}
+        text={t.timeline.short.split}
         label={t.timeline.split}
         hint={hint('split')}
         aria-disabled={!canSplit}
         onClick={() => splitAtPlayhead(session)}
-      >
-        <SquareSplitHorizontal className="size-4" aria-hidden="true" />
-      </IconButton>
-      <IconButton
+      />
+      <Tool
+        icon={Trash2}
+        text={transition ? t.timeline.short.unlink : t.timeline.short.remove}
         label={transition ? t.transition.remove : t.timeline.remove}
         hint={hint('remove')}
         aria-disabled={!canRemove}
         onClick={() => removeSelected(session, false)}
-      >
-        <Trash2 className="size-4" aria-hidden="true" />
-      </IconButton>
-      <IconButton
-        label={t.timeline.snapping}
-        aria-pressed={snapping}
-        onClick={session.toggleSnapping}
-        className="aria-pressed:text-edge"
-      >
-        <Magnet className="size-4" aria-hidden="true" />
-      </IconButton>
+      />
       <Menu>
         <MenuTrigger asChild>
-          <IconButton label={t.timeline.addTrack}>
-            <Plus className="size-4" aria-hidden="true" />
-          </IconButton>
+          <Tool icon={Plus} text={t.timeline.short.add} label={t.timeline.addTrack} />
         </MenuTrigger>
         <MenuContent align="start">
           <AddTextItems />
@@ -98,15 +89,23 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
       <Menu>
         <MenuTrigger asChild>
           <IconButton label={t.timeline.actions.more}>
-            <Ellipsis className="size-4" aria-hidden="true" />
+            <Ellipsis className="size-5" aria-hidden="true" />
           </IconButton>
         </MenuTrigger>
         <MenuContent align="start">
           <ClipMenuItems Item={MenuItem} Separator={MenuSeparator} />
         </MenuContent>
       </Menu>
+      <IconButton
+        label={t.timeline.snapping}
+        aria-pressed={snapping}
+        onClick={session.toggleSnapping}
+        className="ml-auto aria-pressed:text-edge"
+      >
+        <Magnet className="size-4" weight={snapping ? 'fill' : 'bold'} aria-hidden="true" />
+      </IconButton>
       {/* En un teléfono se amplía pellizcando; aquí no cabrían todos los botones. */}
-      <div className="ml-auto flex max-sm:hidden">
+      <div className="flex max-sm:hidden">
         <IconButton label={t.timeline.zoomOut} hint="−" onClick={() => zoomBy(1 / ZOOM_STEP)}>
           <ZoomOut className="size-4" aria-hidden="true" />
         </IconButton>
@@ -117,7 +116,6 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
       <IconButton
         label={t.timeline.zoomFit}
         aria-disabled={duration === 0}
-        className="max-sm:ml-auto"
         onClick={() => {
           if (duration === 0) return;
           session.setZoom((viewportWidth - LANE_PADDING * 3) / flicksToSeconds(duration));
@@ -129,27 +127,24 @@ export function TimelineToolbar({ viewportWidth }: { viewportWidth: number }) {
   );
 }
 
-/** Código de tiempo del cabezal. Escribir otro lo lleva allí. */
-function PositionInput() {
-  const t = useMessages();
-  const session = useSession();
-  const playhead = useEditor((state) => state.playhead);
-  const frameRate = useDocument((document) => document.settings.frameRate);
+interface ToolProps extends Omit<ComponentProps<typeof IconButton>, 'children'> {
+  icon: Icon;
+  /** Lo que se lee. Debe estar dentro de `label`, o quien dicta por voz no podría pulsarlo. */
+  text: string;
+}
+
+/** Lo que más se usa lleva su nombre escrito: un icono solo obliga a adivinar. */
+function Tool({ icon: Icon, text, className, ...props }: ToolProps) {
   return (
-    <div className="relative">
-      <CommitInput
-        aria-label={t.timeline.position}
-        value={formatTimecode(playhead, frameRate)}
-        autoComplete="off"
-        className="h-8 w-25 rounded-ctl border border-transparent bg-transparent px-2 font-semibold tabular-nums hover:border-control focus:border-control focus:bg-well aria-invalid:border-danger pointer-coarse:h-11 pointer-coarse:w-30 pointer-coarse:text-base"
-        errorClassName="absolute top-full left-0 z-30 w-56 rounded-ctl bg-raised p-2"
-        onCommit={(text) => {
-          const time = parseTimecode(text, frameRate);
-          if (time === undefined) return t.timeline.timecodeError;
-          session.seek(time);
-          return undefined;
-        }}
-      />
-    </div>
+    <IconButton
+      {...props}
+      className={cx(
+        'w-auto gap-1.5 px-2.5 text-[0.8125rem] font-medium max-sm:px-2 pointer-coarse:w-auto',
+        className,
+      )}
+    >
+      <Icon className="size-4.5" aria-hidden="true" />
+      <span className="max-[24rem]:sr-only">{text}</span>
+    </IconButton>
   );
 }

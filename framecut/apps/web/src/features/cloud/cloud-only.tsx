@@ -1,7 +1,7 @@
 'use client';
 
 import { useStore } from 'zustand';
-import { CloudDownload } from 'lucide-react';
+import { CloudDownload } from '@/ui/icons';
 import { FrameShape } from '@/features/projects/frame-shape';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -24,7 +24,7 @@ export function CloudOnly({ controller, localIds, onOpen }: CloudOnlyProps) {
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
     <section className="mt-10">
-      <h2 className="mb-4 text-xl font-semibold font-wide">{t.cloud.onlyTitle}</h2>
+      <h2 className="mb-4 font-wide text-xl font-semibold">{t.cloud.onlyTitle}</h2>
       <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
         {projects.map((project) => {
           const status = statuses[project.id];

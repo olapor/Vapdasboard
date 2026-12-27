@@ -1,6 +1,14 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { addTitle, expectAccessible, openInspector, openTab, saved } from './helpers';
+import {
+  choose,
+  chosen,
+  addTitle,
+  expectAccessible,
+  openInspector,
+  openTab,
+  saved,
+} from './helpers';
 import { withClips } from './monitor-helpers';
 
 const section = (page: Page, name: string) => page.getByRole('region', { name, exact: true });
@@ -93,18 +101,18 @@ test('las plantillas de título crean textos con estilo y animación', async ({ 
   await styles.getByRole('button', { name: 'Cómic' }).click();
 
   await openInspector(page);
-  await expect(page.getByLabel('Tipo de letra')).toHaveValue('bangers');
-  await expect(page.getByLabel('Entrada', { exact: true })).toHaveValue('scale');
-  await page.getByLabel('Entrada', { exact: true }).selectOption({ label: 'Escribir' });
-  await page.getByLabel('Salida', { exact: true }).selectOption({ label: 'Ninguna' });
-  await page.getByRole('checkbox', { name: 'Cursiva' }).check();
+  await expect(chosen(page, 'Tipo de letra')).toHaveText('Bangers');
+  await expect(chosen(page, 'Entrada')).toHaveText('Zoom');
+  await choose(page, 'Entrada', 'Escribir');
+  await choose(page, 'Salida', 'Ninguna');
+  await page.getByRole('button', { name: 'Cursiva' }).click();
   await expect(page.getByLabel('Color del contorno')).toHaveValue('#101010');
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Restablecer estilo del texto' }).click();
-  await expect(page.getByLabel('Tipo de letra')).toHaveValue('archivo');
+  await expect(chosen(page, 'Tipo de letra')).toHaveText('Archivo');
   await expect(page.getByLabel('Contenido')).toHaveValue('Cómic');
   await page.getByRole('button', { name: 'Quitar animación' }).click();
-  await expect(page.getByLabel('Entrada', { exact: true })).toHaveValue('');
+  await expect(chosen(page, 'Entrada')).toHaveText('Ninguna');
 });
 
 test('el monitor dibuja cada tipo de letra propio, y no uno del sistema', async ({
@@ -126,9 +134,9 @@ test('el monitor dibuja cada tipo de letra propio, y no uno del sistema', async 
       .locator('[data-editor-panel="monitor"] canvas')
       .evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
   const seen = new Set<string>();
-  const fonts = await page.getByLabel('Tipo de letra').locator('option').count();
+  const fonts = await page.getByLabel('Tipo de letra').getByRole('button').count();
   for (let index = 0; index < fonts; index++) {
-    await page.getByLabel('Tipo de letra').selectOption({ index });
+    await page.getByLabel('Tipo de letra').getByRole('button').nth(index).click();
     // Una letra que no se carga cae en la del sistema, y varias saldrían iguales.
     await expect.poll(async () => seen.has(await picture()), `letra ${index}`).toBe(false);
     seen.add(await picture());

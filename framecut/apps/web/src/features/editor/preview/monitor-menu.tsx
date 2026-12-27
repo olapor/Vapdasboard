@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Camera, Expand, Frame, Shrink } from 'lucide-react';
+import { Camera, Expand, Frame, Shrink } from '@/ui/icons';
 import { useStore } from 'zustand';
 import { formatTimecode } from '@framecut/core';
 import { useMessages } from '@/i18n';

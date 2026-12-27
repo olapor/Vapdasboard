@@ -1,46 +1,54 @@
 @import 'tailwindcss';
 
 /*
- * Identidad FRAMECUT. Los grises son neutros puros: un entorno con tinte altera la percepción del
- * color del vídeo. El ámbar procede de los códigos de borde de la película de cine y se reserva para
- * foco, selección y acción principal.
+ * Identidad FRAMECUT. El color siempre dice algo: cada tipo de contenido tiene el suyo, igual en el
+ * menú que en la timeline, y el rosa es lo elegido y la acción principal. Todo lo demás son grises
+ * casi neutros, porque un entorno con tinte altera la percepción del color del vídeo.
  */
-@theme {
+@theme static {
   --color-*: initial;
   --color-transparent: transparent;
   --color-current: currentColor;
+  --color-white: #ffffff;
 
-  --color-well: #0d0d0d;
-  --color-stage: #141414;
-  --color-panel: #1c1c1c;
-  --color-raised: #272727;
-  --color-hover: #333333;
-  --color-line: #303030;
-  /* Contorno de controles: ≥ 3:1 sobre panel (WCAG 1.4.11). */
-  --color-control: #757575;
+  --color-well: #0a0a0c;
+  --color-stage: #101012;
+  --color-panel: #18181b;
+  --color-raised: #242429;
+  --color-hover: #313138;
+  --color-line: #2a2a30;
+  /* Contorno que hace falta para reconocer un control: ≥ 3:1 sobre panel (WCAG 1.4.11). */
+  --color-control: #767680;
 
-  --color-ink: #ededed;
-  --color-muted: #a8a8a8;
+  --color-ink: #f4f4f6;
+  --color-muted: #a5a5af;
 
-  --color-edge: #ffb020;
-  --color-edge-strong: #ffc454;
-  --color-on-edge: #1c1200;
-  --color-danger: #ff8375;
-  --color-danger-fill: #b3301f;
+  --color-edge: #ff5c8a;
+  --color-edge-strong: #ff7da1;
+  --color-on-edge: #22030d;
+  --color-danger: #ff9d66;
+  --color-danger-fill: #ab2f10;
 
-  --color-track-video: #84aede;
-  --color-track-audio: #74c3a0;
-  --color-track-text: #cda3dc;
+  /* Vídeo, audio y texto. También los usan las categorías que los añaden. */
+  --color-track-video: #6aa8ff;
+  --color-track-audio: #46d39a;
+  --color-track-text: #ffcf4d;
+  --color-shape: #ff8f4d;
+  --color-motion: #ff9ee0;
+  --color-cutting: #4fd6e8;
+  --color-look: #b695ff;
 
-  --color-clip-video: #2b3d52;
-  --color-clip-audio: #1f3c31;
+  --color-clip-video: #1f3a63;
+  --color-clip-audio: #14503a;
   /* No «clip-text»: `bg-clip-text` ya significa otra cosa en Tailwind. */
-  --color-text-clip: #453050;
+  --color-text-clip: #ffcf4d;
+  --color-on-text-clip: #2a1f00;
   --color-locked: #191512;
 
-  --font-sans: 'Archivo Variable', 'Helvetica Neue', Arial, sans-serif;
-  --radius-ctl: 4px;
-  --radius-box: 8px;
+  --font-sans: 'Onest Variable', 'Helvetica Neue', Arial, sans-serif;
+  --font-display: 'Familjen Grotesk Variable', 'Onest Variable', Arial, sans-serif;
+  --radius-ctl: 8px;
+  --radius-box: 14px;
 }
 
 @layer base {
@@ -75,13 +83,28 @@
   }
 }
 
+/* Titulares. */
 @utility font-wide {
-  font-stretch: 118%;
+  font-family: var(--font-display);
+  font-weight: 700;
+  letter-spacing: -0.02em;
 }
 
 /* Campo de formulario. 16 px en táctil: por debajo, iOS amplía la página al enfocarlo. */
 @utility field {
-  @apply h-9 w-full rounded-ctl border border-control bg-well px-2.5 text-sm text-ink;
+  @apply h-9 w-full rounded-ctl border border-line bg-raised px-3 text-sm text-ink transition-colors;
+  @apply hover:border-control focus:border-control;
+  &:is(select) {
+    appearance: none;
+    padding-right: 2rem;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 12' fill='none' stroke='%23a5a5af' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5'/%3E%3C/svg%3E");
+    background-position: right 0.7rem center;
+    background-size: 0.75rem;
+    background-repeat: no-repeat;
+  }
+  & option {
+    background: var(--color-raised);
+  }
   @apply pointer-coarse:h-11 pointer-coarse:text-base;
   @apply aria-invalid:border-danger;
 }
@@ -97,9 +120,9 @@
   touch-action: pan-y;
   --track: linear-gradient(
     to right,
-    var(--color-line) var(--from),
-    var(--color-muted) var(--from) var(--to),
-    var(--color-line) var(--to)
+    var(--color-hover) var(--from),
+    var(--color-ink) var(--from) var(--to),
+    var(--color-hover) var(--to)
   );
   &::-webkit-slider-runnable-track {
     height: 4px;
@@ -154,5 +177,58 @@
   }
   to {
     background-position-x: 100%;
+  }
+}
+
+/* Interruptor: es una casilla, pero se entiende de un vistazo si está puesto. */
+@utility switch {
+  @apply relative h-5 w-9 shrink-0 cursor-pointer appearance-none rounded-full border border-control bg-hover transition-colors;
+  &::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: var(--color-ink);
+    transition: transform 0.15s;
+  }
+  &:checked {
+    border-color: var(--color-edge);
+    background: var(--color-edge);
+  }
+  &:checked::after {
+    background: var(--color-on-edge);
+    transform: translateX(16px);
+  }
+}
+
+/* Hoja de herramientas del teléfono: sube al abrirse. */
+@utility sheet {
+  animation: sheet 0.22s cubic-bezier(0.2, 0.9, 0.3, 1);
+}
+@keyframes sheet {
+  from {
+    transform: translateY(2rem);
+    opacity: 0;
+  }
+}
+
+/* Muestra de color sin el marco del navegador. */
+@utility swatch {
+  appearance: none;
+  border: 2px solid var(--color-control);
+  padding: 0;
+  background: none;
+  overflow: hidden;
+  &::-webkit-color-swatch-wrapper {
+    padding: 0;
+  }
+  &::-webkit-color-swatch {
+    border: 0;
+  }
+  &::-moz-color-swatch {
+    border: 0;
   }
 }

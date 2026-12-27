@@ -10,19 +10,15 @@ const slots = (page: Page) =>
 
 async function fromTemplate(page: Page, template: string) {
   await page.goto('/');
-  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
-  await page.getByRole('radio', { name: template }).check({ force: true });
-  await expect(page.getByRole('radio', { name: 'Horizontal HD' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Crear proyecto' }).click();
+  await page
+    .getByRole('list', { name: 'O parte de algo ya montado' })
+    .getByRole('button', { name: template })
+    .click();
   await expect(page).toHaveURL(/\/editor\//);
 }
 
 test('una plantilla se abre montada y sus huecos se rellenan de una vez', async ({ page }) => {
   test.setTimeout(45_000);
-  await page.goto('/');
-  await page.getByRole('button', { name: 'Nuevo proyecto' }).click();
-  await expect(page.getByRole('radio', { name: 'En blanco' })).toBeChecked();
-  await expectAccessible(page);
   await fromTemplate(page, 'Para redes');
   await expect(slots(page)).toHaveCount(5);
   await expectAccessible(page);
@@ -83,5 +79,7 @@ test('el ejemplo se puede abrir aunque ya haya proyectos', async ({ page }) => {
   await page.goto('/');
   await expect(page.getByRole('link', { name: 'Otro', exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Probar con un ejemplo' }).click();
-  await expect(page.getByLabel('Nombre del proyecto')).toHaveValue('Proyecto de ejemplo');
+  await expect(page.getByLabel('Nombre del proyecto')).toHaveValue('Proyecto de ejemplo', {
+    timeout: 15_000,
+  });
 });

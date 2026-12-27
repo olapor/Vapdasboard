@@ -26,7 +26,7 @@ interface ClipViewProps {
 const CLIP_COLORS: Record<TrackKind, string> = {
   video: 'bg-clip-video',
   audio: 'bg-clip-audio',
-  text: 'bg-text-clip',
+  text: 'bg-text-clip text-on-text-clip',
 };
 
 const isMultiSelect = (event: MouseEvent) => event.shiftKey || event.ctrlKey || event.metaKey;
@@ -111,7 +111,8 @@ export function ClipView({ clip, track, asset, frameRate }: ClipViewProps) {
           style={{ left: headerWidth + 4 }}
           className={cx(
             // Acompaña al desplazarse por un clip largo.
-            'sticky mt-0.5 block w-fit max-w-[calc(100%-0.5rem)] truncate rounded-sm px-1 text-xs',
+            'sticky block w-fit max-w-[calc(100%-0.5rem)] truncate rounded-[5px] px-1.5 text-xs font-medium',
+            track.kind === 'text' ? 'my-auto text-sm font-semibold' : 'mt-1',
             track.kind === 'video' && 'bg-well/75',
             // Los tiradores de recorte no deben tapar el principio del nombre.
             selected && !track.locked ? 'mx-2.5 pointer-coarse:mx-6.5' : 'mx-1',

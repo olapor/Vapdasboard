@@ -5,7 +5,7 @@ import { cx } from './cx';
 type Variant = 'primary' | 'secondary' | 'danger';
 
 const base =
-  'inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-ctl px-3.5 text-sm font-semibold whitespace-nowrap transition-colors pointer-coarse:h-11 pointer-coarse:px-4 disabled:opacity-50';
+  'inline-flex h-9 shrink-0 items-center justify-center gap-2 rounded-ctl px-4 text-sm font-semibold whitespace-nowrap transition active:scale-97 pointer-coarse:h-11 pointer-coarse:px-4 disabled:opacity-50';
 
 const variants: Record<Variant, string> = {
   primary: 'bg-edge text-on-edge hover:bg-edge-strong',

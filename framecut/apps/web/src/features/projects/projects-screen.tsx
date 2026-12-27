@@ -3,7 +3,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { HardDrive, Plus, Sparkles } from 'lucide-react';
+import { HardDrive, Plus, Sparkles } from '@/ui/icons';
+import { DEFAULT_SETTINGS } from '@framecut/core';
 import { MediaError } from '@framecut/engine';
 import { mediaStore, projectRepository } from '@/data';
 import type { ProjectSummary } from '@/data';
@@ -25,7 +26,18 @@ import { InstallApp } from './install-app';
 import { OpenBackup } from './open-backup';
 import { NewProjectDialog } from './new-project-dialog';
 import { ProjectCard } from './project-card';
-import { backUpProject, copyProject, renameProject, withSuffix } from './project-operations';
+import {
+  backUpProject,
+  copyProject,
+  createNewProject,
+  renameProject,
+  withSuffix,
+} from './project-operations';
+import type { Format } from './formats';
+import { QuickStart } from './quick-start';
+import { TemplatePicker } from './template-picker';
+import { createFromTemplate } from './templates';
+import type { Template } from './templates';
 import { RenameDialog } from './rename-dialog';
 import { createSampleProject } from './sample-project';
 
@@ -119,6 +131,28 @@ export function ProjectsScreen() {
     setPreparing(false);
   };
 
+  const start = async (create: () => Promise<string>, failure: string) => {
+    setPreparing(true);
+    await run(async () => {
+      const id = await create();
+      router.push(`/editor/${id}`);
+    }, failure);
+    setPreparing(false);
+  };
+  const onQuickStart = ({ width, height }: Format) =>
+    void start(async () => {
+      const options = { name: t.form.untitled, settings: { width, height } };
+      return (await createNewProject(projectRepository, options)).id;
+    }, t.form.createFailed);
+  const onTemplate = (template: Template) =>
+    void start(() => {
+      const options = {
+        name: t.templates.names[template.id],
+        frameRate: DEFAULT_SETTINGS.frameRate,
+      };
+      return createFromTemplate(template, options, t, projectRepository, mediaStore);
+    }, t.templates.failed);
+
   const projects = useMemo(() => (list.status === 'ready' ? list.projects : []), [list]);
   const cloud = useCloud();
   const cloudIds = useCloudIds(cloud);
@@ -146,19 +180,12 @@ export function ProjectsScreen() {
         </div>
       </header>
       <main className="flex grow flex-col pb-10">
-        <div className="mt-6 mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-3xl font-semibold font-wide">{t.projects.title}</h1>
-          {projects.length > 0 && (
-            <div className="flex flex-wrap gap-2">
-              <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
-                <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
-              </Button>
-              <OpenBackup onOpen={onOpenBackup} />
-              <Button onClick={() => setCreating(true)}>
-                <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
-              </Button>
-            </div>
-          )}
+        <h1 className="sr-only">{t.projects.title}</h1>
+        <div className="mt-6 mb-5 sm:mt-10">
+          <h2 className="font-wide text-4xl leading-none text-balance sm:text-6xl">
+            {t.projects.hero}
+          </h2>
+          <p className="mt-3 text-base text-muted sm:text-lg">{t.projects.heroBody}</p>
         </div>
 
         {actionError && (
@@ -188,12 +215,11 @@ export function ProjectsScreen() {
           </div>
         )}
 
-        {list.status === 'ready' && projects.length === 0 && (
-          <div className="flex flex-col items-start gap-4 rounded-box bg-panel p-6 sm:p-10">
-            <h2 className="text-xl font-semibold font-wide">{t.projects.emptyTitle}</h2>
-            <p className="max-w-prose text-base text-muted">{t.projects.emptyBody}</p>
-            <div className="flex flex-wrap gap-2">
-              <Button onClick={() => setCreating(true)}>
+        {ready && (
+          <>
+            <QuickStart disabled={preparing} onPick={onQuickStart} />
+            <div className="mt-4 flex flex-wrap gap-2">
+              <Button variant="secondary" onClick={() => setCreating(true)}>
                 <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
               </Button>
               <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
@@ -201,11 +227,17 @@ export function ProjectsScreen() {
               </Button>
               <OpenBackup onOpen={onOpenBackup} />
             </div>
-          </div>
+          </>
         )}
 
         {projects.length > 0 && (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+          <h2 className="mt-12 mb-4 font-wide text-2xl">{t.projects.yours}</h2>
+        )}
+        {projects.length > 0 && (
+          <ul
+            aria-label={t.projects.yours}
+            className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+          >
             {projects.map((project) => (
               <ProjectCard
                 key={project.id}
@@ -233,6 +265,14 @@ export function ProjectsScreen() {
               />
             ))}
           </ul>
+        )}
+
+        {ready && (
+          <section className="mt-12">
+            <h2 className="font-wide text-2xl">{t.projects.templates}</h2>
+            <p className="mt-1 mb-4 text-muted">{t.projects.templatesBody}</p>
+            <TemplatePicker disabled={preparing} onPick={onTemplate} />
+          </section>
         )}
 
         {cloud && ready && (

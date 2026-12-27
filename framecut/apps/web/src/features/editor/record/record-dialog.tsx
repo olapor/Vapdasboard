@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { RefObject } from 'react';
-import { Mic, MonitorUp, Video } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Mic, MonitorUp, Video } from '@/ui/icons';
+import type { Icon } from '@/ui/icons';
 import { useStore } from 'zustand';
 import type { Size } from '@framecut/engine';
 import { useMessages } from '@/i18n';
@@ -15,7 +15,7 @@ import { LevelMeter } from './level-meter';
 import { recordingName } from './recording-name';
 import type { RecorderState } from './recorder';
 
-const ICONS: Record<CaptureMode, LucideIcon> = { voice: Mic, camera: Video, screen: MonitorUp };
+const ICONS: Record<CaptureMode, Icon> = { voice: Mic, camera: Video, screen: MonitorUp };
 const MODES = Object.keys(ICONS) as CaptureMode[];
 
 export function RecordDialog() {
@@ -138,7 +138,7 @@ function Studio({ state }: { state: ActiveState }) {
     <div className="flex flex-col gap-4">
       {capture.video && <Preview track={capture.video} videoRef={preview} />}
       {status === 'countdown' && (
-        <p role="status" className="text-center text-2xl font-semibold font-wide tabular-nums">
+        <p role="status" className="text-center font-wide text-2xl font-semibold tabular-nums">
           {t.record.countdown(state.left)}
         </p>
       )}

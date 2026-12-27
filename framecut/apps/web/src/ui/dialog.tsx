@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import { AlertDialog, Dialog as Primitive } from 'radix-ui';
-import { X } from 'lucide-react';
+import { X } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import { Button } from './button';
 import { cx } from './cx';

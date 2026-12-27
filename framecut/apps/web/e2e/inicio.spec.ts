@@ -7,7 +7,7 @@ test('la presentación explica el editor, lleva a él y no ofrece cuentas que no
   await page.goto('/');
   await page.getByRole('link', { name: 'Qué es FRAMECUT' }).click();
   await expect(page.getByRole('heading', { level: 1 })).toContainText(
-    'Edita vídeo en el navegador',
+    'Edita vídeo sin instalar nada',
   );
   await expectAccessible(page);
 
@@ -41,7 +41,7 @@ test.describe('en inglés', () => {
   test('la presentación sale en inglés', async ({ page }) => {
     await page.goto('/inicio');
     await expect(page.getByRole('heading', { level: 1 })).toContainText(
-      'Edit video in your browser',
+      'Edit video without installing anything',
     );
   });
 });

@@ -24,7 +24,18 @@ export async function openTab(page: Page, name: string) {
   if (await tab.isVisible()) await tab.click();
 }
 
-export const openInspector = (page: Page) => openTab(page, 'Inspector');
+export const openInspector = (page: Page) => openTab(page, 'Editar');
+
+/** Una de las opciones que se eligen con botones. */
+export const choose = (page: Page, label: string, option: string) =>
+  page
+    .getByRole('group', { name: label, exact: true })
+    .getByRole('button', { name: option, exact: true })
+    .click();
+
+/** La que está elegida. */
+export const chosen = (page: Page, label: string) =>
+  page.getByRole('group', { name: label, exact: true }).locator('button[aria-pressed="true"]');
 
 /** Añade un título en el cabezal desde el catálogo de textos. */
 export async function addTitle(page: Page) {

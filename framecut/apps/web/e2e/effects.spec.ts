@@ -1,6 +1,8 @@
 import { expect, test } from '@playwright/test';
 import type { Locator, Page } from '@playwright/test';
 import {
+  choose,
+  chosen,
   addTitle,
   createProject,
   expectAccessible,
@@ -80,8 +82,8 @@ test('textos: añadir, escribir, dar estilo, alargar, dividir y conservar', asyn
 
   await openInspector(page);
   await page.getByLabel('Contenido').fill('Hola\nmundo');
-  await page.getByLabel('Tipo de letra').selectOption({ label: 'Con remates' });
-  await page.getByRole('checkbox', { name: 'Negrita' }).check();
+  await choose(page, 'Tipo de letra', 'Con remates');
+  await page.getByRole('button', { name: 'Negrita' }).click();
   await page.getByRole('button', { name: 'A la derecha' }).click();
   await write(value(page, 'Tamaño (%)'), '8,5');
   await expect(value(page, 'Tamaño (%)')).toHaveValue('8.5');
@@ -104,14 +106,14 @@ test('textos: añadir, escribir, dar estilo, alargar, dividir y conservar', asyn
   await page.reload();
   await inspect(page, 'Hola');
   await expect(page.getByLabel('Contenido')).toHaveValue('Hola\nmundo');
-  await expect(page.getByLabel('Tipo de letra')).toHaveValue('serif');
+  await expect(chosen(page, 'Tipo de letra')).toHaveText('Con remates');
   await expect(page.getByRole('button', { name: 'A la derecha' })).toHaveAttribute(
     'aria-pressed',
     'true',
   );
   await page.getByRole('button', { name: 'Restablecer estilo del texto' }).click();
   await expect(page.getByLabel('Contenido')).toHaveValue('Hola\nmundo');
-  await expect(page.getByLabel('Tipo de letra')).toHaveValue('archivo');
+  await expect(chosen(page, 'Tipo de letra')).toHaveText('Archivo');
 });
 
 test('transformar y animar con keyframes', async ({ page }) => {
@@ -222,7 +224,7 @@ test('transiciones: añadir desde el corte, ajustar y quitar', async ({ page }) 
   await expectAccessible(page);
 
   await openInspector(page);
-  await page.getByLabel('Tipo').selectOption({ label: 'Cortinilla a la izquierda' });
+  await choose(page, 'Tipo', 'Cortinilla a la izquierda');
   await write(value(page, 'Duración (s)'), '9');
   await expect(page.getByText('Usa un número entre 0.08 y 3.')).toBeVisible();
   await slide(page, 'Duración (s)', 2);

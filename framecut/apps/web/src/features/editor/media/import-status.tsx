@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import { IconButton } from '@/ui/icon-button';
 import { useSession } from '../session/session-context';

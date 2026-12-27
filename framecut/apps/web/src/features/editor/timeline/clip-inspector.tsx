@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@/ui/icons';
 import type { Asset, Clip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -32,7 +32,7 @@ export function ClipInspector({ clip, track, asset }: ClipInspectorProps) {
   const audible = asset && asset.kind !== 'image' && asset.audio;
   return (
     <>
-      <h3 className="mb-3 truncate text-base font-semibold" title={title}>
+      <h3 className="mb-3 truncate font-wide text-lg" title={title}>
         {title}
       </h3>
       {track.locked && <p className="mb-3 text-muted">{t.clip.locked}</p>}
@@ -61,7 +61,7 @@ export function ClipInspector({ clip, track, asset }: ClipInspectorProps) {
       />
       <fieldset
         disabled={track.locked}
-        className="-mx-3 border-t border-line px-3 pt-3 disabled:opacity-50"
+        className="-mx-4 border-t border-line px-4 pt-4 disabled:opacity-50"
       >
         <RemoveButton />
       </fieldset>
@@ -73,7 +73,7 @@ export function MultiClipInspector({ count }: { count: number }) {
   const t = useMessages();
   return (
     <>
-      <h3 className="mb-3 text-base font-semibold">{t.clip.many(count)}</h3>
+      <h3 className="mb-3 font-wide text-lg">{t.clip.many(count)}</h3>
       <RemoveButton />
     </>
   );

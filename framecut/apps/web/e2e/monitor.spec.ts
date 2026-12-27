@@ -28,7 +28,7 @@ const expectColor = (page: Page, color: string, x?: number, y?: number) =>
   expect.poll(async () => colorName(await pixel(page, x, y)), { timeout: 5000 }).toBe(color);
 
 const seconds = async (page: Page) => {
-  const [h = 0, m = 0, s = 0, f = 0] = ((await timecode(page).textContent()) ?? '')
+  const [h = 0, m = 0, s = 0, f = 0] = ((await timecode(page).inputValue()) ?? '')
     .split(':')
     .map(Number);
   return h * 3600 + m * 60 + s + f / 25;
@@ -56,12 +56,12 @@ test('muestra el fotograma exacto de cada instante', async ({ page }) => {
   // Los controles van de fotograma en fotograma.
   await seek(page, '1:00');
   await control(page, 'Fotograma anterior').click();
-  await expect(timecode(page)).toHaveText('00:00:00:24');
+  await expect(timecode(page)).toHaveValue('00:00:00:24');
   await expectColor(page, 'rojo');
   await control(page, 'Fotograma siguiente').click();
   await expectColor(page, 'verde');
   await control(page, 'Ir al final').click();
-  await expect(timecode(page)).toHaveText('00:00:08:00');
+  await expect(timecode(page)).toHaveValue('00:00:08:00');
   await control(page, 'Ir al principio').click();
   await expectColor(page, 'rojo');
   await expect(page.getByRole('img', { name: 'Imagen del proyecto en 00:00:00:00' })).toBeVisible();
@@ -126,7 +126,9 @@ test('reproduce a velocidad real, se para al final y vuelve a empezar', async ({
   // El reloj de la página y el del cabezal deben avanzar lo mismo.
   const [wall, played] = await page.evaluate(async () => {
     const read = () => {
-      const [, , s = 0, f = 0] = (document.querySelector('[data-timecode]')?.textContent ?? '')
+      const [, , s = 0, f = 0] = (
+        document.querySelector<HTMLInputElement>('[data-timecode]')?.value ?? ''
+      )
         .split(':')
         .map(Number);
       return s + f / 25;
@@ -137,7 +139,7 @@ test('reproduce a velocidad real, se para al final y vuelve a empezar', async ({
   });
   expect(Math.abs(wall - played)).toBeLessThan(0.12);
   await expect(control(page, 'Reproducir')).toBeVisible({ timeout: 5000 });
-  await expect(timecode(page)).toHaveText('00:00:03:00');
+  await expect(timecode(page)).toHaveValue('00:00:03:00');
   await expect(position(page)).toHaveValue('00:00:03:00');
   await expectColor(page, 'azul');
 
@@ -237,7 +239,7 @@ test('cambiar de distribución conserva la imagen', async ({ page, isMobile }) =
   // La distribución nueva vuelve a crear los campos: escribir antes sería hacerlo en el que se va.
   await expect(page.getByRole('tab', { name: 'Inspector' })).toBeHidden();
   await seek(page, '2:10');
-  await expect(timecode(page)).toHaveText('00:00:02:10');
+  await expect(timecode(page)).toHaveValue('00:00:02:10');
   await expectColor(page, 'azul');
   // El lienzo tiene los píxeles que se ven, con la proporción del proyecto.
   const [width, height, shown] = await monitor(page)

@@ -61,12 +61,12 @@ export function MonitorPanel() {
         </CanvasOverlay>
         <MonitorNotice />
       </div>
-      <div className="@container shrink-0 px-3 pb-1.5">
+      <div className="@container shrink-0 px-3 pb-2.5">
         <div className="grid grid-cols-[1fr_auto] items-center gap-x-3 text-xs font-medium tabular-nums @xl:grid-cols-[1fr_auto_1fr]">
           <MonitorTimecode />
           <TransportControls className="order-last col-span-2 justify-self-center @xl:order-none @xl:col-span-1" />
           <div className="flex items-center justify-end gap-2">
-            <p className="hidden gap-3 whitespace-nowrap text-edge @lg:flex">
+            <p className="hidden gap-3 whitespace-nowrap text-muted @lg:flex">
               <span>
                 {width} × {height}
               </span>

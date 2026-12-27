@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AudioWaveform, Mic, ScissorsLineDashed, Volume2 } from 'lucide-react';
+import { AudioWaveform, Mic, ScissorsLineDashed, Volume2 } from '@/ui/icons';
 import { flicksToSeconds } from '@framecut/core';
 import type { MediaClip, TimeRange } from '@framecut/core';
 import { useLocale, useMessages } from '@/i18n';

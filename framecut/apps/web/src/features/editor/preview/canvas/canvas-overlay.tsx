@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent, ReactNode } from 'react';
-import { RotateCw } from 'lucide-react';
+import { RotateCw } from '@/ui/icons';
 import type { ProjectDocument } from '@framecut/core';
 import { FrameShape } from '@/features/projects/frame-shape';
 import { useMessages } from '@/i18n';

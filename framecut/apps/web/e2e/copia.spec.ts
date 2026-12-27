@@ -63,5 +63,7 @@ test('explica por qué no puede abrir un archivo', async ({ page }) => {
     buffer: whole.subarray(0, -5),
   });
   await expect(page.getByRole('main').getByRole('alert')).toContainText('incompleta');
-  await expect(page.getByRole('listitem')).toHaveCount(1);
+  await expect(page.getByRole('list', { name: 'Tus proyectos' }).getByRole('listitem')).toHaveCount(
+    1,
+  );
 });

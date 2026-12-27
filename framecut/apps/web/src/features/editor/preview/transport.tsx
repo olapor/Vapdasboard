@@ -7,11 +7,12 @@ import {
   StepForward,
   Volume2,
   VolumeX,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { useStore } from 'zustand';
-import { formatTimecode, projectDuration } from '@framecut/core';
+import { formatTimecode, parseTimecode, projectDuration } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
+import { CommitInput } from '@/ui/commit-input';
 import { IconButton } from '@/ui/icon-button';
 import { isMac } from '../platform';
 import { useDocument, useEditor, useSession } from '../session/session-context';
@@ -33,7 +34,11 @@ export function TransportControls({ className }: { className?: string }) {
   const hint = (id: ShortcutId) => shortcutHint(id, isMac(), t.shortcuts);
 
   return (
-    <div role="group" aria-label={t.monitor.transport} className={cx('flex', className)}>
+    <div
+      role="group"
+      aria-label={t.monitor.transport}
+      className={cx('flex items-center', className)}
+    >
       <IconButton
         label={t.monitor.goStart}
         hint={hint('go-start')}
@@ -53,13 +58,14 @@ export function TransportControls({ className }: { className?: string }) {
       <IconButton
         label={playing ? t.monitor.pause : t.monitor.play}
         hint={held ? t.monitor.held : hint('play-pause')}
+        className="mx-1.5 size-10 rounded-full bg-ink text-well hover:bg-white aria-disabled:hover:bg-ink pointer-coarse:size-12"
         aria-disabled={!playing && (duration === 0 || !ready || held)}
         onClick={playback.toggle}
       >
         {playing ? (
-          <Pause className="size-5 fill-current" aria-hidden="true" />
+          <Pause className="size-5" weight="fill" aria-hidden="true" />
         ) : (
-          <Play className="size-5 fill-current" aria-hidden="true" />
+          <Play className="size-5" weight="fill" aria-hidden="true" />
         )}
       </IconButton>
       <IconButton
@@ -92,19 +98,34 @@ export function TransportControls({ className }: { className?: string }) {
   );
 }
 
-/** Instante mostrado y duración total. Para escribir otro está el campo de la timeline. */
+/** El instante del cabezal y lo que dura todo. Escribir otro código de tiempo lleva allí. */
 export function MonitorTimecode() {
   const t = useMessages();
+  const session = useSession();
   const playhead = useEditor((state) => state.playhead);
   const { frameRate } = useDocument((document) => document.settings);
   const duration = useDocument(projectDuration);
   return (
-    <p className="truncate text-muted">
-      <span data-timecode className="text-sm font-semibold text-ink">
-        {formatTimecode(playhead, frameRate)}
-      </span>{' '}
-      <span aria-hidden="true">/</span> <span className="sr-only">{t.monitor.duration}</span>{' '}
-      {formatTimecode(duration, frameRate)}
-    </p>
+    <div className="relative flex min-w-0 items-center text-muted">
+      <CommitInput
+        data-timecode
+        aria-label={t.timeline.position}
+        value={formatTimecode(playhead, frameRate)}
+        autoComplete="off"
+        className="-ml-1.5 h-8 w-26 shrink-0 rounded-ctl bg-transparent px-1.5 text-sm font-semibold text-ink hover:bg-raised focus:bg-raised aria-invalid:text-danger pointer-coarse:h-11 pointer-coarse:w-28 pointer-coarse:text-base"
+        errorClassName="absolute bottom-full left-0 z-30 w-56 rounded-ctl bg-raised p-2"
+        onCommit={(text) => {
+          const time = parseTimecode(text, frameRate);
+          if (time === undefined) return t.timeline.timecodeError;
+          session.seek(time);
+          return undefined;
+        }}
+      />
+      <p className="truncate">
+        <span aria-hidden="true">/ </span>
+        <span className="sr-only">{t.monitor.duration} </span>
+        {formatTimecode(duration, frameRate)}
+      </p>
+    </div>
   );
 }

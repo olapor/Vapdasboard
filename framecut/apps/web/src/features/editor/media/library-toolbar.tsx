@@ -1,4 +1,4 @@
-import { ListFilter, Search, X } from 'lucide-react';
+import { ListFilter, Search, X } from '@/ui/icons';
 import { useStore } from 'zustand';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';

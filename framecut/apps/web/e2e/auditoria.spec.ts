@@ -61,7 +61,7 @@ async function openProject(page: Page, assets: Asset[], tracks: Track[], base64:
     markers: [],
   };
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Crea tu primer proyecto' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Qué vas a montar?' })).toBeVisible();
   await page.evaluate(
     async ({ project, data }) => {
       let file: Blob;
@@ -214,7 +214,9 @@ test('ante un conflicto se puede guardar lo propio como copia', async ({ page, c
   await page.getByRole('button', { name: 'Guardar lo mío como copia' }).click();
   await expect(page.getByLabel('Nombre del proyecto')).toHaveValue('De la primera (copia)');
   await page.goto('/');
-  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('list', { name: 'Tus proyectos' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
   await expect(page.getByRole('link', { name: 'De la segunda' })).toBeVisible();
 });
 

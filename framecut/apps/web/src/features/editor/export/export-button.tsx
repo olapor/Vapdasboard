@@ -1,4 +1,4 @@
-import { Check, Share, TriangleAlert } from 'lucide-react';
+import { Check, Share, TriangleAlert } from '@/ui/icons';
 import { useStore } from 'zustand';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';

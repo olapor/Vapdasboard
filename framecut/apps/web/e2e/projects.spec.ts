@@ -5,7 +5,7 @@ const card = (name: string) => ({ name, exact: true });
 
 test('primer uso: de la pantalla vacía a un proyecto que persiste', async ({ page }) => {
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Crea tu primer proyecto' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Qué vas a montar?' })).toBeVisible();
   await expectAccessible(page);
 
   await createProject(page, 'Boda de Ana', 'Vertical');

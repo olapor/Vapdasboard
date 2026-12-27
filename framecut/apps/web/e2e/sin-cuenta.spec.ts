@@ -8,7 +8,7 @@ test('sin claves no hay rastro de cuentas, y la aplicación no pregunta por ella
   const asked: string[] = [];
   page.on('request', (sent) => asked.push(new URL(sent.url()).pathname));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Crea tu primer proyecto' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '¿Qué vas a montar?' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Entrar|Cuenta/ })).toHaveCount(0);
   expect(asked.filter((path) => path.startsWith('/api/'))).toEqual([]);
   expect((await request.get('/api/sesion')).status()).toBe(404);

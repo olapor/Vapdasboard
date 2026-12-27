@@ -63,6 +63,12 @@ importers:
 
   apps/web:
     dependencies:
+      '@fontsource-variable/familjen-grotesk':
+        specifier: ^6.0.1
+        version: 6.0.1
+      '@fontsource-variable/onest':
+        specifier: ^6.0.1
+        version: 6.0.1
       '@framecut/cloud':
         specifier: workspace:*
         version: link:../../packages/cloud
@@ -75,6 +81,9 @@ importers:
       '@huggingface/transformers':
         specifier: 4.3.2
         version: 4.3.2(@types/node@22.20.8)
+      '@phosphor-icons/react':
+        specifier: ^2.1.10
+        version: 2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@supabase/ssr':
         specifier: ^0.12.7
         version: 0.12.7(@supabase/supabase-js@2.121.0)
@@ -84,9 +93,6 @@ importers:
       idb:
         specifier: ^8.0.4
         version: 8.0.4
-      lucide-react:
-        specifier: ^1.96.0
-        version: 1.96.0(@types/react@19.3.4)(react@19.3.1)
       next:
         specifier: ^16.5.3
         version: 16.5.3(@babel/core@7.29.21)(@playwright/test@1.63.0)(@types/node@22.20.8)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
@@ -899,11 +905,17 @@ packages:
   '@fontsource-variable/caveat@6.0.0':
     resolution: {integrity: sha512-W4DkoHIs12+2Vr2AioWXn334ko2MZn5JAVHT4QBB54ib5vw+F4nAooT6uaJtYzTOdCAStM7Jwh2zzSdSUZAESw==}
 
+  '@fontsource-variable/familjen-grotesk@6.0.1':
+    resolution: {integrity: sha512-fvXlAYb8KmmoxuDZdSZJ9cbRkh74eoymKKFHz4VouejAL5Ajvpas4pgMWZWe8DaMO/dWox9M2/0zP0nBIqzexg==}
+
   '@fontsource-variable/jetbrains-mono@6.0.0':
     resolution: {integrity: sha512-AT+eaG6UbSPcSRfaavnNI7qQMYWUW8lZEOM88VXM5LnTjCyIcLEkQvq8SK2/tvMpSUnBB3m40Ac6WoqhVR4eXg==}
 
   '@fontsource-variable/montserrat@6.0.0':
     resolution: {integrity: sha512-7vhFDzT3bpJRaAhGkoM7PiQrWnvxmv0O0phCUL08QZFc7/mi9RASQTEraGcOD74SpDU6POL3tEQqX+GJhRchvQ==}
+
+  '@fontsource-variable/onest@6.0.1':
+    resolution: {integrity: sha512-ymKWxa6+mKh7KUeYizYFyLdnNVj0NiM/QdaYMpHNOS/ePFyw5lw8uFesgjWZ7LZiCzRWQQFX0wR0khcVhlzCUw==}
 
   '@fontsource-variable/oswald@6.0.0':
     resolution: {integrity: sha512-7gV6QCkB0dKKF0gISzHXVbp34kEljwLgJUKehPoA7yKM5jt39WQdSf4Fi7GGr4kJPjQKPonTo71kalUO0bq/tQ==}
@@ -1444,6 +1456,13 @@ packages:
 
   '@oxc-project/types@0.164.0':
     resolution: {integrity: sha512-1JjEcP70HexWwqyVcprAljkmeuPuX455ayiUrqnbXEt3NeN/N0+qxCkln3Gywccyd625TfmrqY3nwoLyKO6r6g==}
+
+  '@phosphor-icons/react@2.1.10':
+    resolution: {integrity: sha512-vt8Tvq8GLjheAZZYa+YG/pW7HDbov8El/MANW8pOAz4eGxrwhnbfrQZq0Cp4q8zBEu8NIhHdnr+r8thnfRSNYA==}
+    engines: {node: '>=10'}
+    peerDependencies:
+      react: '>= 16.8'
+      react-dom: '>= 16.8'
 
   '@playwright/test@1.63.0':
     resolution: {integrity: sha512-oxMK4vllB9RK5NQ2l1pq1IfOf2AvnEuj/vYGDj0H2nMtmtZpKtCwt/l00GEO6xjGfpBNAvjovvYdCm50dRQkpQ==}
@@ -3841,15 +3860,6 @@ packages:
   lru-cache@5.1.1:
     resolution: {integrity: sha512-KpNARQA3Iwv+jTA0utUVVbrh+Jlrr1Fv0e56GGzAFOXN7dk/FviaDW8LHmK52DlcH4WP2n6gI8vN1aesBFgo9w==}
 
-  lucide-react@1.96.0:
-    resolution: {integrity: sha512-ctA7nWIg+xWPGZZDZbvoQuwelmaE0jFLu4NDujKRCLvIH49gV7K/IC0ed+B45YeKo3Gxkd7cEnbups/9k07hhw==}
-    peerDependencies:
-      '@types/react': '*'
-      react: ^16.5.1 || ^17.0.0 || ^18.0.0 || ^19.0.0
-    peerDependenciesMeta:
-      '@types/react':
-        optional: true
-
   magic-string@1.5.3:
     resolution: {integrity: sha512-0sEF9Kk18C0lziFk/Dkn8b3q4pCSNp19gNJeWY1FfjMFAjIgq/PgGCq9qzwoTRSVNRkR+lNG0lM7wnsncgmB1w==}
 
@@ -5826,9 +5836,13 @@ snapshots:
 
   '@fontsource-variable/caveat@6.0.0': {}
 
+  '@fontsource-variable/familjen-grotesk@6.0.1': {}
+
   '@fontsource-variable/jetbrains-mono@6.0.0': {}
 
   '@fontsource-variable/montserrat@6.0.0': {}
+
+  '@fontsource-variable/onest@6.0.1': {}
 
   '@fontsource-variable/oswald@6.0.0': {}
 
@@ -6272,6 +6286,11 @@ snapshots:
       - supports-color
 
   '@oxc-project/types@0.164.0': {}
+
+  '@phosphor-icons/react@2.1.10(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+    dependencies:
+      react: 19.3.1
+      react-dom: 19.3.1(react@19.3.1)
 
   '@playwright/test@1.63.0':
     dependencies:
@@ -8844,12 +8863,6 @@ snapshots:
   lru-cache@5.1.1:
     dependencies:
       yallist: 3.1.1
-
-  lucide-react@1.96.0(@types/react@19.3.4)(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-    optionalDependencies:
-      '@types/react': 19.3.4
 
   magic-string@1.5.3:
     dependencies:

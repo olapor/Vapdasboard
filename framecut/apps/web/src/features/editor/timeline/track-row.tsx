@@ -9,7 +9,7 @@ import {
   Lock,
   PencilLine,
   VolumeX,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { clipEnd } from '@framecut/core';
 import type { FrameRate, Track, TrackKind } from '@framecut/core';
 import { RenameDialog } from '@/features/projects/rename-dialog';
@@ -92,12 +92,12 @@ function TrackHeader({ track }: { track: Track }) {
   ];
   return (
     <div
-      className="sticky left-0 z-20 flex shrink-0 items-center border-r border-well bg-raised pr-1 pl-3"
+      className="sticky left-0 z-20 flex shrink-0 items-center bg-panel pr-0.5 pl-4 max-sm:pl-3.5"
       style={{ width: headerWidth }}
     >
       <span
         aria-hidden="true"
-        className={cx('absolute inset-y-0 left-0 w-1', TRACK_COLORS[track.kind])}
+        className={cx('absolute inset-y-2.5 left-1.5 w-1 rounded-full', TRACK_COLORS[track.kind])}
       />
       <div className="min-w-0 grow">
         <span className="block truncate font-semibold" title={track.name}>
@@ -113,12 +113,12 @@ function TrackHeader({ track }: { track: Track }) {
                     </span>
                   ),
               )
-            : t.timeline.kinds[track.kind]}
+            : headerWidth > 100 && t.timeline.kinds[track.kind]}
         </span>
       </div>
       <Menu>
         <MenuTrigger asChild>
-          <IconButton label={t.timeline.trackOptions(track.name)}>
+          <IconButton label={t.timeline.trackOptions(track.name)} className="max-sm:w-8">
             <Ellipsis className="size-4" aria-hidden="true" />
           </IconButton>
         </MenuTrigger>

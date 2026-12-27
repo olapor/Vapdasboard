@@ -26,6 +26,16 @@ export const en: Messages = {
     outdatedBody: 'The page refreshes itself. Then repeat your last step.',
   },
 
+  colors: {
+    white: 'White',
+    black: 'Black',
+    yellow: 'Yellow',
+    red: 'Red',
+    pink: 'Pink',
+    blue: 'Blue',
+    green: 'Green',
+  },
+
   formats: {
     hd: 'Landscape HD',
     uhd: 'Landscape 4K',
@@ -36,13 +46,24 @@ export const en: Messages = {
   },
 
   projects: {
+    templateParts: (videos: number, seconds: number) => `${videos} videos · ${seconds} s`,
+    hero: 'What are you making?',
+    heroBody: 'Tap a format and go. No account, no watermarks.',
+    quick: 'Start with a format',
+    quickNames: {
+      vertical: ['Vertical', 'TikTok, Reels and Shorts'],
+      hd: ['Landscape', 'YouTube and screens'],
+      square: ['Square', 'Posts'],
+      portrait: ['Portrait', 'Instagram feed'],
+    },
+    templates: 'Or start from a finished edit',
+    templatesBody: 'Drop your videos into the slots and you’re done.',
+    yours: 'Your projects',
     title: 'Projects',
     create: 'New project',
     loading: 'Loading projects…',
     storageBlocked:
       'This browser doesn’t allow access to its storage, so projects can’t be shown or saved. This usually happens in private windows.',
-    emptyTitle: 'Create your first project',
-    emptyBody: 'Choose the format and frame rate. You can change them later in the editor.',
     localOnly:
       'Projects are saved only on this device. Save a backup so you don’t lose them, or to move them to another device.',
     modified: 'Modified',
@@ -97,6 +118,7 @@ export const en: Messages = {
   },
 
   editor: {
+    sheetDone: 'Done',
     title: 'Editor',
     opening: 'Opening project…',
     backToProjects: 'Back to Projects',
@@ -176,7 +198,6 @@ export const en: Messages = {
       'tracks.update': 'change track',
     },
     panels: 'Panels',
-    resetLayout: 'Reset layout',
     resize: {
       timeline: 'Resize timeline height',
       media: 'Resize Media width',
@@ -295,7 +316,7 @@ export const en: Messages = {
       filters: 'Filters',
       captions: 'Captions',
       timeline: 'Timeline',
-      inspector: 'Inspector',
+      inspector: 'Edit',
     },
     textHint: 'Tap a style to place it at the playhead. You can change everything afterwards.',
     noClip: 'Tap a clip in the timeline, or move the playhead over one, then choose its look here.',
@@ -497,13 +518,15 @@ export const en: Messages = {
   },
 
   captions: {
+    stylesShort: 'Styles',
+    more: 'More caption options',
+    write: 'Write one',
+    autoHint:
+      'Listens to your video and writes them for you. Free, and nothing leaves your device.',
     title: 'Captions',
-    empty: 'This project has no captions',
-    emptyHint: 'Import an SRT or VTT file, or type them here.',
     emptyTrack: 'This track has no text.',
     import: 'Import SRT or VTT',
     export: 'Export SRT',
-    add: 'Add at the playhead',
     styles: {
       title: 'Caption styles',
       hint: 'The style applies to every caption on the track. You can then change any of them in the inspector.',
@@ -571,6 +594,13 @@ export const en: Messages = {
   },
 
   timeline: {
+    short: {
+      split: 'Split',
+      duplicate: 'Duplicate',
+      remove: 'Delete',
+      unlink: 'Remove',
+      add: 'Add',
+    },
     title: 'Timeline',
     tracks: 'Tracks',
     kinds: { video: 'Video', audio: 'Audio', text: 'Text' },
@@ -618,8 +648,6 @@ export const en: Messages = {
 
   templates: {
     start: 'Start with',
-    blank: 'Blank',
-    blankHint: 'You choose the format',
     fixed: 'Then just place your videos in the gaps.',
     preparing: 'Building the template…',
     failed: 'The template could not be built. Check your connection and try again.',
@@ -948,11 +976,11 @@ export const en: Messages = {
       outDuration: 'Exit duration (s)',
       types: {
         fade: 'Fade in',
-        'slide-up': 'Slide up',
-        'slide-down': 'Slide down',
-        'slide-left': 'Slide left',
-        'slide-right': 'Slide right',
-        scale: 'Scale',
+        'slide-up': 'Up ↑',
+        'slide-down': 'Down ↓',
+        'slide-left': 'Left ←',
+        'slide-right': 'Right →',
+        scale: 'Zoom',
         type: 'Type',
       },
       outFade: 'Fade out',

@@ -29,7 +29,7 @@ export async function AccountShell({ title, wide = false, children }: AccountShe
           wide ? 'max-w-5xl' : 'max-w-sm',
         )}
       >
-        <h1 className="text-2xl font-semibold text-balance font-wide">{title}</h1>
+        <h1 className="font-wide text-4xl leading-tight text-balance">{title}</h1>
         {children}
       </main>
     </div>

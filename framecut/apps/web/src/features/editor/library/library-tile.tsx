@@ -18,7 +18,7 @@ interface LibraryTileProps {
   style?: CSSProperties;
 }
 
-export const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(7.5rem,1fr))] gap-3';
+export const TILE_GRID = 'grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2.5';
 /** Para dibujos sueltos, que se reconocen aunque sean pequeños. */
 export const TILE_GRID_SMALL = 'grid grid-cols-[repeat(auto-fill,minmax(4.75rem,1fr))] gap-2.5';
 
@@ -57,11 +57,11 @@ export function LibraryTile({
         <span
           style={style}
           className={cx(
-            'relative grid place-items-center overflow-hidden rounded-ctl bg-well outline-offset-1',
+            'relative grid place-items-center overflow-hidden rounded-ctl bg-well outline-offset-1 transition-transform group-active:scale-95',
             square ? 'aspect-square' : 'aspect-video',
             pressed
               ? 'outline-2 outline-edge'
-              : !disabled && 'group-hover:outline-2 group-hover:outline-control',
+              : !disabled && 'group-hover:outline-2 group-hover:outline-ink',
             className,
           )}
         >

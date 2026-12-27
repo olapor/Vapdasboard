@@ -22,7 +22,9 @@ test('sin conexión se abre, se edita y se crea', async ({ page, context }) => {
 
   await createProject(page, 'Otro sin red');
   await page.goto('/');
-  await expect(page.getByRole('listitem')).toHaveCount(2);
+  await expect(page.getByRole('list', { name: 'Tus proyectos' }).getByRole('listitem')).toHaveCount(
+    2,
+  );
   await page.getByRole('link', { name: 'En el tren' }).click();
   await expect(page.getByRole('button', { name: 'Añadir h264-aac.mp4' })).toBeVisible();
 });

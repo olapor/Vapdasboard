@@ -49,7 +49,7 @@ test('avisa de la descarga, y se cancela o se repite si falla', async ({ page })
   await expectAccessible(page);
   await page.getByRole('button', { name: 'Cancelar subtítulos automáticos' }).click();
   await expect(page.getByRole('progressbar')).toHaveCount(0);
-  await expect(page.getByText('Este proyecto no tiene subtítulos')).toBeVisible();
+  await expect(page.getByText('Escucha tu vídeo y los escribe por ti')).toBeVisible();
 });
 
 test('escribe lo que se oye con el modelo de verdad, y luego sin conexión', async ({
@@ -75,7 +75,7 @@ test('escribe lo que se oye con el modelo de verdad, y luego sin conexión', asy
 
   await page.getByRole('button', { name: 'Descartar el aviso' }).click();
   await page.getByRole('button', { name: /^Deshacer/ }).click();
-  await expect(page.getByText('Este proyecto no tiene subtítulos')).toBeVisible();
+  await expect(page.getByText('Escucha tu vídeo y los escribe por ti')).toBeVisible();
   await context.setOffline(true);
   dialog = await openDialog(page);
   await expect(dialog.getByText('ya está descargado')).toBeVisible();

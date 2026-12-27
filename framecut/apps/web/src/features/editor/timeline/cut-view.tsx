@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Blend, Plus } from 'lucide-react';
+import { Blend, Plus } from '@/ui/icons';
 import { fitTransition, transitionTypes, transitionWindow } from '@framecut/core';
 import type { Clip, FrameRate, Track, TransitionType } from '@framecut/core';
 import { useMessages } from '@/i18n';
@@ -74,7 +74,7 @@ export function CutView({ from, to, track, frameRate }: CutViewProps) {
           data-transition={transition.type}
           aria-hidden="true"
           className={cx(
-            'pointer-events-none absolute inset-y-1 z-11 border-x border-ink/70 bg-ink/25',
+            'pointer-events-none absolute inset-y-1 z-11 rounded-[5px] bg-cutting/35 ring-1 ring-cutting ring-inset',
             selected && 'outline-2 -outline-offset-2 outline-edge',
           )}
           style={{ left: timeToX(range.start, zoom), width: toPixels(transition.duration, zoom) }}
@@ -102,8 +102,12 @@ export function CutView({ from, to, track, frameRate }: CutViewProps) {
           >
             <span
               className={cx(
-                'grid size-5 place-items-center rounded-ctl border border-well group-hover/cut:bg-hover pointer-coarse:size-7',
-                selected ? 'bg-edge text-on-edge group-hover/cut:bg-edge' : 'bg-raised text-ink',
+                'grid size-5 place-items-center rounded-full border border-well transition-transform group-hover/cut:scale-115 pointer-coarse:size-7',
+                selected
+                  ? 'bg-edge text-on-edge'
+                  : transition
+                    ? 'bg-cutting text-well'
+                    : 'bg-ink text-well',
               )}
             >
               {transition ? (

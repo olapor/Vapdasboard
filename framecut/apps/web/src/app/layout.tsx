@@ -1,5 +1,7 @@
 import type { Metadata, Viewport } from 'next';
 import type { ReactNode } from 'react';
+import '@fontsource-variable/onest';
+import '@fontsource-variable/familjen-grotesk';
 import '@framecut/engine/fonts.css';
 import './globals.css';
 import { getLocale, getMessages } from '@/i18n/server';
@@ -16,7 +18,7 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export const viewport: Viewport = {
-  themeColor: '#141414',
+  themeColor: '#101012',
   colorScheme: 'dark',
 };
 

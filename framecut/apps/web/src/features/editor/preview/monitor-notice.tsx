@@ -1,4 +1,4 @@
-import { LoaderCircle, TriangleAlert } from 'lucide-react';
+import { LoaderCircle, TriangleAlert } from '@/ui/icons';
 import { useStore } from 'zustand';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';

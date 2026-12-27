@@ -1,6 +1,6 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { ChevronDown, RotateCcw } from 'lucide-react';
+import { ChevronDown, RotateCcw } from '@/ui/icons';
 import { create } from 'zustand';
 import { useMessages } from '@/i18n';
 import type { Messages } from '@/i18n/es';
@@ -33,7 +33,7 @@ export function Section({ id, locked, children, onReset }: SectionProps) {
   const title = t.clip.sections[id];
   const canReset = !!onReset && !locked;
   return (
-    <section aria-label={title} className="-mx-3 border-t border-line px-3">
+    <section aria-label={title} className="-mx-4 border-t border-line px-4">
       <div className="flex items-center justify-between py-1">
         <h4 className="grow">
           <button

@@ -1,5 +1,5 @@
-import { TextAlignCenter, TextAlignEnd, TextAlignStart } from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+import { Bold, Italic, TextAlignCenter, TextAlignEnd, TextAlignStart } from '@/ui/icons';
+import type { Icon } from '@/ui/icons';
 import {
   DEFAULT_TEXT,
   MAX_TEXT_LENGTH,
@@ -11,6 +11,7 @@ import type { TextClip, TextShadow, TextStyle, Track } from '@framecut/core';
 import { FONT_FAMILIES } from '@framecut/engine';
 import { useMessages } from '@/i18n';
 import { Checkbox } from '@/ui/checkbox';
+import { Choices } from '@/ui/choices';
 import { ColorInput } from '@/ui/color-input';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
@@ -19,12 +20,13 @@ import { differs } from './differs';
 import { Section } from './section';
 import { ValueRow } from './value-row';
 
-const ALIGN_ICONS: Record<TextStyle['align'], LucideIcon> = {
+const ALIGN_ICONS: Record<TextStyle['align'], Icon> = {
   left: TextAlignStart,
   center: TextAlignCenter,
   right: TextAlignEnd,
 };
 const FONTS = textStyleSchema.shape.font.options;
+const TOGGLE = 'w-10 bg-raised aria-pressed:bg-ink aria-pressed:text-well';
 const DEFAULT_BOX = '#000000';
 const DEFAULT_OUTLINE = { color: '#000000', width: 0.06 };
 const DEFAULT_SHADOW = { color: '#000000', opacity: 0.7, blur: 0.2, distance: 0.08, angle: 45 };
@@ -72,26 +74,16 @@ export function TextSection({ clip, track }: { clip: TextClip; track: Track }) {
             />
           )}
         </Field>
-        <Field label={t.text.font}>
-          {(id) => (
-            <select
-              id={id}
-              className="field"
-              style={{ fontFamily: FONT_FAMILIES[text.font] }}
-              value={text.font}
-              onChange={(event) => {
-                const font = FONTS.find((name) => name === event.target.value);
-                if (font) change({ font });
-              }}
-            >
-              {FONTS.map((name) => (
-                <option key={name} value={name}>
-                  {t.text.fonts[name]}
-                </option>
-              ))}
-            </select>
-          )}
-        </Field>
+        <Choices
+          label={t.text.font}
+          value={text.font}
+          options={FONTS.map((name) => ({
+            value: name,
+            label: t.text.fonts[name],
+            style: { fontFamily: FONT_FAMILIES[name] },
+          }))}
+          onChange={(font) => change({ font })}
+        />
         <ValueRow
           label={t.text.size}
           value={text.size * 100}
@@ -102,17 +94,25 @@ export function TextSection({ clip, track }: { clip: TextClip; track: Track }) {
           onCommit={session.closeGesture}
         />
         <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-          <Checkbox
-            label={t.text.bold}
-            checked={text.weight === 700}
-            onChange={(bold) => change({ weight: bold ? 700 : 400 })}
-          />
-          <Checkbox
-            label={t.text.italic}
-            checked={text.italic}
-            onChange={(italic) => change({ italic })}
-          />
-          <div role="group" aria-label={t.text.align} className="-mr-1.5 flex">
+          <div className="flex gap-1.5">
+            <IconButton
+              label={t.text.bold}
+              aria-pressed={text.weight === 700}
+              className={TOGGLE}
+              onClick={() => change({ weight: text.weight === 700 ? 400 : 700 })}
+            >
+              <Bold className="size-4" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label={t.text.italic}
+              aria-pressed={text.italic}
+              className={TOGGLE}
+              onClick={() => change({ italic: !text.italic })}
+            >
+              <Italic className="size-4" aria-hidden="true" />
+            </IconButton>
+          </div>
+          <div role="group" aria-label={t.text.align} className="flex gap-1.5">
             {textStyleSchema.shape.align.options.map((align) => {
               const Icon = ALIGN_ICONS[align];
               return (
@@ -120,7 +120,7 @@ export function TextSection({ clip, track }: { clip: TextClip; track: Track }) {
                   key={align}
                   label={t.text.alignments[align]}
                   aria-pressed={text.align === align}
-                  className="aria-pressed:text-edge"
+                  className={TOGGLE}
                   onClick={() => change({ align })}
                 >
                   <Icon className="size-4" aria-hidden="true" />

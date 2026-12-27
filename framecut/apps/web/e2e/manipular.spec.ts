@@ -134,7 +134,7 @@ test('las flechas ajustan la capa sin mover el cabezal', async ({ page }) => {
   await expect(box(page)).toBeFocused();
   for (let i = 0; i < 3; i++) await page.keyboard.press('Shift+ArrowRight');
   await page.keyboard.press('ArrowDown');
-  await expect(page.locator('[data-timecode]')).toHaveText('00:00:00:00');
+  await expect(page.locator('[data-timecode]')).toHaveValue('00:00:00:00');
   expect(await inspectorValue(page, 'Posición X (%)')).toBeCloseTo((30 / 1920) * 100, 1);
   await expectAccessible(page);
 });

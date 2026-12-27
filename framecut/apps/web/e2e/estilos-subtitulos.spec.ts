@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createProject, expectAccessible, openInspector, openTab } from './helpers';
+import { choose, createProject, expectAccessible, openInspector, openTab } from './helpers';
 import { seek } from './monitor-helpers';
 
 /** Cuántos píxeles del monitor son amarillos y cuántos blancos, y dónde queda el centro de los amarillos. */
@@ -33,7 +33,7 @@ test('aplica una plantilla y la palabra resaltada avanza con el tiempo', async (
       buffer: Buffer.from('1\n00:00:00,000 --> 00:00:04,000\nHOLA HOLA HOLA HOLA\n'),
     });
   await openTab(page, 'Subtítulos');
-  await page.getByRole('button', { name: 'Estilos de subtítulo' }).click();
+  await page.getByRole('button', { name: 'Estilos', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Estilos de subtítulo' });
   await expect(dialog.getByRole('listitem')).toHaveCount(9);
   await expectAccessible(page);
@@ -54,11 +54,11 @@ test('aplica una plantilla y la palabra resaltada avanza con el tiempo', async (
   await openInspector(page);
   const inspector = page.locator('[data-editor-panel="inspector"]');
   await inspector.getByRole('button', { name: 'Palabra que suena', exact: true }).click();
-  await inspector.getByLabel('Cómo se resalta').selectOption('Con otro color');
+  await choose(page, 'Cómo se resalta', 'Con otro color');
   // Ahora solo se colorea la que suena, que es la última.
   await expect.poll(async () => (await colors(page)).white).toBeGreaterThan(start.white * 0.5);
   expect((await colors(page)).center).toBeGreaterThan(0.55);
-  await inspector.getByLabel('Cómo se resalta').selectOption('Sin resaltar');
+  await choose(page, 'Cómo se resalta', 'Sin resaltar');
   await expect.poll(async () => (await colors(page)).yellow).toBe(0);
   await page.getByRole('button', { name: /^Deshacer/ }).click();
   await expect.poll(async () => (await colors(page)).yellow).toBeGreaterThan(20);

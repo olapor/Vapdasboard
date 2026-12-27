@@ -25,11 +25,16 @@ import { useZoom } from '../timeline/use-zoom';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
-export function TimelinePanel(props: PanelProps) {
+interface TimelinePanelProps extends PanelProps {
+  /** Sin herramientas: solo para situarse mientras se usa otro panel. */
+  compact?: boolean;
+}
+
+export function TimelinePanel({ compact = false, ...props }: TimelinePanelProps) {
   const t = useMessages();
   const session = useSession();
   const wide = useMediaQuery('(min-width: 640px)');
-  const headerWidth = wide ? 128 : 92;
+  const headerWidth = wide ? 128 : 76;
   const scrollerRef = useRef<HTMLDivElement>(null);
   const { width, from, to } = useScrollerMetrics(scrollerRef, headerWidth);
   useZoom(scrollerRef, headerWidth);
@@ -50,7 +55,7 @@ export function TimelinePanel(props: PanelProps) {
 
   return (
     <PanelFrame id="timeline" title={t.timeline.title} {...props} titleHidden>
-      <TimelineToolbar viewportWidth={width} />
+      {!compact && <TimelineToolbar viewportWidth={width} />}
       <TimelineViewContext value={{ scrollerRef, headerWidth, visible: { from, to } }}>
         <ContextMenu>
           <ContextMenuTrigger asChild>
@@ -91,7 +96,7 @@ export function TimelinePanel(props: PanelProps) {
               <div className="relative min-h-full" style={{ width: headerWidth + contentWidth }}>
                 <div className="sticky top-0 z-15 flex h-6">
                   <div
-                    className="sticky left-0 z-20 shrink-0 border-r border-well bg-panel"
+                    className="sticky left-0 z-20 shrink-0 bg-panel"
                     style={{ width: headerWidth }}
                   />
                   <Ruler />

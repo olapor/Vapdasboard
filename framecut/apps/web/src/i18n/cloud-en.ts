@@ -173,58 +173,57 @@ export const cloudEn: typeof cloudEs = {
   },
   landing: {
     link: 'What is FRAMECUT',
-    title: 'Edit video in your browser, with your files on your device',
+    title: 'Edit video without installing anything',
     intro:
-      'FRAMECUT is a multitrack editor that runs in a tab. It reads, composes and exports on your own machine: you don’t have to upload your videos anywhere to work with them.',
+      'Open a tab, drop in your videos and cut them together. They stay on your device: nothing to upload.',
     start: 'Start editing',
-    startNote: 'Free, no account.',
+    startNote: 'Free, no account, no watermark.',
     open: 'Open the editor',
-    capture: 'Screenshot of the app',
     editorAlt:
       'The editor with a project open: files on the left, the picture in the centre, text settings on the right, and the timeline with video, text and sound below.',
     exportAlt: 'The export window, with the video’s resolution, quality and estimated size.',
     phoneAlt: 'The same editor on a phone, with the picture at the top and the timeline below.',
     edit: {
-      title: 'Frame-accurate editing',
+      title: 'What you can make today',
       items: [
         {
-          name: 'Cut and move',
-          body: 'Split, trim and arrange clips on several tracks, with snapping and keyboard shortcuts.',
+          name: 'Captions that write themselves',
+          body: 'Press a button, wait a moment and pick a style: karaoke, neon, comic…',
         },
         {
-          name: 'Text',
-          body: 'Titles and subtitles with typeface, size, colour, alignment and a background box.',
+          name: 'Ready-made templates',
+          body: 'Drop your videos into the slots: music, titles and cuts are already there.',
         },
         {
-          name: 'Transitions',
-          body: 'Dissolve, dip to black, wipe and slide, for as long as you choose.',
+          name: 'Transitions and effects',
+          body: 'See them moving before you tap. Apply one, or do every cut at once.',
         },
         {
-          name: 'Colour and effects',
-          body: 'Exposure, contrast, saturation, temperature and tint. Blur, vignette, grain and black and white.',
+          name: 'Music and sounds',
+          body: 'Listen, tap + and it’s in your video. Or record your voice on top.',
         },
         {
-          name: 'Motion',
-          body: 'Animate position, scale, rotation, opacity and volume with keyframes, straight or with a smooth curve.',
+          name: 'Speed curves',
+          body: 'Speed up, slow down at the key moment, carry on. By eye or to the millimetre.',
         },
         {
-          name: 'Sound',
-          body: 'Volume per clip, fade in and out, and crossfades between clips.',
+          name: 'When you want more',
+          body: 'Multiple tracks, keyframes, colour curves, chroma key and keyboard shortcuts.',
         },
       ],
     },
     export: {
-      title: 'Export to MP4 without a server',
+      title: 'From screen to file, nothing uploaded',
       points: [
-        'H.264 video with AAC sound, created on your machine.',
+        'MP4 ready for any platform, or an animated GIF.',
         'Choose resolution and quality, and see the approximate size before you start.',
         'You can keep editing while it exports.',
       ],
     },
     device: {
-      title: 'On your computer, tablet and phone',
+      title: 'On your phone too, properly',
       points: [
-        'The layout changes with the screen; the tools are the same.',
+        'The timeline always in view and the tools within thumb’s reach.',
         'You can install it and, once opened, it also works offline.',
         'Every change is saved in your browser. With “Save backup” you take the project and its videos with you in one file.',
       ],
@@ -246,6 +245,6 @@ export const cloudEn: typeof cloudEs = {
       create: 'Create account',
       plans: 'See plans',
     },
-    closing: 'Open it and try it with a video of your own.',
+    closing: 'Your first video is one tap away.',
   },
 };

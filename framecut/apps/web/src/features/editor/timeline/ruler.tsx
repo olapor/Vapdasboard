@@ -1,5 +1,6 @@
 import type { PointerEvent } from 'react';
-import { formatTimecode } from '@framecut/core';
+import { FLICKS_PER_SECOND, formatTimecode } from '@framecut/core';
+import { formatDuration } from '../media/format';
 import { useDocument, useEditor, useSession } from '../session/session-context';
 import { timeToX, xToTime } from './geometry';
 import { rulerStep } from './scale';
@@ -43,10 +44,14 @@ export function Ruler() {
         return (
           <span
             key={time}
-            className="absolute bottom-0 h-2/3 border-l border-control pl-1 leading-none"
+            className="absolute bottom-0 h-1/2 border-l border-control pl-1.5 text-[0.6875rem] leading-none"
             style={{ left: timeToX(time, zoom) }}
           >
-            {formatTimecode(time, frameRate)}
+            {time % FLICKS_PER_SECOND === 0
+              ? time === 0
+                ? '0:00'
+                : formatDuration(time)
+              : formatTimecode(time, frameRate)}
           </span>
         );
       })}
@@ -54,7 +59,7 @@ export function Ruler() {
         <span
           key={`marker-${time}`}
           data-marker
-          className="absolute top-1 size-2 -translate-x-1/2 rotate-45 rounded-[1px] bg-ink"
+          className="absolute top-1 size-2 -translate-x-1/2 rotate-45 rounded-[1px] bg-edge"
           style={{ left: timeToX(time, zoom) }}
         />
       ))}

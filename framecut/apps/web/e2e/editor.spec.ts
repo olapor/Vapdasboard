@@ -6,8 +6,7 @@ test('los ajustes se aplican, se deshacen, se rehacen y se guardan', async ({ pa
   await openInspector(page);
   await expectAccessible(page);
 
-  await page.getByLabel('Formato').selectOption({ label: 'Cuadrado (1:1)' });
-  await expect(page.getByLabel('Ancho (px)')).toHaveValue('1080');
+  await page.getByRole('button', { name: 'Cuadrado 1:1' }).click();
   await expect(page.getByRole('img', { name: /1080 por 1080/ })).toBeVisible();
 
   await page.getByLabel('Fotogramas por segundo').selectOption({ label: '29,97 fps' });
@@ -19,13 +18,17 @@ test('los ajustes se aplican, se deshacen, se rehacen y se guardan', async ({ pa
   await saved(page);
   await page.reload();
   await openInspector(page);
-  await expect(page.getByLabel('Formato')).toHaveValue('square');
+  await expect(page.getByRole('button', { name: 'Cuadrado 1:1' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
   await expect(page.getByLabel('Fotogramas por segundo')).toHaveValue('30000/1001');
 });
 
 test('rechaza dimensiones que H.264 no admite', async ({ page }) => {
   await createProject(page, 'Dimensiones');
   await openInspector(page);
+  await page.getByRole('button', { name: 'Personalizado' }).click();
   const width = page.getByLabel('Ancho (px)');
   await width.fill('1921');
   await width.press('Enter');
@@ -35,7 +38,10 @@ test('rechaza dimensiones que H.264 no admite', async ({ page }) => {
   await expect(width).toHaveValue('1920');
   await width.fill('2048');
   await width.press('Enter');
-  await expect(page.getByLabel('Formato')).toHaveValue('custom');
+  await expect(page.getByRole('button', { name: 'Personalizado' })).toHaveAttribute(
+    'aria-pressed',
+    'true',
+  );
 });
 
 test('elegir un color es un solo paso del historial', async ({ page }) => {
@@ -119,9 +125,7 @@ test.describe('escritorio', () => {
     await expect(page.locator(panel('timeline'))).toBeHidden();
     await expect.poll(async () => Math.abs((await width()) - resized)).toBeLessThan(3);
 
-    await page.getByRole('button', { name: 'Paneles' }).click();
-    await expectAccessible(page);
-    await page.getByRole('menuitem', { name: 'Restablecer distribución' }).click();
+    await handle.dblclick();
     await expect(page.locator(panel('timeline'))).toBeVisible();
     await expect.poll(async () => Math.abs((await width()) - initial)).toBeLessThan(3);
   });
@@ -157,10 +161,13 @@ test.describe('escritorio', () => {
 
   test('Ctrl+Z dentro de un campo deshace texto, no el proyecto', async ({ page }) => {
     await createProject(page, 'Campo');
-    await page.getByLabel('Formato').selectOption({ label: 'Cuadrado (1:1)' });
+    await page.getByRole('button', { name: 'Cuadrado 1:1' }).click();
     await page.getByLabel('Nombre del proyecto').pressSequentially('abc');
     await page.keyboard.press('Control+z');
-    await expect(page.getByLabel('Formato')).toHaveValue('square');
+    await expect(page.getByRole('button', { name: 'Cuadrado 1:1' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
   });
 });
 
@@ -170,7 +177,7 @@ test('móvil: las pestañas cambian de panel', async ({ page }, info) => {
   await expect(page.locator('[data-editor-panel="monitor"]')).toBeVisible();
   for (const [tab, id] of [
     ['Timeline', 'timeline'],
-    ['Inspector', 'inspector'],
+    ['Editar', 'inspector'],
     ['Medios', 'media'],
   ] as const) {
     await page.getByRole('tab', { name: tab }).tap();

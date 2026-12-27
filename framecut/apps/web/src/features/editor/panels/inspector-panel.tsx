@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import {
   dimensionSchema,
   findClip,
@@ -7,10 +8,13 @@ import {
   parseFrameRateKey,
 } from '@framecut/core';
 import { FORMATS, frameRateOptions } from '@/features/projects/formats';
+import type { Format } from '@/features/projects/formats';
 import { useLocale, useMessages } from '@/i18n';
 import { ColorInput } from '@/ui/color-input';
 import { CommitInput } from '@/ui/commit-input';
+import { cx } from '@/ui/cx';
 import { Field } from '@/ui/field';
+import { SlidersHorizontal } from '@/ui/icons';
 import { TransitionInspector } from '../inspector/transition-inspector';
 import { AssetInspector } from '../media/asset-inspector';
 import { useDocument, useEditor, useSession } from '../session/session-context';
@@ -21,8 +25,8 @@ import type { PanelProps } from './panel-frame';
 export function InspectorPanel(props: PanelProps) {
   const t = useMessages();
   return (
-    <PanelFrame id="inspector" title={t.inspector.title} {...props}>
-      <div className="min-h-0 grow overflow-y-auto p-3">
+    <PanelFrame id="inspector" title={t.inspector.title} titleHidden {...props}>
+      <div className="min-h-0 grow overflow-y-auto p-4">
         <SelectionInspector />
       </div>
     </PanelFrame>
@@ -71,7 +75,7 @@ function SelectionInspector() {
   }
   return (
     <>
-      <h3 className="mb-3 text-base font-semibold">{t.inspector.projectSettings}</h3>
+      <h3 className="mb-4 font-wide text-lg">{t.inspector.projectSettings}</h3>
       <ProjectSettingsForm />
     </>
   );
@@ -83,6 +87,8 @@ function ProjectSettingsForm() {
   const session = useSession();
   const settings = useDocument((document) => document.settings);
   const format = FORMATS.find((f) => f.width === settings.width && f.height === settings.height);
+  const [other, setOther] = useState(false);
+  const custom = other || !format;
 
   const commitDimension = (key: 'width' | 'height') => (text: string) => {
     const value = dimensionSchema.safeParse(Number(text));
@@ -95,52 +101,56 @@ function ProjectSettingsForm() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Field label={t.form.format}>
-        {(id) => (
-          <select
-            id={id}
-            className="field"
-            value={format?.id ?? 'custom'}
-            onChange={(event) => {
-              const next = FORMATS.find((f) => f.id === event.target.value);
-              if (!next) return;
-              const { width, height } = next;
+      <div role="group" aria-label={t.form.format} className="grid grid-cols-3 gap-2">
+        {FORMATS.map((option) => (
+          <FormatButton
+            key={option.id}
+            format={option}
+            name={t.formats[option.id]}
+            pressed={!custom && option === format}
+            onClick={() => {
+              const { width, height } = option;
+              setOther(false);
               session.execute({ type: 'project.updateSettings', payload: { width, height } });
             }}
-          >
-            {!format && <option value="custom">{t.formats.custom}</option>}
-            {FORMATS.map((f) => (
-              <option key={f.id} value={f.id}>
-                {t.formats[f.id]} ({f.ratio})
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
-      <div className="grid grid-cols-2 items-start gap-3">
-        <Field label={t.inspector.width}>
-          {(id) => (
-            <CommitInput
-              id={id}
-              className="field tabular-nums"
-              inputMode="numeric"
-              value={String(settings.width)}
-              onCommit={commitDimension('width')}
-            />
-          )}
-        </Field>
-        <Field label={t.inspector.height}>
-          {(id) => (
-            <CommitInput
-              id={id}
-              className="field tabular-nums"
-              inputMode="numeric"
-              value={String(settings.height)}
-              onCommit={commitDimension('height')}
-            />
-          )}
-        </Field>
+          />
+        ))}
+        <button
+          type="button"
+          aria-pressed={custom}
+          onClick={() => setOther(true)}
+          className={cx(FORMAT_BUTTON, custom ? 'bg-ink text-well' : 'bg-raised text-ink')}
+        >
+          <SlidersHorizontal className="size-6" aria-hidden="true" />
+          <span className="text-xs font-semibold">{t.formats.custom}</span>
+        </button>
       </div>
+      {custom && (
+        <div className="grid grid-cols-2 items-start gap-3">
+          <Field label={t.inspector.width}>
+            {(id) => (
+              <CommitInput
+                id={id}
+                className="field tabular-nums"
+                inputMode="numeric"
+                value={String(settings.width)}
+                onCommit={commitDimension('width')}
+              />
+            )}
+          </Field>
+          <Field label={t.inspector.height}>
+            {(id) => (
+              <CommitInput
+                id={id}
+                className="field tabular-nums"
+                inputMode="numeric"
+                value={String(settings.height)}
+                onCommit={commitDimension('height')}
+              />
+            )}
+          </Field>
+        </div>
+      )}
       <Field label={t.form.frameRate}>
         {(id) => (
           <select
@@ -178,5 +188,39 @@ function ProjectSettingsForm() {
         )}
       </Field>
     </div>
+  );
+}
+
+const FORMAT_BUTTON =
+  'flex h-24 flex-col items-center justify-end gap-1.5 rounded-ctl pb-2 transition hover:brightness-125 active:scale-95';
+
+interface FormatButtonProps {
+  format: Format;
+  name: string;
+  pressed: boolean;
+  onClick: () => void;
+}
+
+/** La forma dice el formato antes que el número. */
+function FormatButton({ format, name, pressed, onClick }: FormatButtonProps) {
+  const { ratio, width, height } = format;
+  return (
+    <button
+      type="button"
+      title={`${width} × ${height}`}
+      aria-pressed={pressed}
+      onClick={onClick}
+      className={cx(FORMAT_BUTTON, pressed ? 'bg-ink text-well' : 'bg-raised text-ink')}
+    >
+      <span className="grid h-9 place-items-center">
+        <span
+          className="rounded-[3px] border-2 border-current"
+          style={{ aspectRatio: `${width} / ${height}`, [width > height ? 'width' : 'height']: 34 }}
+        />
+      </span>
+      <span className="text-center text-xs leading-tight font-semibold">
+        {name} <span className="font-medium tabular-nums opacity-75">{ratio}</span>
+      </span>
+    </button>
   );
 }

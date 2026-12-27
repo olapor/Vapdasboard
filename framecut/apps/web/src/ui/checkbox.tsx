@@ -6,10 +6,10 @@ interface CheckboxProps {
 
 export function Checkbox({ label, checked, onChange }: CheckboxProps) {
   return (
-    <label className="flex min-h-8 items-center gap-2 pointer-coarse:min-h-11">
+    <label className="flex min-h-8 cursor-pointer items-center gap-2.5 pointer-coarse:min-h-11">
       <input
         type="checkbox"
-        className="size-4 accent-edge pointer-coarse:size-5"
+        className="switch"
         checked={checked}
         onChange={(event) => onChange(event.target.checked)}
       />

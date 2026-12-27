@@ -1,4 +1,4 @@
-import { FlipHorizontal2, FlipVertical2 } from 'lucide-react';
+import { FlipHorizontal2, FlipVertical2 } from '@/ui/icons';
 import { framingSchema, MAX_CROP, neutralFraming } from '@framecut/core';
 import type { Crop, Framing, MediaClip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';

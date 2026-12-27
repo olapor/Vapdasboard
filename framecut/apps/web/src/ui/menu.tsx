@@ -2,7 +2,7 @@
 
 import type { ComponentProps } from 'react';
 import { ContextMenu as Primitive, DropdownMenu } from 'radix-ui';
-import { Check } from 'lucide-react';
+import { Check } from '@/ui/icons';
 import { cx } from './cx';
 
 /** No modal: el resto de la página sigue siendo accesible y se cierra al pulsar fuera. */

@@ -1,4 +1,4 @@
-import { Pipette } from 'lucide-react';
+import { Pipette } from '@/ui/icons';
 import { DEFAULT_CHROMA, findClip } from '@framecut/core';
 import type { ChromaKey, MediaClip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';

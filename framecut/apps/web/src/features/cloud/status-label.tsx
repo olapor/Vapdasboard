@@ -7,14 +7,14 @@ import {
   CloudDownload,
   CloudUpload,
   LoaderCircle,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
+} from '@/ui/icons';
+import type { Icon } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import type { Messages } from '@/i18n/es';
 import { cx } from '@/ui/cx';
 import type { CloudStatus } from './sync';
 
-const ICONS: Record<CloudStatus['kind'], LucideIcon> = {
+const ICONS: Record<CloudStatus['kind'], Icon> = {
   local: Cloud,
   synced: CloudCheck,
   pending: CloudUpload,

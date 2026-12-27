@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@/ui/icons';
 import { assetNameSchema, MAX_ASSET_NAME_LENGTH } from '@framecut/core';
 import type { Asset } from '@framecut/core';
 import { formatFrameRateValue } from '@/features/projects/formats';
@@ -36,7 +36,7 @@ export function AssetInspector({ asset }: { asset: Asset }) {
 
   return (
     <>
-      <h3 className="mb-3 text-base font-semibold wrap-anywhere">{asset.name}</h3>
+      <h3 className="mb-3 font-wide text-lg wrap-anywhere">{asset.name}</h3>
       <div className="mb-4">
         <Field label={t.form.name}>
           {(id) => (

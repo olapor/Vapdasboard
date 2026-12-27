@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Mic, Pause, Play, Plus } from 'lucide-react';
+import { Mic, Pause, Play, Plus } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { cx } from '@/ui/cx';
@@ -131,7 +131,7 @@ function SoundRow({
             playing ? 'bg-edge text-on-edge' : 'bg-clip-audio text-track-audio',
           )}
         >
-          <Icon className="size-3.5 fill-current" aria-hidden="true" />
+          <Icon className="size-3.5" weight="fill" aria-hidden="true" />
         </span>
         <span className="sr-only">{playing ? labels.stop : labels.listen}</span>
         <span className="min-w-0">

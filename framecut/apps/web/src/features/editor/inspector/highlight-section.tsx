@@ -1,6 +1,7 @@
 import { textHighlightSchema } from '@framecut/core';
 import type { TextClip, TextHighlight, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';
+import { Choices } from '@/ui/choices';
 import { ColorInput } from '@/ui/color-input';
 import { Field } from '@/ui/field';
 import { useSession } from '../session/session-context';
@@ -21,26 +22,17 @@ export function HighlightSection({ clip, track }: { clip: TextClip; track: Track
     );
   return (
     <Section id="highlight" locked={track.locked} onReset={highlight ? () => set(null) : undefined}>
-      <Field label={t.text.highlight.type}>
-        {(id) => (
-          <select
-            id={id}
-            className="field"
-            value={highlight?.type ?? ''}
-            onChange={(event) => {
-              const type = TYPES.find((name) => name === event.target.value);
-              set(type ? { type, color: highlight?.color ?? INITIAL_COLOR } : null);
-            }}
-          >
-            <option value="">{t.text.highlight.none}</option>
-            {TYPES.map((type) => (
-              <option key={type} value={type}>
-                {t.text.highlight.types[type]}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <Choices
+        label={t.text.highlight.type}
+        value={highlight?.type ?? 'none'}
+        options={[
+          { value: 'none', label: t.text.highlight.none },
+          ...TYPES.map((type) => ({ value: type, label: t.text.highlight.types[type] })),
+        ]}
+        onChange={(type) =>
+          set(type === 'none' ? null : { type, color: highlight?.color ?? INITIAL_COLOR })
+        }
+      />
       {highlight && (
         <Field label={t.text.highlight.color}>
           {(id) => (

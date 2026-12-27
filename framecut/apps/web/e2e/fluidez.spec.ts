@@ -63,7 +63,7 @@ for (const scene of ['reducida', 'mezclada'] as const) {
       });
     }
     await control(page, 'Reproducir').click();
-    await expect.poll(() => timecode(page).textContent()).not.toBe('00:00:00:00');
+    await expect.poll(() => timecode(page).inputValue()).not.toBe('00:00:00:00');
     await page.waitForTimeout(5000);
     const lists = await Promise.all(
       page

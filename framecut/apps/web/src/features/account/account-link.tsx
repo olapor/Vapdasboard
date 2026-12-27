@@ -1,6 +1,6 @@
 'use client';
 
-import { CircleUserRound } from 'lucide-react';
+import { CircleUserRound } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import { ButtonLink } from '@/ui/button';
 import { useAccountSession } from './session-store';

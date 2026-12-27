@@ -37,7 +37,7 @@ export async function PlanCard({ plan, prices, current, action }: PlanCardProps)
   return (
     <li className="flex flex-col gap-4 rounded-box bg-panel p-5">
       <div className="flex items-baseline justify-between gap-2">
-        <h2 className="text-lg font-semibold font-wide">{name}</h2>
+        <h2 className="font-wide text-lg font-semibold">{name}</h2>
         {current && <p className="text-edge">{t.current}</p>}
       </div>
       {plan.id === 'free' && <p className="text-xl font-semibold">{t.free}</p>}

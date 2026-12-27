@@ -48,23 +48,11 @@ export function ValueRow({
     return undefined;
   };
   return (
-    <div>
-      <div className="flex flex-wrap items-center justify-between gap-x-2">
-        <label htmlFor={id} className="min-w-0 text-muted">
-          {label}
-        </label>
-        <CommitInput
-          id={id}
-          className="field h-7 w-17 shrink-0 px-1.5 text-right tabular-nums disabled:opacity-50 pointer-coarse:h-11"
-          inputMode="decimal"
-          autoComplete="off"
-          disabled={disabled}
-          value={String(rounded(value))}
-          onCommit={commitText}
-          errorClassName="w-full"
-        />
-      </div>
-      <div className="flex items-center gap-1">
+    <div className="flex flex-wrap items-center gap-x-2.5">
+      <label htmlFor={id} className="w-22 shrink-0 text-[0.8125rem] leading-tight text-muted">
+        {label}
+      </label>
+      <div className="flex min-w-14 grow basis-0">
         <Slider
           aria-label={label}
           value={value}
@@ -75,8 +63,18 @@ export function ValueRow({
           onInput={onChange}
           onCommit={onCommit}
         />
-        {children}
       </div>
+      <CommitInput
+        id={id}
+        className="h-7 w-13 shrink-0 rounded-[6px] border border-transparent bg-raised px-1.5 text-right tabular-nums transition-colors hover:border-control focus:border-control disabled:opacity-50 aria-invalid:border-danger pointer-coarse:h-11 pointer-coarse:w-15 pointer-coarse:text-base"
+        inputMode="decimal"
+        autoComplete="off"
+        disabled={disabled}
+        value={String(rounded(value))}
+        onCommit={commitText}
+        errorClassName="order-last w-full"
+      />
+      {children}
     </div>
   );
 }

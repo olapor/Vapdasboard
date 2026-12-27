@@ -1,5 +1,5 @@
 import { memo, useEffect, useRef } from 'react';
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@/ui/icons';
 import { clipEnd, formatTimecode, MAX_TEXT_LENGTH, parseTimecode } from '@framecut/core';
 import type { FrameRate, TextClip } from '@framecut/core';
 import { useMessages } from '@/i18n';
@@ -46,7 +46,7 @@ export const CaptionRow = memo(function CaptionRow({
     <div className="min-w-0">
       <CommitInput
         aria-label={t.captions[edge === 'start' ? 'from' : 'to'](number)}
-        className="field h-7 w-26 px-1.5 text-xs tabular-nums pointer-coarse:h-11 pointer-coarse:w-30"
+        className="h-7 w-22 rounded-[6px] bg-transparent px-1.5 text-xs text-muted tabular-nums hover:bg-hover hover:text-ink focus:bg-hover focus:text-ink aria-invalid:text-danger pointer-coarse:h-11 pointer-coarse:w-30"
         value={formatTimecode(edge === 'start' ? clip.start : clipEnd(clip), frameRate)}
         onCommit={commitTime(edge)}
       />
@@ -59,8 +59,8 @@ export const CaptionRow = memo(function CaptionRow({
       aria-current={current ? 'time' : undefined}
       className={cx(
         // Lo que queda fuera de la vista no se maqueta hasta que hace falta.
-        'flex flex-col gap-1.5 border-l-2 py-2 pr-2 pl-2.5 [contain-intrinsic-size:auto_5.5rem] [content-visibility:auto]',
-        current ? 'border-edge' : 'border-transparent',
+        'flex flex-col gap-1.5 border-l-3 py-2 pr-3 pl-3 [contain-intrinsic-size:auto_5.5rem] [content-visibility:auto]',
+        current ? 'border-track-text' : 'border-transparent',
         selected && 'bg-raised',
       )}
       onFocus={() => {

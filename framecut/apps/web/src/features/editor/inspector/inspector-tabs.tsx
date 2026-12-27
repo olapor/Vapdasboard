@@ -1,33 +1,13 @@
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import {
-  Gauge,
-  LayoutList,
-  Palette,
-  SlidersHorizontal,
-  Sparkles,
-  Type,
-  Volume2,
-  Wand,
-} from 'lucide-react';
-import type { LucideIcon } from 'lucide-react';
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
 
-const ICONS = {
-  text: Type,
-  basic: SlidersHorizontal,
-  color: Palette,
-  effects: Sparkles,
-  animation: Wand,
-  audio: Volume2,
-  speed: Gauge,
-  all: LayoutList,
-} satisfies Record<string, LucideIcon>;
+const GROUPS = ['text', 'basic', 'color', 'effects', 'animation', 'audio', 'speed', 'all'] as const;
 
-type GroupId = keyof typeof ICONS;
+type GroupId = (typeof GROUPS)[number];
 
 /**
  * Lo elegido para cada tipo de clip, que se distingue por su primer grupo. Se recuerda entre sesiones:
@@ -45,28 +25,22 @@ export function InspectorTabs({
 }) {
   const t = useMessages();
   const name = useId();
-  const available = (Object.keys(ICONS) as GroupId[]).filter((id) => id === 'all' || groups[id]);
+  const available = GROUPS.filter((id) => id === 'all' || groups[id]);
   const [first = 'all'] = available;
   const chosen = useChosen((state) => state[first]);
   const group = chosen && available.includes(chosen) ? chosen : first;
   return (
     <>
-      <div
-        role="radiogroup"
-        aria-label={t.clip.groups}
-        className={cx(
-          'mb-3 grid rounded-ctl bg-well p-1',
-          available.length === 6 ? 'grid-cols-3 gap-1' : 'auto-cols-fr grid-flow-col',
-        )}
-      >
+      <div role="radiogroup" aria-label={t.clip.groups} className="mb-4 flex flex-wrap gap-1.5">
         {available.map((id) => {
-          const Icon = ICONS[id];
           return (
             <label
               key={id}
               className={cx(
-                'has-focus-visible:outline-focus flex min-h-12 cursor-pointer flex-col items-center justify-center gap-1 rounded-ctl text-xs font-medium has-focus-visible:outline-2',
-                id === group ? 'bg-hover text-edge' : 'text-muted hover:text-ink',
+                'flex h-8 cursor-pointer items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition-colors has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-edge pointer-coarse:h-11 pointer-coarse:px-4',
+                id === group
+                  ? 'bg-ink text-well'
+                  : 'bg-raised text-muted hover:bg-hover hover:text-ink',
               )}
             >
               <input
@@ -77,7 +51,6 @@ export function InspectorTabs({
                 onChange={() => useChosen.setState({ [first]: id })}
                 className="sr-only"
               />
-              <Icon className="size-4" aria-hidden="true" />
               {t.clip.group[id]}
             </label>
           );

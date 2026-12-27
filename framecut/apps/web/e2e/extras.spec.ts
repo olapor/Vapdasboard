@@ -1,5 +1,13 @@
 import { expect, test } from '@playwright/test';
-import { createProject, expectAccessible, fixture, openTab, saved } from './helpers';
+import {
+  choose,
+  chosen,
+  createProject,
+  expectAccessible,
+  fixture,
+  openTab,
+  saved,
+} from './helpers';
 
 test('los marcadores se ponen, se recorren y se guardan', async ({ page, isMobile }) => {
   await createProject(page, 'Marcas');
@@ -39,17 +47,17 @@ test('una foto se acerca despacio con un toque y vuelve a quedarse quieta', asyn
   await openTab(page, 'Timeline');
   await page.locator('[data-clip-id]').click();
   await openTab(page, 'Efectos');
-  const zoom = page.getByLabel('Zoom lento');
-  await expect(zoom).toHaveValue('');
-  await zoom.selectOption('Alejar');
-  await expect(zoom).toHaveValue('further');
-  await zoom.selectOption('Acercar');
-  await expect(zoom).toHaveValue('closer');
+  const zoom = chosen(page, 'Zoom lento');
+  await expect(zoom).toHaveText('Quieto');
+  await choose(page, 'Zoom lento', 'Alejar');
+  await expect(zoom).toHaveText('Alejar');
+  await choose(page, 'Zoom lento', 'Acercar');
+  await expect(zoom).toHaveText('Acercar');
   await expectAccessible(page);
-  await zoom.selectOption('Quieto');
-  await expect(zoom).toHaveValue('');
+  await choose(page, 'Zoom lento', 'Quieto');
+  await expect(zoom).toHaveText('Quieto');
   await page.getByRole('button', { name: /^Deshacer/ }).click();
-  await expect(zoom).toHaveValue('closer');
+  await expect(zoom).toHaveText('Acercar');
 });
 
 test('un montaje horizontal se adapta a vertical de una vez', async ({ page }) => {

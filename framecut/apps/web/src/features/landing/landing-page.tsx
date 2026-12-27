@@ -5,40 +5,59 @@ import { LanguageSelect } from '@/i18n/language-select';
 import { cloudFeatures } from '@/server/cloud';
 import { ButtonLink } from '@/ui/button';
 import { cx } from '@/ui/cx';
+import {
+  AudioLines,
+  Blend,
+  Captions,
+  Check,
+  Clapperboard,
+  Gauge,
+  SlidersHorizontal,
+} from '@/ui/icons';
 import { Logo } from '@/ui/logo';
 import { Screenshot } from './screenshot';
 
-const heading = 'text-2xl font-semibold text-balance font-wide sm:text-3xl';
+const heading = 'font-wide text-3xl leading-tight text-balance sm:text-5xl';
 
-/** Los códigos ámbar del borde de la película, que el montador usaba para localizar cada corte. */
-function EdgeCode({ children }: { children: ReactNode }) {
-  return <p className="text-xs font-medium tracking-wide text-edge tabular-nums">{children}</p>;
-}
+/** Cada función lleva el color que tiene en el editor. */
+const LOOKS = [
+  { icon: Captions, tone: 'bg-track-text text-on-text-clip' },
+  { icon: Clapperboard, tone: 'bg-track-video text-[#04142e]' },
+  { icon: Blend, tone: 'bg-cutting text-[#03262c]' },
+  { icon: AudioLines, tone: 'bg-track-audio text-[#032417]' },
+  { icon: Gauge, tone: 'bg-look text-[#1a0a3d]' },
+  { icon: SlidersHorizontal, tone: 'bg-raised text-ink' },
+];
 
 interface RowProps {
-  code: string;
   title: string;
   points: readonly string[];
   image: ReactNode;
   flip?: boolean;
 }
 
-function Row({ code, title, points, image, flip }: RowProps) {
+function Row({ title, points, image, flip }: RowProps) {
   return (
     <section className="grid items-center gap-8 lg:grid-cols-12 lg:gap-12">
       <div className={cx('lg:col-span-5', flip && 'lg:order-2')}>
-        <EdgeCode>{code}</EdgeCode>
-        <h2 className={cx(heading, 'mt-2')}>{title}</h2>
-        <ul className="mt-5 flex flex-col gap-3 text-base text-muted">
-          {points.map((point) => (
-            <li key={point} className="border-l-2 border-line pl-4">
-              {point}
-            </li>
-          ))}
-        </ul>
+        <h2 className={heading}>{title}</h2>
+        <Points items={points} />
       </div>
       <div className="lg:col-span-7">{image}</div>
     </section>
+  );
+}
+
+function Points({ items }: { items: readonly string[] }) {
+  return (
+    <ul className="mt-6 flex flex-col gap-3 text-base text-muted">
+      {items.map((item) => (
+        <li key={item} className="flex gap-3">
+          <Check className="mt-0.5 size-5 shrink-0 text-edge" aria-hidden="true" />
+          {item}
+        </li>
+      ))}
+    </ul>
   );
 }
 
@@ -59,7 +78,7 @@ export async function LandingPage() {
 
       <main className="flex flex-col gap-20 pt-10 pb-20 sm:gap-28 sm:pt-16">
         <section>
-          <h1 className="max-w-4xl text-4xl leading-[1.05] font-bold tracking-tight text-balance font-wide sm:text-6xl">
+          <h1 className="max-w-4xl font-wide text-4xl leading-[1.05] font-bold tracking-tight text-balance sm:text-6xl">
             {t.title}
           </h1>
           <p className="mt-6 max-w-2xl text-lg text-pretty text-muted">{t.intro}</p>
@@ -78,25 +97,26 @@ export async function LandingPage() {
               sizes="(min-width: 80rem) 76rem, 100vw"
               priority
             />
-            <figcaption className="mt-2 text-xs font-medium text-edge">{t.capture}</figcaption>
           </figure>
         </section>
 
         <section>
-          <EdgeCode>01</EdgeCode>
-          <h2 className={cx(heading, 'mt-2')}>{t.edit.title}</h2>
-          <dl className="mt-8 grid gap-x-10 gap-y-8 sm:grid-cols-2 lg:grid-cols-3">
-            {t.edit.items.map(({ name, body }) => (
-              <div key={name} className="border-t border-line pt-4">
-                <dt className="text-base font-semibold">{name}</dt>
-                <dd className="mt-1.5 text-base text-muted">{body}</dd>
-              </div>
-            ))}
-          </dl>
+          <h2 className={heading}>{t.edit.title}</h2>
+          <ul className="mt-8 grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {t.edit.items.map(({ name, body }, index) => {
+              const { icon: Icon = Check, tone = '' } = LOOKS[index] ?? {};
+              return (
+                <li key={name} className={cx('flex flex-col rounded-box p-5 sm:p-6', tone)}>
+                  <Icon className="size-9" weight="fill" aria-hidden="true" />
+                  <h3 className="mt-10 text-lg leading-tight font-bold">{name}</h3>
+                  <p className="mt-2 text-base leading-snug font-medium">{body}</p>
+                </li>
+              );
+            })}
+          </ul>
         </section>
 
         <Row
-          code="02"
           {...t.export}
           image={
             <Screenshot
@@ -110,7 +130,6 @@ export async function LandingPage() {
         />
 
         <Row
-          code="03"
           {...t.device}
           flip
           image={
@@ -127,20 +146,12 @@ export async function LandingPage() {
 
         <section className="grid gap-10 lg:grid-cols-2">
           <div>
-            <EdgeCode>04</EdgeCode>
-            <h2 className={cx(heading, 'mt-2')}>{t.needs.title}</h2>
-            <ul className="mt-5 flex flex-col gap-3 text-base text-muted">
-              {t.needs.points.map((point) => (
-                <li key={point} className="border-l-2 border-line pl-4">
-                  {point}
-                </li>
-              ))}
-            </ul>
+            <h2 className={heading}>{t.needs.title}</h2>
+            <Points items={t.needs.points} />
           </div>
           {cloud.accounts && (
             <div>
-              <EdgeCode>05</EdgeCode>
-              <h2 className={cx(heading, 'mt-2')}>{t.account.title}</h2>
+              <h2 className={heading}>{t.account.title}</h2>
               <p className="mt-5 text-base text-muted">
                 {cloud.projects ? t.account.withCloud : t.account.body}
               </p>
@@ -167,7 +178,7 @@ export async function LandingPage() {
       </main>
 
       <footer className="flex flex-wrap justify-between gap-4 border-t border-line py-6 text-muted">
-        <span>FRAMECUT</span>
+        <span>framecut</span>
         <Link href="/" className="rounded-ctl hover:text-ink">
           {t.open}
         </Link>

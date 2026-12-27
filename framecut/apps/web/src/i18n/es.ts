@@ -25,6 +25,16 @@ export const es = {
     outdatedBody: 'La página se actualiza sola. Después, repite el último paso.',
   },
 
+  colors: {
+    white: 'Blanco',
+    black: 'Negro',
+    yellow: 'Amarillo',
+    red: 'Rojo',
+    pink: 'Rosa',
+    blue: 'Azul',
+    green: 'Verde',
+  },
+
   formats: {
     hd: 'Horizontal HD',
     uhd: 'Horizontal 4K',
@@ -35,14 +45,24 @@ export const es = {
   },
 
   projects: {
+    templateParts: (videos: number, seconds: number) => `${videos} vídeos · ${seconds} s`,
+    hero: '¿Qué vas a montar?',
+    heroBody: 'Toca un formato y empieza. Sin cuenta, sin marcas de agua.',
+    quick: 'Empezar con un formato',
+    quickNames: {
+      vertical: ['Vertical', 'TikTok, Reels y Shorts'],
+      hd: ['Horizontal', 'YouTube y pantallas'],
+      square: ['Cuadrado', 'Publicaciones'],
+      portrait: ['Retrato', 'Muro de Instagram'],
+    },
+    templates: 'O parte de algo ya montado',
+    templatesBody: 'Pon tus vídeos en los huecos y listo.',
+    yours: 'Tus proyectos',
     title: 'Proyectos',
     create: 'Nuevo proyecto',
     loading: 'Cargando proyectos…',
     storageBlocked:
       'Este navegador no permite acceder a su almacenamiento, así que no se pueden mostrar ni guardar proyectos. Suele ocurrir en ventanas privadas.',
-    emptyTitle: 'Crea tu primer proyecto',
-    emptyBody:
-      'Elige el formato y los fotogramas por segundo. Podrás cambiarlos después desde el editor.',
     localOnly:
       'Los proyectos se guardan solo en este dispositivo. Guarda una copia para no perderlos o pasarlos a otro.',
     modified: 'Modificado el',
@@ -97,6 +117,7 @@ export const es = {
   },
 
   editor: {
+    sheetDone: 'Listo',
     title: 'Editor',
     opening: 'Abriendo proyecto…',
     backToProjects: 'Volver a Proyectos',
@@ -178,7 +199,6 @@ export const es = {
       'tracks.update': 'cambiar pista',
     },
     panels: 'Paneles',
-    resetLayout: 'Restablecer distribución',
     resize: {
       timeline: 'Cambiar alto de la timeline',
       media: 'Cambiar ancho de Medios',
@@ -304,7 +324,7 @@ export const es = {
       filters: 'Filtros',
       captions: 'Subtítulos',
       timeline: 'Timeline',
-      inspector: 'Inspector',
+      inspector: 'Editar',
     },
     textHint: 'Toca un estilo para ponerlo en el cabezal. Después se cambia todo.',
     noClip: 'Toca un clip de la timeline, o lleva el cabezal a uno, y elige aquí su aspecto.',
@@ -512,13 +532,15 @@ export const es = {
   },
 
   captions: {
+    stylesShort: 'Estilos',
+    more: 'Más opciones de subtítulos',
+    write: 'Escribir uno',
+    autoHint:
+      'Escucha tu vídeo y los escribe por ti. Gratis y sin que nada salga de tu dispositivo.',
     title: 'Subtítulos',
-    empty: 'Este proyecto no tiene subtítulos',
-    emptyHint: 'Importa un archivo SRT o VTT, o escríbelos aquí.',
     emptyTrack: 'Esta pista no tiene textos.',
     import: 'Importar SRT o VTT',
     export: 'Exportar SRT',
-    add: 'Añadir en el cabezal',
     styles: {
       title: 'Estilos de subtítulo',
       hint: 'El estilo se aplica a todos los subtítulos de la pista. Después puedes cambiar cualquiera en el inspector.',
@@ -587,6 +609,13 @@ export const es = {
   },
 
   timeline: {
+    short: {
+      split: 'Dividir',
+      duplicate: 'Duplicar',
+      remove: 'Eliminar',
+      unlink: 'Quitar',
+      add: 'Añadir',
+    },
     title: 'Timeline',
     tracks: 'Pistas',
     kinds: { video: 'Vídeo', audio: 'Audio', text: 'Texto' },
@@ -635,8 +664,6 @@ export const es = {
 
   templates: {
     start: 'Empezar con',
-    blank: 'En blanco',
-    blankHint: 'Tú eliges el formato',
     fixed: 'Después solo tienes que poner tus vídeos en los huecos.',
     preparing: 'Montando la plantilla…',
     failed: 'No se ha podido montar la plantilla. Comprueba la conexión y vuelve a intentarlo.',
@@ -967,11 +994,11 @@ export const es = {
       outDuration: 'Duración de la salida (s)',
       types: {
         fade: 'Aparecer',
-        'slide-up': 'Deslizar hacia arriba',
-        'slide-down': 'Deslizar hacia abajo',
-        'slide-left': 'Deslizar hacia la izquierda',
-        'slide-right': 'Deslizar hacia la derecha',
-        scale: 'Escalar',
+        'slide-up': 'Arriba ↑',
+        'slide-down': 'Abajo ↓',
+        'slide-left': 'Izquierda ←',
+        'slide-right': 'Derecha →',
+        scale: 'Zoom',
         type: 'Escribir',
       },
       outFade: 'Desaparecer',

@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { Circle, Plus } from 'lucide-react';
+import { Circle, Clapperboard, Plus } from '@/ui/icons';
 import { useStore } from 'zustand';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -48,7 +48,7 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
           session.recorder.show();
         }}
       >
-        <Circle className="size-3.5 fill-danger text-danger" aria-hidden="true" />
+        <Circle className="size-3.5 text-edge" weight="fill" aria-hidden="true" />
         {t.record.action}
       </Button>
     </div>
@@ -69,16 +69,23 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
       />
       <div
         className={cx(
-          'flex min-h-0 grow flex-col gap-3 overflow-y-auto p-3',
+          'flex min-h-0 grow flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4',
           dragging && 'bg-raised outline-2 -outline-offset-2 outline-edge',
         )}
       >
         {dragging ? (
           <p className="m-auto text-center font-medium text-balance">{t.media.dropHint}</p>
         ) : empty ? (
-          <div className="m-auto flex flex-col items-center gap-3 p-3 text-center text-balance">
-            <p className="font-medium">{t.media.empty}</p>
-            <p className="text-muted">{t.media.emptyHint}</p>
+          <div className="flex min-h-full flex-col items-center justify-center gap-4 rounded-box border-2 border-dashed border-line p-5 text-center text-balance">
+            <Clapperboard
+              className="size-12 text-track-video"
+              weight="duotone"
+              aria-hidden="true"
+            />
+            <div>
+              <p className="text-base font-semibold">{t.media.empty}</p>
+              <p className="mt-1 text-muted">{t.media.emptyHint}</p>
+            </div>
             {addButtons}
             <SubtitleNotice />
           </div>
@@ -103,7 +110,7 @@ export function MediaPanel({ dragging, ...props }: MediaPanelProps) {
             {visible.length > 0 && (
               <ul
                 aria-label={t.media.list}
-                className="grid grid-cols-[repeat(auto-fill,minmax(7rem,1fr))] gap-3"
+                className="grid grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] gap-2.5"
               >
                 {visible.map((asset) => (
                   <AssetTile key={asset.id} asset={asset} used={used.has(asset.id)} />

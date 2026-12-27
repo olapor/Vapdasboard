@@ -1,9 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
-import { AudioLines, Download, Paintbrush, Palette, Plus, Upload } from 'lucide-react';
+import {
+  AudioLines,
+  Download,
+  Ellipsis,
+  Paintbrush,
+  Palette,
+  PencilLine,
+  Plus,
+  Upload,
+} from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
+import { Menu, MenuContent, MenuItem, MenuLabel, MenuSeparator, MenuTrigger } from '@/ui/menu';
 import { addCaption, captionTrack, exportCaptions } from '../captions/caption-actions';
 import { AutoCaptionsDialog } from '../captions/auto-captions-dialog';
 import { AutoCaptionsStatus } from '../captions/auto-captions-status';
@@ -67,66 +77,69 @@ export function CaptionsPanel(props: PanelProps) {
       <CaptionStylesDialog open={styling} onClose={() => setStyling(false)} trackId={track?.id} />
       <AutoCaptionsDialog open={auto} onClose={() => setAuto(false)} />
       {empty ? (
-        <div className="min-h-0 grow overflow-y-auto p-3">
-          <div className="flex min-h-full flex-col items-center justify-center gap-3 p-3 text-center text-balance">
-            <p className="font-medium">{t.captions.empty}</p>
-            <p className="text-muted">{t.captions.emptyHint}</p>
-            <Button onClick={() => input.current?.click()}>
+        <div className="flex min-h-0 grow flex-col gap-3 overflow-y-auto px-4 pt-2 pb-4">
+          <AutoCard onOpen={() => setAuto(true)} />
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" onClick={add}>
+              <PencilLine className="size-4" aria-hidden="true" /> {t.captions.write}
+            </Button>
+            <Button variant="secondary" onClick={() => input.current?.click()}>
               <Upload className="size-4" aria-hidden="true" /> {t.captions.import}
             </Button>
-            <Button variant="secondary" onClick={() => setAuto(true)}>
-              <AudioLines className="size-4" aria-hidden="true" /> {t.captions.auto.open}
-            </Button>
-            <Button variant="secondary" onClick={add}>
-              <Plus className="size-4" aria-hidden="true" /> {t.captions.add}
-            </Button>
-            <AutoCaptionsStatus />
-            <SubtitleNotice />
           </div>
+          <AutoCaptionsStatus />
+          <SubtitleNotice />
         </div>
       ) : (
         <>
-          <div className="flex shrink-0 flex-col gap-2 border-b border-line p-2">
-            <div className="flex flex-wrap items-center justify-between">
-              <Button variant="secondary" className="w-full" onClick={add}>
-                <Plus className="size-4" aria-hidden="true" /> {t.captions.add}
+          <div className="flex shrink-0 flex-col gap-2 border-b border-line px-4 pt-2 pb-3">
+            <Button onClick={() => setAuto(true)}>
+              <AudioLines className="size-4" aria-hidden="true" /> {t.captions.auto.open}
+            </Button>
+            <div className="flex gap-2">
+              <Button
+                variant="secondary"
+                className="grow basis-0"
+                disabled={captions.length === 0 || locked}
+                onClick={() => setStyling(true)}
+              >
+                <Palette className="size-4" aria-hidden="true" /> {t.captions.stylesShort}
               </Button>
-              <IconButton
-                label={t.captions.styles.title}
-                aria-disabled={captions.length === 0 || locked}
-                onClick={() => setStyling(captions.length > 0 && !locked)}
-              >
-                <Palette className="size-4" aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={t.captions.matchStyle}
-                hint={model ? undefined : t.captions.matchHint}
-                aria-disabled={!model || locked}
-                onClick={() => {
-                  if (!model) return;
-                  session.execute({
-                    type: 'captions.matchStyle',
-                    payload: { clipId: model.id },
-                  });
-                }}
-              >
-                <Paintbrush className="size-4" aria-hidden="true" />
-              </IconButton>
-              <IconButton label={t.captions.auto.open} onClick={() => setAuto(true)}>
-                <AudioLines className="size-4" aria-hidden="true" />
-              </IconButton>
-              <IconButton label={t.captions.import} onClick={() => input.current?.click()}>
-                <Upload className="size-4" aria-hidden="true" />
-              </IconButton>
-              <IconButton
-                label={t.captions.export}
-                aria-disabled={captions.length === 0}
-                onClick={() => {
-                  if (track && captions.length > 0) exportCaptions(session, track);
-                }}
-              >
-                <Download className="size-4" aria-hidden="true" />
-              </IconButton>
+              <Button variant="secondary" className="grow basis-0" onClick={add}>
+                <Plus className="size-4" aria-hidden="true" /> {t.captions.write}
+              </Button>
+              <Menu>
+                <MenuTrigger asChild>
+                  <IconButton label={t.captions.more} className="size-9 bg-raised">
+                    <Ellipsis className="size-5" aria-hidden="true" />
+                  </IconButton>
+                </MenuTrigger>
+                <MenuContent>
+                  <MenuItem
+                    disabled={!model || locked}
+                    onSelect={() => {
+                      if (!model) return;
+                      session.execute({
+                        type: 'captions.matchStyle',
+                        payload: { clipId: model.id },
+                      });
+                    }}
+                  >
+                    <Paintbrush className="size-4" aria-hidden="true" /> {t.captions.matchStyle}
+                  </MenuItem>
+                  {!model && <MenuLabel>{t.captions.matchHint}</MenuLabel>}
+                  <MenuSeparator />
+                  <MenuItem onSelect={() => input.current?.click()}>
+                    <Upload className="size-4" aria-hidden="true" /> {t.captions.import}
+                  </MenuItem>
+                  <MenuItem
+                    disabled={captions.length === 0}
+                    onSelect={() => track && exportCaptions(session, track)}
+                  >
+                    <Download className="size-4" aria-hidden="true" /> {t.captions.export}
+                  </MenuItem>
+                </MenuContent>
+              </Menu>
             </div>
             {textTracks.length > 1 && (
               <Field label={t.captions.track}>
@@ -178,5 +191,23 @@ export function CaptionsPanel(props: PanelProps) {
         </>
       )}
     </PanelFrame>
+  );
+}
+
+/** Lo que casi todo el mundo viene a buscar aquí, lo primero y explicado. */
+function AutoCard({ onOpen }: { onOpen: () => void }) {
+  const t = useMessages();
+  return (
+    <div className="flex flex-col gap-3 rounded-box bg-track-text p-4 text-on-text-clip">
+      <AudioLines className="size-8" aria-hidden="true" />
+      <p className="text-base leading-snug font-medium">{t.captions.autoHint}</p>
+      <button
+        type="button"
+        onClick={onOpen}
+        className="h-11 rounded-ctl bg-on-text-clip px-4 font-semibold text-ink transition active:scale-97"
+      >
+        {t.captions.auto.open}
+      </button>
+    </div>
   );
 }

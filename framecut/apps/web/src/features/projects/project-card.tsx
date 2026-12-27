@@ -2,7 +2,7 @@
 
 import type { ReactNode } from 'react';
 import Link from 'next/link';
-import { CloudOff, Copy, Download, EllipsisVertical, PencilLine, Trash2 } from 'lucide-react';
+import { CloudOff, Copy, Download, EllipsisVertical, PencilLine, Trash2 } from '@/ui/icons';
 import type { ProjectSummary } from '@/data';
 import { useLocale, useMessages } from '@/i18n';
 import { IconButton } from '@/ui/icon-button';
@@ -34,14 +34,14 @@ export function ProjectCard({
   const t = useMessages();
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short' });
   return (
-    <li className="relative flex flex-col overflow-hidden rounded-box bg-panel transition-colors hover:bg-raised has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-edge">
+    <li className="relative flex flex-col overflow-hidden rounded-box bg-panel transition hover:-translate-y-1 hover:bg-raised has-[a:focus-visible]:outline-2 has-[a:focus-visible]:outline-edge">
       <FrameShape
         width={project.width}
         height={project.height}
         background={project.background}
         className="h-40 bg-well p-4"
       />
-      <p className="flex justify-between bg-well px-4 pb-2 text-xs font-medium text-edge tabular-nums">
+      <p className="flex justify-between bg-well px-4 pb-2 text-xs font-medium text-muted tabular-nums">
         <span>
           {project.width} × {project.height}
         </span>

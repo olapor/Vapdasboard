@@ -1,4 +1,4 @@
-import { Trash2 } from 'lucide-react';
+import { Trash2 } from '@/ui/icons';
 import {
   flicksToSeconds,
   frameDuration,
@@ -10,7 +10,7 @@ import {
 import type { Clip, Track, Transition } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
-import { Field } from '@/ui/field';
+import { Choices } from '@/ui/choices';
 import { useDocument, useSession } from '../session/session-context';
 import { removeTransition } from '../timeline/actions';
 import { ValueRow } from './value-row';
@@ -46,31 +46,18 @@ export function TransitionInspector({ transition, track, from, to }: TransitionI
 
   return (
     <>
-      <h3 className="mb-3 text-base font-semibold">
+      <h3 className="mb-4 font-wide text-lg">
         {track.kind === 'audio' ? t.transition.crossfade : t.transition.title}
       </h3>
       {track.locked && <p className="mb-3 text-muted">{t.clip.locked}</p>}
       <fieldset disabled={track.locked} className="flex min-w-0 flex-col gap-4 disabled:opacity-50">
         {types.length > 1 && (
-          <Field label={t.transition.type}>
-            {(id) => (
-              <select
-                id={id}
-                className="field"
-                value={type}
-                onChange={(event) => {
-                  const next = types.find((name) => name === event.target.value);
-                  if (next) change({ type: next });
-                }}
-              >
-                {types.map((name) => (
-                  <option key={name} value={name}>
-                    {t.transition.types[name]}
-                  </option>
-                ))}
-              </select>
-            )}
-          </Field>
+          <Choices
+            label={t.transition.type}
+            value={type}
+            options={types.map((name) => ({ value: name, label: t.transition.types[name] }))}
+            onChange={(next) => change({ type: next })}
+          />
         )}
         <ValueRow
           label={t.transition.duration}

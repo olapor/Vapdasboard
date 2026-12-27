@@ -1,4 +1,4 @@
-import { Check, Download, Share2 } from 'lucide-react';
+import { Check, Download, Share2 } from '@/ui/icons';
 import { useState } from 'react';
 import { secondsToFlicks } from '@framecut/core';
 import { useLocale, useMessages } from '@/i18n';

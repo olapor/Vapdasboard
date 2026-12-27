@@ -34,12 +34,15 @@ export function PanelFrame({ id, title, titleHidden, children, className, ref }:
       tabIndex={-1}
       ref={ref}
       className={cx(
-        'flex h-full min-h-0 flex-col overflow-hidden bg-panel focus:-outline-offset-2',
+        'flex h-full min-h-0 flex-col overflow-hidden rounded-box bg-panel focus:-outline-offset-2',
         className,
       )}
     >
       <h2
-        className={cx('shrink-0 px-3 pt-2.5 pb-2 font-medium text-muted', titleHidden && 'sr-only')}
+        className={cx(
+          'shrink-0 px-4 pt-3 pb-1 font-wide text-lg pointer-coarse:pt-4',
+          titleHidden && 'sr-only',
+        )}
       >
         {title}
       </h2>

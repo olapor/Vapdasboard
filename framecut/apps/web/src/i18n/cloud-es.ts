@@ -178,59 +178,58 @@ export const cloudEs = {
   },
   landing: {
     link: 'Qué es FRAMECUT',
-    title: 'Edita vídeo en el navegador, con tus archivos en tu dispositivo',
+    title: 'Edita vídeo sin instalar nada',
     intro:
-      'FRAMECUT es un editor multipista que funciona en una pestaña. Lee, compone y exporta en tu propio equipo: no hay que subir los vídeos a ninguna parte para trabajar con ellos.',
+      'Abre una pestaña, suelta tus vídeos y móntalos. Se quedan en tu dispositivo: no hay que subirlos a ninguna parte.',
     start: 'Empezar a editar',
-    startNote: 'Gratis y sin cuenta.',
+    startNote: 'Gratis, sin cuenta y sin marca de agua.',
     open: 'Abrir el editor',
-    capture: 'Captura de la aplicación',
     editorAlt:
       'El editor con un proyecto abierto: archivos a la izquierda, la imagen en el centro, los ajustes del texto a la derecha y la timeline con vídeo, texto y sonido debajo.',
     exportAlt:
       'La ventana de exportar, con la resolución, la calidad y el tamaño estimado del vídeo.',
     phoneAlt: 'El mismo editor en un teléfono, con la imagen arriba y la timeline debajo.',
     edit: {
-      title: 'Montaje con precisión de fotograma',
+      title: 'Lo que puedes hacer hoy mismo',
       items: [
         {
-          name: 'Cortar y mover',
-          body: 'Divide, recorta y ordena clips en varias pistas, con imán y atajos de teclado.',
+          name: 'Subtítulos que se escriben solos',
+          body: 'Pulsa un botón, espera un poco y elige estilo: karaoke, neón, cómic…',
         },
         {
-          name: 'Texto',
-          body: 'Títulos y subtítulos con tipo de letra, tamaño, color, alineación y caja de fondo.',
+          name: 'Plantillas ya montadas',
+          body: 'Pones tus vídeos en los huecos y la música, los textos y los cortes ya están.',
         },
         {
-          name: 'Transiciones',
-          body: 'Fundido encadenado, a negro, cortinilla y deslizamiento, con la duración que elijas.',
+          name: 'Transiciones y efectos',
+          body: 'Los ves funcionando antes de tocarlos. Se aplican de uno en uno o a todos los cortes.',
         },
         {
-          name: 'Color y efectos',
-          body: 'Exposición, contraste, saturación, temperatura y matiz. Desenfoque, viñeta, grano y blanco y negro.',
+          name: 'Músicas y sonidos',
+          body: 'Escucha, toca + y ya está en tu vídeo. O graba tu voz encima.',
         },
         {
-          name: 'Movimiento',
-          body: 'Anima posición, escala, giro, opacidad y volumen con keyframes, en línea recta o con curva suave.',
+          name: 'Velocidad con curvas',
+          body: 'Acelera, frena en el momento clave y sigue. A ojo o con ajustes al milímetro.',
         },
         {
-          name: 'Sonido',
-          body: 'Volumen por clip, fundidos de entrada y salida, y fundido cruzado entre clips.',
+          name: 'Para cuando quieras más',
+          body: 'Varias pistas, keyframes, curvas de color, croma y atajos de teclado.',
         },
       ],
     },
     export: {
-      title: 'Exporta a MP4 sin pasar por un servidor',
+      title: 'De la pantalla al archivo, sin subir nada',
       points: [
-        'Vídeo H.264 con sonido AAC, creado en tu equipo.',
+        'MP4 listo para cualquier red, o un GIF animado.',
         'Eliges resolución y calidad, y ves el tamaño aproximado antes de empezar.',
         'Puedes seguir editando mientras se exporta.',
       ],
     },
     device: {
-      title: 'En el ordenador, la tableta y el teléfono',
+      title: 'También en el móvil, y de verdad',
       points: [
-        'La distribución cambia con la pantalla; las herramientas son las mismas.',
+        'La timeline siempre a la vista y las herramientas al alcance del pulgar.',
         'Se puede instalar y, una vez abierta, también funciona sin conexión.',
         'Cada cambio se guarda solo en el navegador. Con «Guardar copia» te llevas el proyecto y sus vídeos en un archivo.',
       ],
@@ -252,6 +251,6 @@ export const cloudEs = {
       create: 'Crear cuenta',
       plans: 'Ver planes',
     },
-    closing: 'Ábrelo y prueba con un vídeo tuyo.',
+    closing: 'Tu primer vídeo está a un toque.',
   },
 };

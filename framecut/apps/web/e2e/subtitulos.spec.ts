@@ -36,7 +36,7 @@ test('importa un SRT mal formado, se edita en la lista y se exporta', async ({ p
 
   // Enfocar uno lleva la imagen a su momento, y ahí está el texto.
   await text(page, 2).focus();
-  await expect(page.locator('[data-timecode]')).toHaveText('00:00:01:13');
+  await expect(page.locator('[data-timecode]')).toHaveValue('00:00:01:13');
   await expect(page.getByRole('listitem').filter({ has: text(page, 2) })).toHaveAttribute(
     'aria-current',
     'time',
@@ -51,7 +51,8 @@ test('importa un SRT mal formado, se edita en la lista y se exporta', async ({ p
   await time(page, 'Salida', 2).press('Escape');
 
   const downloading = page.waitForEvent('download');
-  await page.getByRole('button', { name: 'Exportar SRT' }).click();
+  await page.getByRole('button', { name: 'Más opciones de subtítulos' }).click();
+  await page.getByRole('menuitem', { name: 'Exportar SRT' }).click();
   const file = await downloading;
   expect(file.suggestedFilename()).toBe('Entrevista.srt');
   expect(await readFile(await file.path(), 'utf8')).toBe(
@@ -72,7 +73,7 @@ test('importar es un solo paso de deshacer y avisa de lo que no vale', async ({ 
   await addSubtitles(page, 'web.vtt', Buffer.from('WEBVTT\n\n00:01.000 --> 00:02.000\nHola'));
   await expect(text(page, 1)).toHaveValue('Hola');
   await page.getByRole('button', { name: /^Deshacer/ }).click();
-  await expect(page.getByText('Este proyecto no tiene subtítulos')).toBeVisible();
+  await expect(page.getByText('Escucha tu vídeo y los escribe por ti')).toBeVisible();
   await expect(page.getByRole('button', { name: /^Deshacer/ })).toHaveAttribute(
     'aria-disabled',
     'true',
@@ -82,21 +83,22 @@ test('importar es un solo paso de deshacer y avisa de lo que no vale', async ({ 
 test('se escriben desde cero y todos toman el estilo de uno', async ({ page }) => {
   await createProject(page, 'A mano');
   await openTab(page, 'Subtítulos');
-  await page.getByRole('button', { name: 'Añadir en el cabezal' }).click();
+  await page.getByRole('button', { name: 'Escribir uno' }).click();
   await expect(text(page, 1)).toBeFocused();
   await page.keyboard.type('Uno');
-  await page.getByRole('button', { name: 'Añadir en el cabezal' }).click();
+  await page.getByRole('button', { name: 'Escribir uno' }).click();
   await expect(text(page, 2)).toBeFocused();
   await page.keyboard.type('Dos');
   // El cabezal estaba dentro del primero: el segundo empieza donde acaba.
   await expect(time(page, 'Entrada', 2)).toHaveValue('00:00:02:00');
 
-  await openTab(page, 'Inspector');
+  await openTab(page, 'Editar');
   await page.getByRole('textbox', { name: 'Posición Y (%)' }).fill('-30');
   await page.getByRole('textbox', { name: 'Posición Y (%)' }).press('Enter');
   await page.getByLabel('Color de la caja').fill('#ff0000');
   await openTab(page, 'Subtítulos');
-  await page.getByRole('button', { name: 'Dar a todos el estilo del seleccionado' }).click();
+  await page.getByRole('button', { name: 'Más opciones de subtítulos' }).click();
+  await page.getByRole('menuitem', { name: 'Dar a todos el estilo del seleccionado' }).click();
   await openTab(page, 'Timeline');
   await seek(page, '0:10');
   // La caja del primero está ahora arriba y es roja.

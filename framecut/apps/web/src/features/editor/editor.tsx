@@ -31,11 +31,7 @@ export function Editor() {
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden bg-well">
-      <EditorHeader
-        desktop={desktop}
-        onOpenHelp={() => setHelpOpen(true)}
-        onOpenExport={() => setExportOpen(true)}
-      />
+      <EditorHeader onOpenHelp={() => setHelpOpen(true)} onOpenExport={() => setExportOpen(true)} />
       <SaveProblem />
       <main className="min-h-0 grow">
         {desktop ? (

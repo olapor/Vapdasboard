@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { MonitorDown } from 'lucide-react';
+import { MonitorDown } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import { useInstall } from '@/pwa/install';
 import { Button } from '@/ui/button';

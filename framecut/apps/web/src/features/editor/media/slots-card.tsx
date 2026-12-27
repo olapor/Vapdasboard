@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FolderOpen, ImagePlus } from 'lucide-react';
+import { FolderOpen, ImagePlus } from '@/ui/icons';
 import type { ProjectDocument } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -9,7 +9,7 @@ import { acceptedFiles, replaceWithFiles } from '../timeline/replace-media';
 import { formatDuration } from './format';
 
 /** Clips que siguen siendo un hueco, en el orden en que se ven. */
-const emptySlots = ({ tracks, assets }: ProjectDocument) =>
+export const emptySlots = ({ tracks, assets }: ProjectDocument) =>
   tracks
     .flatMap((track) => (track.locked ? [] : track.clips))
     .flatMap((clip) => {

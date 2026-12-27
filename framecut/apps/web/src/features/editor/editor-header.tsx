@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Keyboard, LayoutPanelLeft, Redo2, Undo2 } from 'lucide-react';
+import { Keyboard, Redo2, Undo2 } from '@/ui/icons';
 import { MAX_NAME_LENGTH, projectNameSchema } from '@framecut/core';
 import { EditorCloudStatus } from '@/features/cloud/editor-cloud-status';
 import { useMessages } from '@/i18n';
@@ -9,15 +9,12 @@ import { ConfirmDialog } from '@/ui/dialog';
 import { CommitInput } from '@/ui/commit-input';
 import { IconButton } from '@/ui/icon-button';
 import { LogoMark } from '@/ui/logo';
-import { Menu, MenuCheckItem, MenuContent, MenuItem, MenuSeparator, MenuTrigger } from '@/ui/menu';
 import { ExportButton } from './export/export-button';
 import { isAtRisk } from './export/exporter';
 import { isMac } from './platform';
 import type { SaveStatus } from './session/autosaver';
 import { useDocument, useEditor, useSession } from './session/session-context';
 import { shortcutHint } from './shortcuts';
-import { useWorkspace } from './workspace-store';
-import type { ToggleablePanel } from './workspace-store';
 
 const SAVE_LABELS = {
   saved: 'saved',
@@ -27,19 +24,16 @@ const SAVE_LABELS = {
   conflict: 'unsaved',
 } as const satisfies Record<SaveStatus, string>;
 
-const PANELS: readonly ToggleablePanel[] = ['media', 'inspector', 'timeline'];
-
 interface EditorHeaderProps {
-  desktop: boolean;
   onOpenHelp: () => void;
   onOpenExport: () => void;
 }
 
-export function EditorHeader({ desktop, onOpenHelp, onOpenExport }: EditorHeaderProps) {
+export function EditorHeader({ onOpenHelp, onOpenExport }: EditorHeaderProps) {
   const t = useMessages();
   const saveStatus = useEditor((state) => state.saveStatus);
   return (
-    <header className="flex h-12 shrink-0 items-center gap-1 bg-stage px-2 pointer-coarse:h-14">
+    <header className="flex h-13 shrink-0 items-center gap-1 px-2 pointer-coarse:h-14">
       <BackLink />
       <ProjectName />
       <span role="status" className="shrink-0 px-2 text-xs text-muted">
@@ -48,7 +42,6 @@ export function EditorHeader({ desktop, onOpenHelp, onOpenExport }: EditorHeader
       <EditorCloudStatus />
       <div className="ml-auto flex shrink-0 items-center gap-1">
         <HistoryButtons />
-        {desktop && <PanelsMenu />}
         <IconButton
           label={t.shortcuts.title}
           hint={shortcutHint('help', isMac(), t.shortcuts)}
@@ -115,7 +108,7 @@ function ProjectName() {
         value={name}
         maxLength={MAX_NAME_LENGTH}
         autoComplete="off"
-        className="field-sizing-content h-8 max-w-full min-w-24 truncate rounded-ctl border border-transparent bg-transparent px-2 font-semibold hover:border-control focus:border-control focus:bg-well pointer-coarse:h-11 pointer-coarse:text-base"
+        className="field-sizing-content h-8 max-w-full min-w-24 truncate rounded-ctl border border-transparent bg-transparent px-2 font-semibold hover:bg-raised focus:border-control focus:bg-raised pointer-coarse:h-11 pointer-coarse:text-base"
         onCommit={(value) => {
           const parsed = projectNameSchema.safeParse(value);
           if (!parsed.success) return t.nameRequired;
@@ -159,35 +152,5 @@ function HistoryButtons() {
         <Redo2 className="size-4" aria-hidden="true" />
       </IconButton>
     </>
-  );
-}
-
-function PanelsMenu() {
-  const t = useMessages();
-  const { visible, toggle, reset } = useWorkspace();
-  return (
-    <Menu>
-      <MenuTrigger asChild>
-        <IconButton label={t.editor.panels}>
-          <LayoutPanelLeft className="size-4" aria-hidden="true" />
-        </IconButton>
-      </MenuTrigger>
-      <MenuContent>
-        {PANELS.map((panel) => (
-          <MenuCheckItem
-            key={panel}
-            checked={visible[panel]}
-            onCheckedChange={() => toggle(panel)}
-            hint={shortcutHint(`toggle-${panel}`, isMac(), t.shortcuts)}
-          >
-            {t[panel].title}
-          </MenuCheckItem>
-        ))}
-        <MenuSeparator />
-        <MenuItem onSelect={reset}>
-          <span className="size-4" /> {t.editor.resetLayout}
-        </MenuItem>
-      </MenuContent>
-    </Menu>
   );
 }

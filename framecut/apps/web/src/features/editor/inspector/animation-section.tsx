@@ -7,7 +7,7 @@ import {
 } from '@framecut/core';
 import type { TextAnimation, TextAnimationType, TextClip, Track } from '@framecut/core';
 import { useMessages } from '@/i18n';
-import { Field } from '@/ui/field';
+import { Choices } from '@/ui/choices';
 import { useDocument, useSession } from '../session/session-context';
 import { Section } from './section';
 import { ValueRow } from './value-row';
@@ -64,23 +64,15 @@ function EdgeRows({ clip, edge }: { clip: TextClip; edge: 'in' | 'out' }) {
   const shortest = flicksToSeconds(frame);
   return (
     <>
-      <Field label={t.text.animation[edge]}>
-        {(id) => (
-          <select
-            id={id}
-            className="field"
-            value={animation?.type ?? ''}
-            onChange={(event) => choose(TYPES.find((type) => type === event.target.value))}
-          >
-            <option value="">{t.text.animation.none}</option>
-            {TYPES.map((type) => (
-              <option key={type} value={type}>
-                {nameOf(type)}
-              </option>
-            ))}
-          </select>
-        )}
-      </Field>
+      <Choices
+        label={t.text.animation[edge]}
+        value={animation?.type ?? 'none'}
+        options={[
+          { value: 'none', label: t.text.animation.none },
+          ...TYPES.map((type) => ({ value: type, label: nameOf(type) })),
+        ]}
+        onChange={(type) => choose(type === 'none' ? undefined : type)}
+      />
       {animation && (
         <ValueRow
           label={t.text.animation[edge === 'in' ? 'inDuration' : 'outDuration']}

@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createProject, expectAccessible, openTab, saved } from './helpers';
+import { choose, createProject, expectAccessible, openTab, saved } from './helpers';
 import { pixel } from './monitor-helpers';
 
 const add = (page: Page, list: string, name: string) =>
@@ -33,7 +33,7 @@ test('una forma se añade, cambia de color y se deshace en un paso', async ({ pa
 
   await page.getByRole('checkbox', { name: 'Borde' }).check();
   await expect(page.getByLabel('Grosor del borde').first()).toBeVisible();
-  await page.getByLabel('Salida', { exact: true }).selectOption({ label: 'Desaparecer' });
+  await choose(page, 'Salida', 'Desaparecer');
   await expectAccessible(page);
 
   await saved(page);

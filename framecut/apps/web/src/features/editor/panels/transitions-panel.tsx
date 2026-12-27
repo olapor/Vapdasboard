@@ -1,5 +1,5 @@
 import type { CSSProperties } from 'react';
-import { CopyCheck, Trash2 } from 'lucide-react';
+import { CopyCheck, Trash2 } from '@/ui/icons';
 import { transitionTypeSchema } from '@framecut/core';
 import type { Clip } from '@framecut/core';
 import { useMessages } from '@/i18n';

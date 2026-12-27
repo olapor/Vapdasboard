@@ -1,4 +1,4 @@
-import { ChevronLeft, ChevronRight, Diamond, Spline } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Diamond, Spline } from '@/ui/icons';
 import {
   clipContains,
   frameDuration,
@@ -9,7 +9,6 @@ import {
 } from '@framecut/core';
 import type { AnimatableProperty, Clip } from '@framecut/core';
 import { useMessages } from '@/i18n';
-import { cx } from '@/ui/cx';
 import { IconButton } from '@/ui/icon-button';
 import { useDocument, useEditor, useSession } from '../session/session-context';
 import { ValueRow } from './value-row';
@@ -92,7 +91,7 @@ export function PropertyRow({ clip, property }: PropertyRowProps) {
             })
           }
         >
-          <Diamond className={cx('size-4', !!current && 'fill-current')} aria-hidden="true" />
+          <Diamond className="size-4" weight={current ? 'fill' : 'bold'} aria-hidden="true" />
         </IconButton>
       </ValueRow>
       {list && !inside && <p className="text-xs text-muted">{t.clip.keyframes.outside}</p>}

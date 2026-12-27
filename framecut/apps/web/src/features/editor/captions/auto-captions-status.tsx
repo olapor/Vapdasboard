@@ -1,4 +1,4 @@
-import { X } from 'lucide-react';
+import { X } from '@/ui/icons';
 import { useStore } from 'zustand';
 import { secondsToFlicks } from '@framecut/core';
 import { useLocale, useMessages } from '@/i18n';

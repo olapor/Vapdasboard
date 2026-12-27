@@ -13,7 +13,7 @@ import {
   SquareSplitHorizontal,
   TextSelect,
   Trash2,
-} from 'lucide-react';
+} from '@/ui/icons';
 import { findClip } from '@framecut/core';
 import { useMessages } from '@/i18n';
 import { isMac } from '../platform';

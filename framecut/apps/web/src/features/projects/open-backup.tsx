@@ -1,5 +1,5 @@
 import { useRef } from 'react';
-import { FolderOpen } from 'lucide-react';
+import { FolderOpen } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 
