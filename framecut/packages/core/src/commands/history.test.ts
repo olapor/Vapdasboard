@@ -126,6 +126,10 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.setHighlight',
     payload: { clipId: 'texto', highlight: { type: 'box', color: '#00ff00' } },
   },
+  'captions.rewrite': {
+    type: 'captions.rewrite',
+    payload: { items: [{ clipId: 'texto', content: 'Otra cosa' }] },
+  },
   'captions.matchStyle': { type: 'captions.matchStyle', payload: { clipId: 'texto' } },
   'clips.add': {
     type: 'clips.add',

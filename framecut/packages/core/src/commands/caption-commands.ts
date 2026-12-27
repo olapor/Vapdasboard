@@ -3,9 +3,10 @@ import type { Draft } from 'immer';
 import { z } from 'zod';
 import type { TextHighlight } from '../frame/graph';
 import { CAPTION_STYLES, captionLook } from '../project/caption-styles';
-import { textHighlightSchema } from '../project/clip';
+import { textHighlightSchema, textStyleSchema } from '../project/clip';
 import type { TextClip } from '../project/clip';
 import { deepCopy } from '../project/deep-copy';
+import { sameWordPlaces } from '../subtitles/rewrite';
 import { assignCopy } from './assign-copy';
 import { define } from './define';
 import { editableClip } from './editable-clip';
@@ -41,6 +42,27 @@ export const captionCommands = {
         assignCopy(clip.text, { ...text, content: clip.text.content });
         assignCopy(clip, { animation });
         setHighlight(clip, highlight);
+      }
+    },
+  }),
+  /**
+   * Cambia lo que dicen varios textos sin moverlos. Conservan cuándo suena cada palabra solo si las nuevas
+   * ocupan el sitio de las de antes.
+   */
+  'captions.rewrite': define({
+    payload: z.strictObject({
+      items: z.array(
+        z.strictObject({ clipId: z.string(), content: textStyleSchema.shape.content }),
+      ),
+    }),
+    apply: (draft, { items }) => {
+      for (const { clipId, content } of items) {
+        const clip = editableClip(draft, clipId)?.clip;
+        if (clip?.kind !== 'text' || clip.text.content === content) continue;
+        if (clip.words && !sameWordPlaces(clip.text.content, content, clip.words.length)) {
+          delete clip.words;
+        }
+        clip.text.content = content;
       }
     },
   }),
