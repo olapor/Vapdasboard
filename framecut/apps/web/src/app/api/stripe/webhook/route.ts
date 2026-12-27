@@ -8,14 +8,14 @@ const MAX_BYTES = 512 * 1024;
 
 /** Lo llama Stripe, no un usuario: aquí no vale ninguna sesión, solo la firma del aviso. */
 export async function POST(request: Request) {
-  const config = cloudConfig().billing;
+  const { payments, billing } = cloudConfig();
   const stripe = stripeClient();
-  if (!config || !stripe) return new Response(null, { status: 404 });
+  if (!payments || !stripe) return new Response(null, { status: 404 });
   const body = await readLimited(request, MAX_BYTES);
   if (!body) return new Response(null, { status: 413 });
   try {
     const { status, outcome } = await createStripeWebhook({
-      config,
+      config: { ...payments, planByPrice: billing?.planByPrice ?? new Map() },
       database: serverDatabase(),
       fetchSubscription: stripe.fetchSubscription,
       now: () => new Date(),

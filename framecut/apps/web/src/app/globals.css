@@ -256,3 +256,56 @@
     border: 0;
   }
 }
+
+/* Lecciones de la tienda: llegan ya en HTML. */
+@utility lesson {
+  font-size: 1.0625rem;
+  line-height: 1.65;
+  & h2 {
+    @apply mt-10 mb-3 font-wide text-2xl leading-tight;
+  }
+  & p,
+  & ul,
+  & ol,
+  & table,
+  & blockquote {
+    margin-top: 1rem;
+  }
+  & ul {
+    list-style: disc;
+  }
+  & ol {
+    list-style: decimal;
+  }
+  & ul,
+  & ol {
+    padding-left: 1.4rem;
+  }
+  & li + li {
+    margin-top: 0.4rem;
+  }
+  & li::marker {
+    color: var(--color-edge);
+  }
+  & ul.tasks {
+    list-style: '☐  ';
+  }
+  & blockquote {
+    @apply rounded-ctl bg-raised px-4 py-3;
+  }
+  & blockquote > p:first-child,
+  & .table > table {
+    margin-top: 0;
+  }
+  & .table {
+    margin-top: 1rem;
+    overflow-x: auto;
+  }
+  & th,
+  & td {
+    @apply border-b border-line px-3 py-2 text-left align-top text-base;
+  }
+  & code {
+    @apply rounded-[4px] bg-raised px-1.5 py-0.5 text-sm;
+  }
+}

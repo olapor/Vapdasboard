@@ -66,6 +66,8 @@ export const cloudEn: typeof cloudEs = {
     notices: {
       confirmado: 'Email confirmed. You can now sign in.',
       contrasena: 'Password changed. You’ve been signed out on your other devices.',
+      compra:
+        'We’re waiting for the payment to be confirmed. Reload in a few seconds and it’ll be open.',
       pago: 'We’re waiting for confirmation from Stripe. Your plan will change as soon as it arrives; reload the page in a few seconds.',
       'ya-suscrito': 'You already have a subscription. You can change it here.',
       borrada: 'Your account has been deleted. The projects on this device are still here.',
@@ -186,6 +188,52 @@ export const cloudEn: typeof cloudEs = {
       device_full: 'There’s no space left on this device.',
       unavailable: 'The cloud isn’t responding. Your project is safe on this device.',
       unknown: 'Couldn’t sync. Your project is safe on this device.',
+    },
+  },
+  shop: {
+    title: 'Shop',
+    intro: 'Courses and tools for making content. Pay once and it’s yours.',
+    kinds: { course: 'Course', pack: 'Pack', skills: 'Skills for Claude' },
+    lessons: (count: number) => (count === 1 ? '1 lesson' : `${count} lessons`),
+    downloads: (count: number) => (count === 1 ? '1 download' : `${count} downloads`),
+    contents: 'What’s inside',
+    sample: 'Free',
+    readSample: 'Read a part for free',
+    locked: 'When you buy it',
+    owned: 'It’s yours',
+    open: 'Open',
+    download: 'Download',
+    buy: (price: string) => `Buy for ${price}`,
+    signIn: 'Sign in to buy',
+    soon: 'Purchases open very soon. Meanwhile, you can read the free part.',
+    consent:
+      'I want access right now and accept that, by doing so, I lose the 14-day right to withdraw.',
+    onlySpanish: 'This content is in Spanish.',
+    unavailable: 'The shop isn’t available right now. Try again in a while.',
+    back: 'Back',
+    next: 'Next',
+    previous: 'Previous',
+    products: {
+      youtube: {
+        name: 'YouTube from scratch',
+        body: 'From “no idea what to make” to six published videos in 90 days. With script templates, titles and tasks in every lesson.',
+      },
+      cortos: {
+        name: 'TikTok, Reels and Shorts',
+        body: 'Hooks, filming ten in a morning, cutting them in twenty minutes and reading the numbers.',
+      },
+      ganchos: {
+        name: 'Hooks and scripts',
+        body: '60 hooks, 8 second-by-second scripts and 30 endings to fill in with your own.',
+      },
+      skills: {
+        name: '5 Claude skills for creators',
+        body: 'Scripts, hooks, titles with thumbnails, chapters and metrics review. Upload them to your Claude account and go.',
+      },
+      calendario: {
+        name: '30 days of posts',
+        body: 'What to post every day for a month, with sheets to fill in and the calendar as CSV.',
+      },
     },
   },
   landing: {

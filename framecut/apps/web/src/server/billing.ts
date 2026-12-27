@@ -7,8 +7,8 @@ import { createAdminClient } from './supabase';
 import { sessionClient } from './session';
 
 export function stripeClient() {
-  const { billing } = cloudConfig();
-  return billing && createStripeClient({ config: billing, fetch });
+  const { payments } = cloudConfig();
+  return payments && createStripeClient({ config: payments, fetch });
 }
 
 /** Los límites que se aplican de verdad. Se leen con la clave de servidor: la página es pública. */

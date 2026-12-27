@@ -110,6 +110,37 @@ export function createStripeClient({ config, fetch }: StripeClientDependencies) 
       );
     },
 
+    /** Pago único de la tienda. El precio lo pone el servidor, nunca el navegador. */
+    async createPurchaseCheckout(request: {
+      customerId: string;
+      productId: string;
+      name: string;
+      amountCents: number;
+      currency: string;
+      successUrl: string;
+      cancelUrl: string;
+      locale: string;
+    }): Promise<string> {
+      return linkSchema.parse(
+        await send('abrir compra', 'POST', 'checkout/sessions', {
+          body: {
+            mode: 'payment',
+            customer: request.customerId,
+            'line_items[0][price_data][currency]': request.currency,
+            'line_items[0][price_data][unit_amount]': String(request.amountCents),
+            'line_items[0][price_data][product_data][name]': request.name,
+            'line_items[0][quantity]': '1',
+            'metadata[framecut_product]': request.productId,
+            // Se comprueba en el servidor antes de abrir el pago; aquí queda constancia.
+            'metadata[immediate_access_accepted]': 'yes',
+            success_url: request.successUrl,
+            cancel_url: request.cancelUrl,
+            locale: request.locale,
+          },
+        }),
+      );
+    },
+
     /** Página de Stripe donde el cliente cambia de plan, de tarjeta o cancela. */
     async createPortal(customerId: string, returnUrl: string, locale: string): Promise<string> {
       return linkSchema.parse(

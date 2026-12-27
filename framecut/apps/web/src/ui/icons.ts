@@ -1,6 +1,13 @@
 'use client';
 
 /** Todos los iconos salen de aquí: cambiar de juego es cambiar este archivo. Phosphor, licencia MIT. */
+export { ShoppingBagIcon as ShoppingBag } from '@phosphor-icons/react/dist/csr/ShoppingBag';
+export { YoutubeLogoIcon as YoutubeLogo } from '@phosphor-icons/react/dist/csr/YoutubeLogo';
+export { DeviceMobileIcon as DeviceMobile } from '@phosphor-icons/react/dist/csr/DeviceMobile';
+export { ChatTeardropTextIcon as Quotes } from '@phosphor-icons/react/dist/csr/ChatTeardropText';
+export { CalendarDotsIcon as CalendarDots } from '@phosphor-icons/react/dist/csr/CalendarDots';
+export { RobotIcon as Robot } from '@phosphor-icons/react/dist/csr/Robot';
+export { BookOpenIcon as BookOpen } from '@phosphor-icons/react/dist/csr/BookOpen';
 export { UserFocusIcon as ScanFace } from '@phosphor-icons/react/dist/csr/UserFocus';
 export { ArrowRightIcon as ArrowRight } from '@phosphor-icons/react/dist/csr/ArrowRight';
 export { StopIcon as Square } from '@phosphor-icons/react/dist/csr/Stop';

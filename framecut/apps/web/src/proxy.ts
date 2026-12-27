@@ -33,6 +33,7 @@ export const config = {
     '/recuperar/:path*',
     '/cuenta',
     '/planes',
+    '/tienda/:path*',
     '/api/((?!stripe).*)',
   ],
 };

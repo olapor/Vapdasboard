@@ -72,6 +72,12 @@ export async function startStripeDouble(options: DoubleOptions) {
       case 'DELETE customers':
         return customers.delete(id) ? json(200, { id, deleted: true }) : missing();
       case 'POST checkout/sessions': {
+        const price = form.get('line_items[0][price_data][unit_amount]');
+        if (form.get('mode') === 'payment' && price && customers.has(customer)) {
+          const session = randomUUID().replaceAll('-', '');
+          checkouts.set(session, form);
+          return json(200, { url: `${url}/pago/${session}` });
+        }
         if (!customers.has(customer) || !options.prices[form.get('line_items[0][price]') ?? '']) {
           return missing();
         }
@@ -103,6 +109,20 @@ export async function startStripeDouble(options: DoubleOptions) {
   }
 
   async function pay(checkout: URLSearchParams) {
+    if (checkout.get('mode') === 'payment') {
+      const id = randomUUID().replaceAll('-', '');
+      await notify('checkout.session.completed', {
+        id: `cs_${id}`,
+        mode: 'payment',
+        payment_status: 'paid',
+        customer: checkout.get('customer'),
+        payment_intent: `pi_${id}`,
+        amount_total: Number(checkout.get('line_items[0][price_data][unit_amount]')),
+        currency: checkout.get('line_items[0][price_data][currency]'),
+        metadata: { framecut_product: checkout.get('metadata[framecut_product]') },
+      });
+      return;
+    }
     const subscription: Subscription = {
       id: `sub_${randomUUID().replaceAll('-', '')}`,
       customer: checkout.get('customer') ?? '',

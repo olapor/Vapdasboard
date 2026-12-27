@@ -20,6 +20,8 @@ const TABLES: Record<string, string | null> = {
   asset_variants: 'owner_id',
   subscriptions: 'owner_id',
   usage_ledger: 'owner_id',
+  purchases: 'owner_id',
+  shop_files: null,
   stripe_customers: null,
   stripe_events: null,
   storage_deletions: null,
@@ -28,7 +30,7 @@ const TABLES: Record<string, string | null> = {
 const OWNED = Object.entries(TABLES).flatMap(([table, column]) =>
   column ? [[table, column] as const] : [],
 );
-const SERVER_ONLY = ['stripe_customers', 'stripe_events', 'storage_deletions'];
+const SERVER_ONLY = ['stripe_customers', 'stripe_events', 'storage_deletions', 'shop_files'];
 
 describe.skipIf(!socket)('aislamiento entre usuarios', () => {
   let db: TestDatabase;
@@ -62,6 +64,15 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
     await db.server.saveVariant({ ...variant, key: createObjectKey('variants') });
     await db.user(owner).save(document, 1);
     await db.subscribe(owner, 'creator');
+    const customerId = await db.server.linkStripeCustomer(owner, 'cus_ya_tiene');
+    const purchase = { customerId, productId: 'youtube', amountCents: 699, currency: 'eur' };
+    const paid = { ...purchase, sessionId: `cs_${assetId}`, paymentIntentId: `pi_${assetId}` };
+    expect(await db.server.recordPurchase(paid)).toBe(true);
+    expect(await db.server.recordPurchase(paid)).toBe(false);
+    await db.owner.query(
+      `insert into public.shop_files (product_id, position, kind, title, body)
+       values ('youtube', 1, 'lesson', 'Uno', 'Texto') on conflict do nothing`,
+    );
     return { project: document.id, asset: assetId };
   }
 

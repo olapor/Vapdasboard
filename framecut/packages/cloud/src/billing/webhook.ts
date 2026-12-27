@@ -1,12 +1,13 @@
 import type { StripeConfig } from '../config';
 import type { CloudDatabase, EventOutcome } from '../database/cloud-database';
+import { readPurchaseEvent } from './purchase-event';
 import { describeSubscription, readSubscriptionEvent } from './subscription-event';
 import type { StripeSubscription } from './subscription-event';
 import { verifyStripeSignature } from './webhook-signature';
 
 export interface StripeWebhookDependencies {
   config: Pick<StripeConfig, 'webhookSecret' | 'planByPrice'>;
-  database: Pick<CloudDatabase, 'applySubscriptionChange'>;
+  database: Pick<CloudDatabase, 'applySubscriptionChange' | 'recordPurchase' | 'refundPurchase'>;
   /** Consulta el estado actual a Stripe. Solo hace falta si dos eventos no se pueden ordenar. */
   fetchSubscription: (id: string) => Promise<StripeSubscription>;
   now: () => Date;
@@ -37,6 +38,14 @@ export function createStripeWebhook(dependencies: StripeWebhookDependencies) {
     if (verdict !== 'valid') return { status: 400, outcome: 'rejected' };
 
     const payload: unknown = JSON.parse(new TextDecoder().decode(request.body));
+    const purchase = readPurchaseEvent(payload);
+    if (purchase) {
+      const applied =
+        purchase.kind === 'paid'
+          ? await database.recordPurchase(purchase.purchase)
+          : await database.refundPurchase(purchase.paymentIntentId);
+      return { status: 200, outcome: applied ? 'applied' : 'duplicate' };
+    }
     const change = readSubscriptionEvent(payload, config.planByPrice);
     if (!change) return { status: 200, outcome: 'unhandled' };
 

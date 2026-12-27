@@ -71,11 +71,15 @@ const prices = required
     error: 'debe contener identificadores de precio (price_…) separados por comas',
   });
 
-const stripeSchema = z
-  .object({
-    STRIPE_SECRET_KEY: required.regex(/^(sk|rk)_(test|live)_/, 'debe empezar por sk_ o rk_'),
-    STRIPE_API_URL: localService.optional(),
-    STRIPE_WEBHOOK_SECRET: required.startsWith('whsec_', 'debe empezar por whsec_'),
+/** Con esto basta para la tienda. Las suscripciones necesitan además sus precios. */
+const paymentsSchema = z.object({
+  STRIPE_SECRET_KEY: required.regex(/^(sk|rk)_(test|live)_/, 'debe empezar por sk_ o rk_'),
+  STRIPE_API_URL: localService.optional(),
+  STRIPE_WEBHOOK_SECRET: required.startsWith('whsec_', 'debe empezar por whsec_'),
+});
+
+const stripeSchema = paymentsSchema
+  .extend({
     STRIPE_PRICES_CREATOR: prices,
     STRIPE_PRICES_PRO: prices,
     STRIPE_PRICES_STUDIO: prices,
@@ -139,10 +143,13 @@ export interface StorageConfig {
 
 export type PaidPlanId = 'creator' | 'pro' | 'studio';
 
-export interface StripeConfig {
+export interface PaymentsConfig {
   secretKey: string;
   apiUrl: string;
   webhookSecret: string;
+}
+
+export interface StripeConfig extends PaymentsConfig {
   planByPrice: ReadonlyMap<string, PaidPlanId>;
 }
 
@@ -185,6 +192,15 @@ export function readStorageConfig(env: Environment): StorageConfig {
   };
 }
 
+export function readPaymentsConfig(env: Environment): PaymentsConfig {
+  const values = read(paymentsSchema, env);
+  return {
+    secretKey: values.STRIPE_SECRET_KEY,
+    apiUrl: values.STRIPE_API_URL ?? 'https://api.stripe.com',
+    webhookSecret: values.STRIPE_WEBHOOK_SECRET,
+  };
+}
+
 export function readStripeConfig(env: Environment): StripeConfig {
   const values = read(stripeSchema, env);
   const plans: [PaidPlanId, string[]][] = [
@@ -219,6 +235,9 @@ export function readSocialConfig(env: Environment): SocialConfig {
 export interface CloudConfig {
   accounts?: AccountsConfig;
   storage?: StorageConfig;
+  /** Cobros sueltos: la tienda. */
+  payments?: PaymentsConfig;
+  /** Suscripciones. */
   billing?: StripeConfig;
   social?: SocialConfig;
   /** Partes a medio configurar. Quedan apagadas: la aplicación funciona igual sin ellas. */
@@ -253,11 +272,20 @@ export function readCloudConfig(source: Environment): CloudConfig {
   );
   if (!accounts) return { problems };
   const storage = attempt(Object.keys(storageSchema.shape), readStorageConfig);
-  const billing = attempt(Object.keys(stripeSchema.shape), readStripeConfig);
+  const payments = attempt(Object.keys(paymentsSchema.shape), readPaymentsConfig);
+  // Con las claves mal puestas ya hay un aviso; repetirlo por cada parte solo confunde.
+  const paymentsWrong = !payments && Object.keys(paymentsSchema.shape).some((name) => env[name]);
+  const billing = paymentsWrong
+    ? undefined
+    : attempt(
+        ['STRIPE_PRICES_CREATOR', 'STRIPE_PRICES_PRO', 'STRIPE_PRICES_STUDIO'],
+        readStripeConfig,
+      );
   const social = attempt(Object.keys(socialSchema.shape), readSocialConfig);
   return {
     accounts,
     ...(storage && { storage }),
+    ...(payments && { payments }),
     ...(billing && { billing }),
     ...(social && { social }),
     problems,

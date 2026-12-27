@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { Purchase } from '../billing/purchase-event';
 import type { SubscriptionChange } from '../billing/subscription-event';
 import type { RejectionReason, VerifiedMedia } from '../media/validate';
 import { planSchema } from '../plans/entitlements';
@@ -160,6 +161,19 @@ export function createCloudDatabase(call: CallFunction) {
         .string()
         .parse(await call('link_stripe_customer', { p_owner: ownerId, p_customer_id: customerId }));
     },
+    /** `false` si ese pago ya estaba apuntado. */
+    recordPurchase: (purchase: Purchase) =>
+      flag('record_purchase', {
+        p_session_id: purchase.sessionId,
+        p_payment_intent_id: purchase.paymentIntentId,
+        p_customer_id: purchase.customerId,
+        p_product_id: purchase.productId,
+        p_amount_cents: purchase.amountCents,
+        p_currency: purchase.currency,
+      }),
+    /** `false` si no era de la tienda o ya estaba devuelta. */
+    refundPurchase: (paymentIntentId: string) =>
+      flag('refund_purchase', { p_payment_intent_id: paymentIntentId }),
     async applySubscriptionChange(
       change: SubscriptionChange,
       authoritative = false,

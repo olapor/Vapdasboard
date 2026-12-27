@@ -65,6 +65,8 @@ export const cloudEs = {
     notices: {
       confirmado: 'Correo confirmado. Ya puedes entrar.',
       contrasena: 'Contraseña cambiada. Se ha cerrado la sesión en los demás dispositivos.',
+      compra:
+        'Estamos esperando la confirmación del pago. Recarga la página en unos segundos y lo tendrás abierto.',
       pago: 'Estamos esperando la confirmación de Stripe. Tu plan cambiará en cuanto llegue; recarga la página en unos segundos.',
       'ya-suscrito': 'Ya tienes una suscripción. Puedes cambiarla aquí.',
       borrada: 'Tu cuenta se ha borrado. Los proyectos de este dispositivo siguen aquí.',
@@ -191,6 +193,52 @@ export const cloudEs = {
       device_full: 'No queda espacio en este dispositivo.',
       unavailable: 'La nube no responde. Tu proyecto está a salvo en este dispositivo.',
       unknown: 'No se ha podido sincronizar. Tu proyecto está a salvo en este dispositivo.',
+    },
+  },
+  shop: {
+    title: 'Tienda',
+    intro: 'Cursos y herramientas para crear contenido. Pagas una vez y es tuyo.',
+    kinds: { course: 'Curso', pack: 'Pack', skills: 'Skills para Claude' },
+    lessons: (count: number) => (count === 1 ? '1 lección' : `${count} lecciones`),
+    downloads: (count: number) => (count === 1 ? '1 descarga' : `${count} descargas`),
+    contents: 'Lo que hay dentro',
+    sample: 'Gratis',
+    readSample: 'Leer una parte gratis',
+    locked: 'Al comprarlo',
+    owned: 'Ya es tuyo',
+    open: 'Abrir',
+    download: 'Descargar',
+    buy: (price: string) => `Comprar por ${price}`,
+    signIn: 'Entrar para comprar',
+    soon: 'La compra se abre muy pronto. Mientras, puedes leer la parte gratis.',
+    consent:
+      'Quiero acceder ahora mismo y acepto que, al hacerlo, pierdo el derecho a desistir en 14 días.',
+    onlySpanish: 'Contenido en español.',
+    unavailable: 'La tienda no está disponible ahora mismo. Vuelve a probar en un rato.',
+    back: 'Volver',
+    next: 'Siguiente',
+    previous: 'Anterior',
+    products: {
+      youtube: {
+        name: 'YouTube desde cero',
+        body: 'Del «no sé de qué hacerlo» a seis vídeos publicados en 90 días. Con plantillas de guion, títulos y tareas en cada lección.',
+      },
+      cortos: {
+        name: 'TikTok, Reels y Shorts',
+        body: 'Ganchos, grabar diez en una mañana, montarlos en veinte minutos y entender los números.',
+      },
+      ganchos: {
+        name: 'Ganchos y guiones',
+        body: '60 ganchos, 8 guiones segundo a segundo y 30 cierres para rellenar con lo tuyo.',
+      },
+      skills: {
+        name: '5 skills de Claude para creadores',
+        body: 'Guiones, ganchos, títulos con miniatura, capítulos y repaso de métricas. Se suben a tu cuenta de Claude y listo.',
+      },
+      calendario: {
+        name: '30 días de publicaciones',
+        body: 'Qué publicar cada día durante un mes, con hojas para rellenar y el calendario en CSV.',
+      },
     },
   },
   landing: {
