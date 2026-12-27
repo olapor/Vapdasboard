@@ -13,10 +13,13 @@ import { downloadSound } from '@/features/editor/sounds/catalog';
 import { storeFile } from '@/features/projects/sample-project';
 import { keepScreenOn } from '@/ui/keep-screen-on';
 import { buildPart, cutVideo, placeWords, planParts } from './build';
-import type { Cut } from './build';
+import type { VideoAsset } from './build';
 import { captionLines, correctCaptions } from './corrections';
 import { listen, render, RenderFailure } from './jobs';
+import { planHighlights } from './highlights';
+import { cutsBySpeech, needsSpeech } from './recipe';
 import type { Recipe } from './recipe';
+import { findRetakes } from './retakes';
 import { slotAt } from './schedule';
 import { publish, SocialError } from './social-client';
 import type { Channel } from './social-client';
@@ -57,6 +60,9 @@ export type ItemFailure =
   | { kind: 'media'; code: MediaErrorCode; detail: string }
   | { kind: 'export'; code: ExportFailureCode; detail: string };
 
+/** Lo mismo, cuando de la voz dependían también los cortes y no solo los subtítulos. */
+type SpeechWarning = 'speech' | 'no-speech-cuts' | 'no-audio-cuts';
+
 export interface Item {
   id: string;
   name: string;
@@ -68,7 +74,7 @@ export interface Item {
   part: number;
   parts: number;
   /** El vídeo ha salido, pero algo no se ha podido hacer. */
-  warning?: 'captions' | 'no-speech' | 'no-audio' | 'music';
+  warning?: 'captions' | 'no-speech' | 'no-audio' | SpeechWarning | 'music';
   failure?: ItemFailure;
   outputs: Output[];
 }
@@ -182,18 +188,20 @@ export function createRunner(): Runner {
     }
   };
 
+  /** Lo que se dice, en tiempos del original. */
   const hear = async (
-    cut: Cut,
+    asset: VideoAsset,
     item: string,
     { recipe }: Batch,
     signal: AbortSignal,
   ): Promise<SpokenWord[]> => {
-    if (recipe.captions === 'none') return [];
-    if (!cut.asset.audio) {
-      change(item, { warning: 'no-audio' });
+    if (!needsSpeech(recipe)) return [];
+    const cuts = cutsBySpeech(recipe);
+    if (!asset.audio) {
+      change(item, { warning: cuts ? 'no-audio-cuts' : 'no-audio' });
       return [];
     }
-    const whole = cutVideo(cut.asset, undefined, false);
+    const whole = cutVideo(asset, undefined, false);
     const plain = buildPart(whole, {
       recipe: { ...recipe, captions: 'none', fit: 'cover', title: '', handle: '' },
       range: { start: 0, end: whole.duration },
@@ -202,13 +210,15 @@ export function createRunner(): Runner {
     change(item, { step: 'listening', value: 0 });
     try {
       const words = await listen(plain, recipe, (progress) => change(item, progress), signal);
-      if (words.length === 0) change(item, { warning: 'no-speech' });
-      return placeWords(cut, words);
+      if (words.length === 0) {
+        change(item, { warning: cuts ? 'no-speech-cuts' : 'no-speech' });
+      }
+      return words;
     } catch (error) {
       signal.throwIfAborted();
-      // Mejor un vídeo sin subtítulos que ninguno.
+      // Mejor un vídeo sin subtítulos, o sin esos cortes, que ninguno.
       console.error(error);
-      change(item, { warning: 'captions' });
+      change(item, { warning: cuts ? 'speech' : 'captions' });
       return [];
     }
   };
@@ -226,10 +236,17 @@ export function createRunner(): Runner {
     if (asset.kind !== 'video') throw new MediaError('unsupported-file');
     const peaks = asset.audio ? (await mediaStore.get(asset.id))?.peaks : undefined;
     const levels = peaks ? { peaks, perSecond: PEAKS_PER_SECOND } : undefined;
-    const cut = cutVideo(asset, levels, recipe.silences);
-    const words = await hear(cut, id, batch, signal);
+    const heard = await hear(asset, id, batch, signal);
+    const retakes = recipe.retakes ? findRetakes(heard) : [];
+    const cut = cutVideo(asset, levels, recipe.silences, retakes);
+    const words = placeWords(cut, heard);
     const seconds = recipe.split === 'none' ? undefined : Number(recipe.split);
-    const parts = planParts(cut, seconds, words);
+    const { best, language } = recipe;
+    const moments =
+      seconds === undefined || best === 'all'
+        ? undefined
+        : planHighlights(cut, words, { seconds, amount: Number(best), language });
+    const parts = moments ?? planParts(cut, seconds, words);
     change(id, { parts: parts.length });
     const title = baseName(name);
     for (const [index, range] of parts.entries()) {
@@ -237,7 +254,11 @@ export function createRunner(): Runner {
       const label = number === undefined ? undefined : labels.part(number);
       change(id, { step: 'rendering', value: 0, part: index + 1 });
       const outputName = label ? `${title} · ${label}` : title;
-      const document = buildPart(cut, { recipe, range, words, music, label, name: outputName });
+      const document = buildPart(cut, {
+        ...{ recipe, range, words, music, name: outputName },
+        // Los momentos se entienden solos: «Parte 2» haría buscar una primera que no existe.
+        label: moments ? undefined : label,
+      });
       const rendered = await render(document, (value) => change(id, { value }), signal);
       const output: Output = {
         id: crypto.randomUUID(),
@@ -259,7 +280,7 @@ export function createRunner(): Runner {
           },
         })),
       };
-      const text = caption(title, number);
+      const text = caption(title, moments ? undefined : number);
       plans.set(output.id, { channels, text });
       destinations.set(output.id, rendered.destination);
       store.setState(({ items }) => ({

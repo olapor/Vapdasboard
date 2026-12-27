@@ -1,11 +1,13 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
+import { useRouter } from 'next/navigation';
 import { RefreshCw } from 'lucide-react';
 import type { ChannelOverview, ChannelVideo } from '@framecut/cloud';
 import type { SocialAccount } from '@/data/social-types';
 import { useCloudFeatures } from '@/features/account/cloud-features';
 import { useAccountSession } from '@/features/account/session-store';
+import { loadRecipe, saveRecipe } from '@/features/automation/recipe';
 import { JointShell } from '@/features/automation/joint-shell';
 import { listAccounts } from '@/features/automation/social-client';
 import { useLocale, useMessages } from '@/i18n';
@@ -16,7 +18,7 @@ import { CommentsDialog } from './comments-dialog';
 import { EditDialog } from './edit-dialog';
 import { ConnectLink, errorCode, Problem } from './problem';
 import { VideoRow } from './video-row';
-import { applyChanges, groupVideos, standout } from './videos';
+import { applyChanges, groupVideos, standout, worthRepeating } from './videos';
 
 type Remote<T> = { status: 'loading' } | { status: 'failed'; code: string } | Ready<T>;
 interface Ready<T> {
@@ -169,6 +171,10 @@ function Overview({ accountId, overview, onRefresh, onVideo }: OverviewProps) {
   const { name, subscribers, views, videos } = overview;
   const { scheduled, latest } = groupVideos(videos);
   const best = standout(videos);
+  const router = useRouter();
+  const locale = useLocale();
+  const [now] = useState(() => new Date());
+  const repeat = worthRepeating(videos, now);
   const close = () => setOpen(undefined);
   const list = (group: readonly ChannelVideo[]) => (
     <ul className="flex flex-col gap-3">
@@ -210,6 +216,32 @@ function Overview({ accountId, overview, onRefresh, onVideo }: OverviewProps) {
             number.format(best.median),
           )}
         </p>
+      )}
+      {repeat.length > 0 && (
+        <section className="flex flex-col gap-3 rounded-3xl bg-panel p-4 sm:p-5">
+          <h2 className="text-lg font-semibold font-wide">{c.repeat.title}</h2>
+          <p className="max-w-prose text-base text-muted">{c.repeat.body}</p>
+          <ul className="flex flex-col gap-2">
+            {repeat.map((video) => (
+              <li key={video.id} className="flex flex-wrap items-center gap-3">
+                <span className="min-w-48 grow basis-0 font-medium wrap-anywhere">
+                  {video.title}
+                </span>
+                <Button
+                  variant="secondary"
+                  aria-label={`${c.repeat.action}: ${video.title}`}
+                  onClick={() => {
+                    // El titular del anterior sirve de punto de partida: después se cambia.
+                    saveRecipe({ ...loadRecipe(locale), title: video.title.slice(0, 120) });
+                    router.push('/automatizar');
+                  }}
+                >
+                  {c.repeat.action}
+                </Button>
+              </li>
+            ))}
+          </ul>
+        </section>
       )}
       {videos.length === 0 && <p className="text-muted">{c.empty}</p>}
       {scheduled.length > 0 && (

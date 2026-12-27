@@ -60,8 +60,11 @@ export const automationEn: typeof automationEs = {
     recipe: 'Recipe',
     custom: 'Your own',
     presets: {
-      talk: { name: 'Talking to camera', hint: 'No silences, with captions and zoom' },
-      clips: { name: 'Long to clips', hint: 'One long video in one-minute parts' },
+      talk: {
+        name: 'Talking to camera',
+        hint: 'No silences or failed takes, with captions and zoom',
+      },
+      clips: { name: 'Long to clips', hint: 'Five moments from a long video' },
       music: { name: 'With music', hint: 'Vivid colours and music, no voice' },
       resize: { name: 'Just vertical', hint: 'Whole picture over a blurred background' },
     },
@@ -83,12 +86,17 @@ export const automationEn: typeof automationEs = {
       '60': 'Up to 1 minute',
       '90': 'Up to a minute and a half',
     },
+    best: 'Which parts to make',
+    bests: { all: 'All of them, in a row', '3': 'The 3 best moments', '5': 'The 5 best moments' },
+    bestNote:
+      'It is a suggestion based on what is said: full sentences that make sense on their own. It does not predict views.',
     silences: 'Remove silences',
+    retakes: 'Remove failed takes',
     punchIn: 'Zoom on cuts',
     captions: 'Automatic captions',
     noCaptions: 'No captions',
     language: 'Spoken language',
-    precise: 'More accurate captions (takes longer)',
+    precise: 'Listen more accurately (takes longer)',
     modelNote: (size) =>
       `The first time, the speech model (${size}) is downloaded from huggingface.co. After that it listens on your device.`,
     music: 'Music',
@@ -97,6 +105,10 @@ export const automationEn: typeof automationEs = {
     noFilter: 'No filter',
     hook: 'Headline for the first 4 seconds',
     hookPlaceholder: 'The trick nobody tells you',
+    color: 'Your colour',
+    styleColor: 'From the style',
+    useStyleColor: 'Back to the style colour',
+    prompter: 'Read a script and record',
     handle: 'Your username, always in view',
     handlePlaceholder: '@yourname',
     part: (number) => `Part ${number}`,
@@ -122,6 +134,12 @@ export const automationEn: typeof automationEs = {
         'It came out without captions: the speech model could not be used. Check your connection and run it again.',
       'no-speech': 'Nobody was heard speaking, so there are no captions.',
       'no-audio': 'The video has no sound, so there are no captions.',
+      speech:
+        'The speech model could not be used, so anything that depends on what is said is missing: captions, failed takes or best moments. Check your connection and run it again.',
+      'no-speech-cuts':
+        'Nobody was heard speaking, so no captions were added, no takes removed and no moments chosen.',
+      'no-audio-cuts':
+        'The video has no sound, so no captions were added, no takes removed and no moments chosen.',
       music: 'The music could not be loaded, so there is none.',
     },
     save: 'Save',
@@ -191,7 +209,7 @@ export const automationEn: typeof automationEs = {
           {
             name: 'Stream to clips',
             hook: 'What happened on this stream',
-            tip: 'Add the whole stream: each part ends at the end of a sentence.',
+            tip: 'Add the whole stream: each clip ends at the end of a sentence.',
           },
           {
             name: 'Quick trick',
@@ -223,7 +241,7 @@ export const automationEn: typeof automationEs = {
           {
             name: 'Answering questions',
             hook: 'How much training do you really need?',
-            tip: 'Record ten answers in a row and split them into clips.',
+            tip: 'Record several answers in a row and make clips of the best ones.',
           },
         ],
       },

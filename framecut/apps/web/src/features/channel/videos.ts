@@ -29,6 +29,29 @@ export function standout(videos: readonly ChannelVideo[]) {
   return { video: best, count: ranked.length, median };
 }
 
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * Los que van mejor de lo normal en este canal, contando los días que llevan: uno viejo tiene más visitas solo por
+ * haber estado más tiempo. Los de menos de dos días aún no dicen nada.
+ */
+export function worthRepeating(videos: readonly ChannelVideo[], now: Date): ChannelVideo[] {
+  const rated = videos
+    .filter(({ privacy }) => privacy === 'public')
+    .map((video) => {
+      const days = (now.getTime() - Date.parse(video.publishedAt)) / DAY_MS;
+      return { video, days, pace: video.views / Math.max(1, days) };
+    })
+    .filter(({ days }) => days >= 2)
+    .toSorted((a, b) => b.pace - a.pace);
+  if (rated.length < ENOUGH) return [];
+  const usual = rated[Math.floor(rated.length / 2)]?.pace ?? 0;
+  return rated
+    .filter(({ pace }) => pace > 0 && pace >= usual * 1.5)
+    .slice(0, 3)
+    .map(({ video }) => video);
+}
+
 /** Lo que se va a guardar de verdad: YouTube no admite los signos `<` y `>`. */
 export const cleanChanges = ({ title, description, privacy }: VideoChanges): VideoChanges => ({
   title: title.replaceAll(/[<>]/g, '').trim(),

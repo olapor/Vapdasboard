@@ -11,7 +11,14 @@ const asset: VideoAsset = {
 };
 const cut = cutVideo(asset, undefined, false);
 const document = buildPart(cut, {
-  recipe: { ...PRESETS.talk, title: 'Titular', handle: '@yo', language: 'es', precise: false },
+  recipe: {
+    ...PRESETS.talk,
+    title: 'Titular',
+    handle: '@yo',
+    color: '',
+    language: 'es',
+    precise: false,
+  },
   range: { start: 0, end: cut.duration },
   words: [
     { start: 0.5, end: 1, text: ' Un' },

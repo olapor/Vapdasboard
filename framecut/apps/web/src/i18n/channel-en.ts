@@ -2,6 +2,11 @@ import type { channelEs } from './channel-es';
 
 export const channelEn: typeof channelEs = {
   channel: {
+    repeat: {
+      title: 'Make more of this',
+      body: 'These videos are doing better than usual on your channel. Try another part or the same topic.',
+      action: 'Make another like this',
+    },
     title: 'My channel',
     intro: 'See how your videos are doing, edit them and answer comments without opening YouTube.',
     off: 'YouTube cannot be connected on this installation yet.',

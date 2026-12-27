@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { Share2, Wand2 } from 'lucide-react';
 import { TextField } from '@/features/account/form-parts';
-import { loadRecipe, saveRecipe } from '@/features/automation/recipe';
+import { loadRecipe, personal, saveRecipe } from '@/features/automation/recipe';
 import type { Recipe } from '@/features/automation/recipe';
 import { useLocale, useMessages } from '@/i18n';
 import type { Messages } from '@/i18n/es';
@@ -143,8 +143,7 @@ function RecipeCard({
 
   /** El titular, el usuario y el idioma siguen siendo los de cada cual. */
   const use = () => {
-    const { title, handle, language, precise } = loadRecipe(locale);
-    saveRecipe({ ...recipe, title, handle, language, precise });
+    saveRecipe({ ...recipe, ...personal(loadRecipe(locale)) });
     // Solo es para el recuento: si falla, la receta se usa igual.
     if (!mine) void countUse(id).catch(() => undefined);
     router.push('/automatizar');

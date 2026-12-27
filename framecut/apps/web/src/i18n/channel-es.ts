@@ -1,5 +1,10 @@
 export const channelEs = {
   channel: {
+    repeat: {
+      title: 'Haz más de esto',
+      body: 'Estos vídeos van mejor de lo normal en tu canal. Prueba con otra parte o con el mismo tema.',
+      action: 'Hacer otro como este',
+    },
     title: 'Mi canal',
     intro: 'Mira cómo van tus vídeos, cámbialos y contesta a los comentarios sin abrir YouTube.',
     off: 'Todavía no se puede conectar YouTube en esta instalación.',

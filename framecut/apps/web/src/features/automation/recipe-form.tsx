@@ -8,10 +8,21 @@ import {
 } from '@/features/editor/captions/speech-model';
 import { formatBytes } from '@/features/editor/media/format';
 import { useLocale, useMessages } from '@/i18n';
+import { Button } from '@/ui/button';
 import { Checkbox } from '@/ui/checkbox';
 import { cx } from '@/ui/cx';
 import { Field } from '@/ui/field';
-import { PRESET_IDS, presetOf, PRESETS, RECIPE_MUSIC, SPLITS, TARGET_FORMATS } from './recipe';
+import {
+  BEST,
+  needsSpeech,
+  PRESET_IDS,
+  personal,
+  presetOf,
+  PRESETS,
+  RECIPE_MUSIC,
+  SPLITS,
+  TARGET_FORMATS,
+} from './recipe';
 import type { Recipe } from './recipe';
 import { RecipePreview } from './recipe-preview';
 
@@ -25,11 +36,12 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
   const a = t.automation;
   const locale = useLocale();
   const current = presetOf(recipe);
+  const listens = needsSpeech(recipe);
   const [open, setOpen] = useState(false);
   const set = (changes: Partial<Recipe>) => onChange({ ...recipe, ...changes });
   const languages = new Intl.DisplayNames(locale, { type: 'language' });
   const select = <
-    K extends 'format' | 'fit' | 'split' | 'captions' | 'language' | 'music' | 'filter',
+    K extends 'format' | 'fit' | 'split' | 'best' | 'captions' | 'language' | 'music' | 'filter',
   >(
     key: K,
     label: string,
@@ -67,10 +79,7 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
                 name="recipe"
                 className="sr-only"
                 checked={current === id}
-                onChange={() => {
-                  const { title, handle, language, precise } = recipe;
-                  onChange({ ...PRESETS[id], title, handle, language, precise });
-                }}
+                onChange={() => onChange({ ...PRESETS[id], ...personal(recipe) })}
               />
               <RecipePreview preset={id} words={a.previewWords} />
               <span>
@@ -125,6 +134,16 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
               a.split,
               SPLITS.map((value) => ({ value, label: a.splits[value] })),
             )}
+            {recipe.split !== 'none' && (
+              <div>
+                {select(
+                  'best',
+                  a.best,
+                  BEST.map((value) => ({ value, label: a.bests[value] })),
+                )}
+                {recipe.best !== 'all' && <p className="mt-1.5 text-muted">{a.bestNote}</p>}
+              </div>
+            )}
             {select(
               'music',
               a.music,
@@ -137,7 +156,7 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
               { value: 'none', label: a.noCaptions },
               ...CAPTION_STYLES.map((value) => ({ value, label: t.captions.styles.names[value] })),
             ])}
-            {recipe.captions !== 'none' &&
+            {listens &&
               select(
                 'language',
                 a.language,
@@ -147,6 +166,26 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
               { value: 'none', label: a.noFilter },
               ...FILTER_NAMES.map((value) => ({ value, label: t.clip.filters[value] })),
             ])}
+            <Field label={a.color}>
+              {(id) => (
+                <span className="flex items-center gap-2">
+                  <input
+                    id={id}
+                    type="color"
+                    className="h-9 w-16 rounded-ctl border border-control bg-well p-1 pointer-coarse:h-11"
+                    value={recipe.color || '#ffb020'}
+                    onChange={(event) => set({ color: event.target.value })}
+                  />
+                  {recipe.color === '' ? (
+                    <span className="text-muted">{a.styleColor}</span>
+                  ) : (
+                    <Button variant="secondary" onClick={() => set({ color: '' })}>
+                      {a.useStyleColor}
+                    </Button>
+                  )}
+                </span>
+              )}
+            </Field>
             <Field label={a.handle}>
               {(id) => (
                 <input
@@ -167,6 +206,11 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
               checked={recipe.silences}
               onChange={(silences) => set({ silences })}
             />
+            <Checkbox
+              label={a.retakes}
+              checked={recipe.retakes}
+              onChange={(retakes) => set({ retakes })}
+            />
             {recipe.silences && recipe.fit === 'cover' && (
               <Checkbox
                 label={a.punchIn}
@@ -175,7 +219,7 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
               />
             )}
           </div>
-          {recipe.captions !== 'none' && (
+          {listens && (
             <div>
               <Checkbox
                 label={a.precise}

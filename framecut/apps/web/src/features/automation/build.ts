@@ -1,4 +1,5 @@
 import {
+  captionLook,
   createEditState,
   createMediaClip,
   createProject,
@@ -48,6 +49,7 @@ export interface Cut {
 /** Con más, exportar en un teléfono tarda el doble y en las redes no se nota. */
 const MAX_FPS = 31;
 const SILENCES = { threshold: 0.04, minimum: 0.6, padding: 0.2 };
+const BLINK = 0.3 * FLICKS_PER_SECOND;
 
 function rateFor(asset: VideoAsset): FrameRate {
   let wanted = asset.averageFrameRate;
@@ -60,15 +62,28 @@ function rateFor(asset: VideoAsset): FrameRate {
   );
 }
 
-/** Decide qué trozos quedan. `levels` falta si el vídeo no tiene sonido. */
-export function cutVideo(asset: VideoAsset, levels: Levels | undefined, silences: boolean): Cut {
+/**
+ * Decide qué trozos quedan. `levels` falta si el vídeo no tiene sonido, y `removed` es lo que sobra por otros
+ * motivos, en tiempos del original.
+ */
+export function cutVideo(
+  asset: VideoAsset,
+  levels: Levels | undefined,
+  silences: boolean,
+  removed: readonly TimeRange[] = [],
+): Cut {
   const rate = rateFor(asset);
   const frame = frameDuration(rate);
   const length = Math.max(frame, Math.floor(asset.duration / frame) * frame);
   const timing = { start: 0, duration: length, sourceIn: 0, sourceOut: length, speed: 1 };
   const whole = createMediaClip({ id: 'todo', assetId: asset.id, ...timing });
   const quiet = silences && levels ? findSilences(whole, levels, SILENCES) : [];
-  const kept = invertRanges({ start: 0, end: length }, quiet)
+  const dropped = [...quiet, ...removed].sort((a, b) => a.start - b.start);
+  // Entre un silencio y una toma quitada queda a veces un respiro: se vería como un parpadeo.
+  const isBlink = ({ start, end }: TimeRange) =>
+    end - start < BLINK && removed.some((range) => range.start === end || range.end === start);
+  const kept = invertRanges({ start: 0, end: length }, dropped)
+    .filter((range) => !isBlink(range))
     .map(({ start, end }) => ({ start: snapToFrame(start, rate), end: snapToFrame(end, rate) }))
     .filter(({ start, end }) => end - start >= frame * 3);
   // Si no suena nada, el vídeo se deja como está: quitarlo todo no es lo que se pide.
@@ -159,6 +174,15 @@ export interface PartOptions {
   name: string;
   /** «Parte 2», si hay varias. */
   label: string | undefined;
+}
+
+/** Negro o blanco, lo que mejor se lea encima. */
+export function readableOn(color: string): string {
+  const [red = 0, green = 0, blue = 0] = [1, 3, 5].map((at) => {
+    const value = Number.parseInt(color.slice(at, at + 2), 16) / 255;
+    return value <= 0.04045 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4;
+  });
+  return 0.2126 * red + 0.7152 * green + 0.0722 * blue > 0.179 ? '#111111' : '#ffffff';
 }
 
 const TITLE_SECONDS = 4;
@@ -267,6 +291,13 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
       for (const text of texts) text.transform.y = portrait ? 0.2 : 0.36;
       add(trackId, texts);
       run({ type: 'captions.applyStyle', payload: { trackId, style: recipe.captions } });
+      const { highlight } = captionLook(recipe.captions);
+      if (recipe.color !== '' && highlight) {
+        const own = { ...highlight, color: recipe.color };
+        for (const { id } of texts) {
+          run({ type: 'clips.setHighlight', payload: { clipId: id, highlight: own } });
+        }
+      }
     }
   }
 
@@ -276,7 +307,12 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     const position = { id: createId(), start: 0, duration: length };
     const clip = createTextClip({ ...position, preset: 'label', content: headline });
     Object.assign(clip.text, {
-      ...{ font: 'montserrat', size: portrait ? 0.034 : 0.06, color: '#111111', box: '#ffffff' },
+      ...{
+        font: 'montserrat',
+        size: portrait ? 0.034 : 0.06,
+        color: readableOn(recipe.color || '#ffffff'),
+        box: recipe.color || '#ffffff',
+      },
       ...{ boxOpacity: 1, boxRadius: 0.3, lineHeight: 1.3 },
     });
     clip.transform.y = portrait ? -0.27 : -0.34;

@@ -1,6 +1,6 @@
 import type { ChannelVideo } from '@framecut/cloud';
 import { describe, expect, it } from 'vitest';
-import { applyChanges, cleanChanges, groupVideos, standout } from './videos';
+import { applyChanges, cleanChanges, groupVideos, standout, worthRepeating } from './videos';
 
 const video = (id: string, changes: Partial<ChannelVideo> = {}): ChannelVideo => ({
   ...{ id, title: id, description: '', privacy: 'public', publishedAt: '2026-12-01T10:00:00Z' },
@@ -54,4 +54,21 @@ describe('al guardar', () => {
       'publishAt',
     );
   });
+});
+
+it('propone repetir los que van mejor para el tiempo que llevan', () => {
+  const now = new Date('2026-12-27T12:00:00Z');
+  const aged = (id: string, days: number, views: number): ChannelVideo => ({
+    ...{ id, title: id, description: '', privacy: 'public', views, likes: 0, comments: 0 },
+    publishedAt: new Date(now.getTime() - days * 86_400_000).toISOString(),
+  });
+  const list = [
+    aged('viejo', 100, 1000),
+    aged('normal', 10, 100),
+    aged('otro', 10, 90),
+    aged('bueno', 10, 400),
+    aged('de hoy', 0.5, 900),
+  ];
+  expect(worthRepeating(list, now).map(({ id }) => id)).toEqual(['bueno']);
+  expect(worthRepeating(list.slice(1), now)).toEqual([]);
 });

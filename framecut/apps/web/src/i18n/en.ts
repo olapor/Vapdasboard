@@ -2,6 +2,7 @@ import { automationEn } from './automation-en';
 import { channelEn } from './channel-en';
 import { cloudEn } from './cloud-en';
 import { communityEn } from './community-en';
+import { teleprompterEn } from './teleprompter-en';
 import type { Messages } from './es';
 
 export const en: Messages = {
@@ -20,6 +21,7 @@ export const en: Messages = {
   ...automationEn,
   ...channelEn,
   ...communityEn,
+  ...teleprompterEn,
   joint: {
     sections: 'Sections',
     automate: 'Create',

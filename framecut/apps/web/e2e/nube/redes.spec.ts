@@ -46,12 +46,8 @@ test('se conectan las redes una vez y los vídeos se publican solos', async ({ p
   const picker = page.waitForEvent('filechooser');
   await page.getByRole('button', { name: 'Elegir vídeos' }).click();
   await (await picker).setFiles([clip]);
-  await page
-    .getByRole('button', { name: /Estilo/ })
-    .first()
-    .click();
   await page.getByText('Solo a vertical').click();
-  await page.getByRole('button', { name: 'Siguiente: publicar' }).click();
+  await page.getByRole('button', { name: 'Siguiente', exact: true }).click();
 
   // TikTok no deja decidir por la persona quién lo ve.
   await page.getByRole('button', { name: 'Crear y publicar' }).click();

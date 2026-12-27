@@ -2,10 +2,20 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import { ArrowRight, ChevronLeft, Lightbulb, Plus, Square, Upload, Wand2 } from 'lucide-react';
+import {
+  ArrowRight,
+  ChevronLeft,
+  Lightbulb,
+  Plus,
+  ScrollText,
+  Square,
+  Upload,
+  Wand2,
+} from 'lucide-react';
 import { useStore } from 'zustand';
 import { useCloudFeatures } from '@/features/account/cloud-features';
 import { useFileDrop } from '@/features/editor/media/use-file-drop';
+import { Teleprompter } from '@/features/teleprompter/teleprompter';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
 import { Checkbox } from '@/ui/checkbox';
@@ -21,7 +31,7 @@ import { loadNiche, saveNiche, suggestTexts } from './ideas';
 import { IdeasPicker } from './ideas-picker';
 import { ItemCard } from './item-card';
 import { JointShell } from './joint-shell';
-import { loadRecipe, PRESETS, saveRecipe } from './recipe';
+import { loadRecipe, personal, PRESETS, saveRecipe } from './recipe';
 import type { Recipe } from './recipe';
 import { RecipeForm } from './recipe-form';
 import { automationRunner } from './runner';
@@ -84,6 +94,7 @@ function Workspace({ initial }: { initial: View }) {
   );
   const [ideas, setIdeas] = useState(false);
   const [prepared, setPrepared] = useState<string>();
+  const [prompting, setPrompting] = useState(false);
   const [cover, setCover] = useState<Output>();
   const [correcting, setCorrecting] = useState<Output>();
   const [review, setReview] = useState(false);
@@ -185,6 +196,13 @@ function Workspace({ initial }: { initial: View }) {
               <Upload className="size-5" aria-hidden="true" />
               {files.length > 0 ? a.addMore : a.add}
             </Button>
+            <Button
+              variant="secondary"
+              className="h-14 rounded-full px-6 text-base pointer-coarse:h-14"
+              onClick={() => setPrompting(true)}
+            >
+              <ScrollText className="size-5" aria-hidden="true" /> {a.prompter}
+            </Button>
             <p className="text-muted">
               <span className="pointer-coarse:hidden">{a.drop} </span>
               {a.stays}
@@ -217,9 +235,7 @@ function Workspace({ initial }: { initial: View }) {
                 setNiche(chosen);
               }}
               onUse={(preset, title) => {
-                setRecipe(({ handle, language, precise }: Recipe) => ({
-                  ...{ ...PRESETS[preset], title, handle, language, precise },
-                }));
+                setRecipe((own: Recipe) => ({ ...PRESETS[preset], ...personal(own), title }));
                 setPrepared(title);
                 setIdeas(false);
                 window.scrollTo({ top: 0 });
@@ -328,6 +344,15 @@ function Workspace({ initial }: { initial: View }) {
         </div>
       )}
 
+      {prompting && (
+        <Teleprompter
+          onRecorded={(file) => {
+            setPrompting(false);
+            add([file]);
+          }}
+          onClose={() => setPrompting(false)}
+        />
+      )}
       {correcting && (
         <CaptionsDialog
           output={correcting}

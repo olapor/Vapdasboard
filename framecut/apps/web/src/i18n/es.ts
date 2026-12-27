@@ -2,6 +2,7 @@ import { automationEs } from './automation-es';
 import { channelEs } from './channel-es';
 import { cloudEs } from './cloud-es';
 import { communityEs } from './community-es';
+import { teleprompterEs } from './teleprompter-es';
 
 export const es = {
   languageName: 'Español',
@@ -19,6 +20,7 @@ export const es = {
   ...automationEs,
   ...channelEs,
   ...communityEs,
+  ...teleprompterEs,
   joint: {
     sections: 'Secciones',
     automate: 'Crear',

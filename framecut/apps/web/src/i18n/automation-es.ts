@@ -58,8 +58,11 @@ export const automationEs = {
     recipe: 'Receta',
     custom: 'A tu manera',
     presets: {
-      talk: { name: 'Hablando a cámara', hint: 'Sin silencios, con subtítulos y zoom' },
-      clips: { name: 'Largo a clips', hint: 'Un vídeo largo en partes de un minuto' },
+      talk: {
+        name: 'Hablando a cámara',
+        hint: 'Sin silencios ni tomas falladas, con subtítulos y zoom',
+      },
+      clips: { name: 'Largo a clips', hint: 'Cinco momentos de un vídeo largo' },
       music: { name: 'Con música', hint: 'Colores vivos y música, sin voz' },
       resize: { name: 'Solo a vertical', hint: 'Entero, con el fondo desenfocado' },
     },
@@ -81,12 +84,21 @@ export const automationEs = {
       '60': 'Hasta 1 minuto',
       '90': 'Hasta 1 minuto y medio',
     },
+    best: 'Qué partes hago',
+    bests: {
+      all: 'Todas, seguidas',
+      '3': 'Los 3 mejores momentos',
+      '5': 'Los 5 mejores momentos',
+    },
+    bestNote:
+      'Es una sugerencia según lo que se dice: frases completas que se entienden solas. No predice las visitas.',
     silences: 'Quitar silencios',
+    retakes: 'Quitar tomas falladas',
     punchIn: 'Zoom en los cortes',
     captions: 'Subtítulos automáticos',
     noCaptions: 'Sin subtítulos',
     language: 'Idioma en el que se habla',
-    precise: 'Subtítulos más precisos (tarda más)',
+    precise: 'Escuchar con más precisión (tarda más)',
     modelNote: (size: string) =>
       `La primera vez se descarga el modelo de voz (${size}) de huggingface.co. Después escucha en tu dispositivo.`,
     music: 'Música',
@@ -95,6 +107,10 @@ export const automationEs = {
     noFilter: 'Sin filtro',
     hook: 'Titular en los primeros 4 segundos',
     hookPlaceholder: 'El truco que nadie te cuenta',
+    color: 'Tu color',
+    styleColor: 'El del estilo',
+    useStyleColor: 'Volver al del estilo',
+    prompter: 'Leer un guion y grabar',
     handle: 'Tu usuario, siempre a la vista',
     handlePlaceholder: '@tuusuario',
     part: (number: number) => `Parte ${number}`,
@@ -126,6 +142,12 @@ export const automationEs = {
         'Ha salido sin subtítulos: no se ha podido usar el modelo de voz. Comprueba la conexión y repítelo.',
       'no-speech': 'No se ha oído a nadie hablar, así que va sin subtítulos.',
       'no-audio': 'El vídeo no tiene sonido, así que va sin subtítulos.',
+      speech:
+        'No se ha podido usar el modelo de voz, así que falta lo que depende de lo que se dice: subtítulos, tomas falladas o mejores momentos. Comprueba la conexión y repítelo.',
+      'no-speech-cuts':
+        'No se ha oído a nadie hablar, así que no se han puesto subtítulos, quitado tomas ni elegido momentos.',
+      'no-audio-cuts':
+        'El vídeo no tiene sonido, así que no se han puesto subtítulos, quitado tomas ni elegido momentos.',
       music: 'No se ha podido cargar la música, así que va sin ella.',
     },
     save: 'Guardar',
@@ -195,7 +217,7 @@ export const automationEs = {
           {
             name: 'Directo a clips',
             hook: 'Lo que pasó en este directo',
-            tip: 'Sube el directo entero: cada parte acaba al final de una frase.',
+            tip: 'Sube el directo entero: cada clip acaba al final de una frase.',
           },
           {
             name: 'Truco rápido',
@@ -227,7 +249,7 @@ export const automationEs = {
           {
             name: 'Responder dudas',
             hook: '¿Cuánto hay que entrenar de verdad?',
-            tip: 'Graba diez dudas seguidas y pártelas en clips.',
+            tip: 'Graba varias dudas seguidas y saca un clip de las mejores.',
           },
         ],
       },

@@ -8,7 +8,7 @@ import {
 import type { SpokenWord } from '@framecut/core';
 import { buildPart, cutVideo, placeWords, planParts } from './build';
 import type { VideoAsset } from './build';
-import { PRESETS, presetOf } from './recipe';
+import { cutsBySpeech, needsSpeech, PRESET_IDS, PRESETS, presetOf, recipeSchema } from './recipe';
 import type { Recipe } from './recipe';
 
 const video = (seconds: number, extra: Partial<VideoAsset> = {}): VideoAsset => ({
@@ -26,8 +26,7 @@ const levels = (seconds: number, loud: [number, number][]) => ({
 });
 const recipe = (changes: Partial<Recipe> = {}): Recipe => ({
   ...PRESETS.resize,
-  language: 'es',
-  precise: false,
+  ...{ title: '', handle: '', color: '', language: 'es', precise: false },
   ...changes,
 });
 const part = { words: [], music: undefined, name: 'Prueba', label: undefined };
@@ -132,4 +131,70 @@ test('entero sobre fondo: el sonido suena una vez, con música, título y subtí
 test('reconoce una plantilla aunque se cambien sus textos', () => {
   expect(presetOf(recipe({ title: 'Otro' }))).toBe('resize');
   expect(presetOf(recipe({ split: '30' }))).toBeUndefined();
+});
+
+test('quita las tomas falladas, coloca lo demás y no deja respiros sueltos', () => {
+  const heard = [
+    { start: 1, end: 1.4, text: ' Mal' },
+    { start: 4, end: 4.4, text: ' Bien' },
+  ];
+  const removed = [{ start: 0.9 * S, end: 3.8 * S }];
+  const cut = cutVideo(
+    video(10),
+    levels(10, [
+      [1, 1.5],
+      [4, 9],
+    ]),
+    true,
+    removed,
+  );
+  // Quedan una décima antes de la toma mala y lo bueno: solo se conserva lo segundo.
+  expect(cut.segments).toHaveLength(1);
+  expect((cut.segments[0]?.sourceIn ?? 0) / S).toBeCloseTo(3.8, 1);
+  const words = placeWords(cut, heard);
+  expect(words.map(({ text }) => text)).toEqual([' Bien']);
+  expect(words[0]?.start).toBeCloseTo(0.2, 1);
+
+  const loud = cutVideo(video(10), undefined, false, removed);
+  expect(loud.segments).toHaveLength(2);
+  expect(loud.duration / S).toBeCloseTo(7.1, 1);
+});
+
+test('una receta guardada antes sigue valiendo, sin cortes nuevos', () => {
+  const old: Partial<Recipe> = recipe({ split: '60', silences: true });
+  delete old.retakes;
+  delete old.best;
+  const parsed = recipeSchema.parse(old);
+  expect(parsed).toMatchObject({ retakes: false, best: 'all', split: '60' });
+  for (const id of PRESET_IDS) {
+    expect(
+      presetOf({ ...PRESETS[id], title: '', handle: '', color: '', language: 'es', precise: true }),
+    ).toBe(id);
+  }
+});
+
+test('solo escucha si algo depende de lo que se dice', () => {
+  expect(needsSpeech(recipe())).toBe(false);
+  expect(needsSpeech(recipe({ best: '5' }))).toBe(false);
+  expect(needsSpeech(recipe({ best: '5', split: '30' }))).toBe(true);
+  expect(needsSpeech(recipe({ retakes: true }))).toBe(true);
+  expect(needsSpeech(recipe({ captions: 'viral' }))).toBe(true);
+  expect(cutsBySpeech(recipe({ captions: 'viral' }))).toBe(false);
+});
+
+test('el color propio pinta la palabra que suena y el titular, y se lee encima', () => {
+  const cut = cutVideo(video(5), undefined, false);
+  const build = (color: string) =>
+    buildPart(cut, {
+      ...part,
+      recipe: recipe({ captions: 'viral', title: 'Hola', color }),
+      words: [{ start: 1, end: 1.5, text: ' Hola' }],
+      range: { start: 0, end: cut.duration },
+    })
+      .tracks.flatMap(({ clips }) => clips)
+      .filter((clip) => clip.kind === 'text');
+  const [caption, title] = build('#1a237e');
+  expect(caption).toMatchObject({ highlight: { type: 'color', color: '#1a237e' } });
+  expect(title).toMatchObject({ text: { box: '#1a237e', color: '#ffffff' } });
+  expect(build('')[1]).toMatchObject({ text: { box: '#ffffff', color: '#111111' } });
 });
