@@ -1,0 +1,146 @@
+.splash {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  overflow: hidden;
+  pointer-events: none;
+  /* Si la aplicación no llega a arrancar, lo que haya debajo no se queda tapado. */
+  animation: splash-give-up 0s 10s forwards;
+}
+.splash-half {
+  position: absolute;
+  inset: 0;
+  background: var(--color-stage);
+  transition: transform 0.6s cubic-bezier(0.7, 0, 0.2, 1);
+}
+/* Las dos mitades se solapan un poco para que no asome una raya entre ellas. */
+.splash-half-a {
+  clip-path: polygon(0 0, calc(50% + 17dvh + 1px) 0, calc(50% - 17dvh + 1px) 100%, 0 100%);
+}
+.splash-half-b {
+  clip-path: polygon(calc(50% + 17dvh) 0, 100% 0, 100% 100%, calc(50% - 17dvh) 100%);
+}
+.splash-content {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.5rem;
+  transition: opacity 0.15s;
+}
+.splash-mark {
+  width: 7.5rem;
+  overflow: visible;
+}
+.splash-a {
+  fill: var(--color-ink);
+  animation: splash-a 0.6s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.splash-b {
+  fill: var(--color-edge);
+  animation: splash-b 0.6s 0.3s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.splash-cut {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.35;
+  stroke-dasharray: 1;
+  animation: splash-cut 0.55s 0.05s cubic-bezier(0.5, 0, 0.2, 1) both;
+}
+/* El nombre se abre a lo ancho: la letra es variable, no se deforma. */
+.splash-word {
+  font-size: 1.75rem;
+  line-height: 1;
+  font-weight: 800;
+  animation: splash-word 0.75s 0.55s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+.splash-foot {
+  position: absolute;
+  bottom: calc(3rem + env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.75rem;
+  color: var(--color-muted);
+  animation: splash-in 0.3s 0.5s both;
+}
+.splash-bar {
+  position: relative;
+  width: 9rem;
+  height: 2px;
+  overflow: hidden;
+  background: var(--color-raised);
+}
+.splash-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--color-edge);
+  animation: splash-bar 1.1s 0.5s cubic-bezier(0.6, 0, 0.3, 1) infinite both;
+}
+.splash[data-leaving] .splash-content {
+  opacity: 0;
+}
+.splash[data-leaving] .splash-half-a {
+  transform: translateX(-100%);
+}
+.splash[data-leaving] .splash-half-b {
+  transform: translateX(100%);
+}
+
+@keyframes splash-give-up {
+  to {
+    visibility: hidden;
+  }
+}
+@keyframes splash-a {
+  from {
+    opacity: 0;
+    transform: translate(-4px, 12px);
+  }
+}
+@keyframes splash-b {
+  from {
+    opacity: 0;
+    transform: translate(4px, -12px);
+  }
+}
+@keyframes splash-cut {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  60% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes splash-word {
+  from {
+    opacity: 0;
+    font-stretch: 62%;
+    letter-spacing: -0.04em;
+  }
+  to {
+    font-stretch: 125%;
+    letter-spacing: 0.02em;
+  }
+}
+@keyframes splash-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes splash-bar {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}

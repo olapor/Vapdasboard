@@ -22,9 +22,11 @@ export const en: Messages = {
   ...channelEn,
   ...communityEn,
   ...teleprompterEn,
+  loading: 'Loading',
   joint: {
     sections: 'Sections',
     automate: 'Create',
+    projects: 'Projects',
     channel: 'My channel',
     community: 'Community',
   },

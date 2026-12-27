@@ -40,7 +40,7 @@ export function IdeasPicker({ niche, onNiche, onUse }: IdeasPickerProps) {
                 <button
                   type="button"
                   onClick={() => onUse(preset, hook)}
-                  className="flex h-full w-full flex-col gap-2 rounded-2xl bg-panel p-4 text-left hover:bg-raised"
+                  className="flex h-full w-full flex-col gap-2 rounded-box bg-panel p-4 text-left hover:bg-raised"
                 >
                   <span className="text-muted">{name}</span>
                   <span className="text-lg leading-snug font-semibold text-balance">{hook}</span>

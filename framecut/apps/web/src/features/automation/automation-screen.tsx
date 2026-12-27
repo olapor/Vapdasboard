@@ -2,16 +2,7 @@
 
 import { useEffect, useState, useSyncExternalStore } from 'react';
 import { useRouter } from 'next/navigation';
-import {
-  ArrowRight,
-  ChevronLeft,
-  Lightbulb,
-  Plus,
-  ScrollText,
-  Square,
-  Upload,
-  Wand2,
-} from 'lucide-react';
+import { ArrowRight, ChevronLeft, ChevronRight, Plus, Square, Video, Scissors } from 'lucide-react';
 import { useStore } from 'zustand';
 import { useCloudFeatures } from '@/features/account/cloud-features';
 import { useFileDrop } from '@/features/editor/media/use-file-drop';
@@ -68,7 +59,7 @@ type Step = 'videos' | 'style' | 'publish';
 type View = Step | 'results';
 
 const MAIN_BUTTON =
-  'h-14 w-full rounded-full px-10 text-lg pointer-coarse:h-14 sm:mx-auto sm:flex sm:w-auto sm:min-w-72';
+  'h-14 w-full px-10 text-lg pointer-coarse:h-14 sm:mx-auto sm:flex sm:w-auto sm:min-w-72';
 
 const isVideo = ({ type, name }: File) =>
   type.startsWith('video/') || /\.(mp4|mov|m4v|webm|mkv)$/i.test(name);
@@ -155,59 +146,67 @@ function Workspace({ initial }: { initial: View }) {
         )}
         {view === 'results' ? (
           !running && (
-            <Button className="rounded-full" onClick={() => show('videos')}>
+            <Button onClick={() => show('videos')}>
               <Plus className="size-4" aria-hidden="true" /> {a.another}
             </Button>
           )
         ) : (
           <div className="flex grow items-center gap-3">
-            <p className="shrink-0 text-muted">{a.stepOf(step + 1, steps.length)}</p>
-            <div aria-hidden="true" className="flex max-w-60 grow gap-1.5">
+            <p className="sr-only">{a.stepOf(step + 1, steps.length)}</p>
+            <div aria-hidden="true" className="flex grow gap-1 sm:max-w-60">
               {steps.map((name, index) => (
                 <span
                   key={name}
-                  className={cx('h-1.5 grow rounded-full', index <= step ? 'bg-edge' : 'bg-raised')}
+                  className={cx(
+                    'h-1 grow -skew-x-[19deg]',
+                    index <= step ? 'bg-edge' : 'bg-raised',
+                  )}
                 />
               ))}
             </div>
           </div>
         )}
         {items.length > 0 && view !== 'results' && (
-          <Button variant="secondary" className="rounded-full" onClick={() => show('results')}>
+          <Button variant="secondary" onClick={() => show('results')}>
             {a.resultsCount(items.length)}
           </Button>
         )}
       </div>
-      <h1 className="text-3xl font-bold text-balance font-wide sm:text-4xl">{a.questions[view]}</h1>
+      <h1 className="text-[2rem] leading-[1.05] font-extrabold text-balance font-wide sm:text-5xl">
+        {a.questions[view]}
+      </h1>
 
       {view === 'videos' && (
         <>
-          <section
-            className={cx(
-              'flex flex-col items-center gap-3 rounded-3xl border-2 border-dashed px-4 py-14 text-center sm:py-20',
-              dragging ? 'border-edge bg-raised' : 'border-line bg-panel',
-            )}
-          >
-            <Button
-              className="h-16 rounded-full px-10 text-lg pointer-coarse:h-16"
-              variant={files.length > 0 ? 'secondary' : 'primary'}
-              onClick={() => void pickFiles({ accept: 'video/*', multiple: true }).then(add)}
-            >
-              <Upload className="size-5" aria-hidden="true" />
-              {files.length > 0 ? a.addMore : a.add}
-            </Button>
-            <Button
-              variant="secondary"
-              className="h-14 rounded-full px-6 text-base pointer-coarse:h-14"
+          {/* El logotipo es el mando: cada pieza es una manera de empezar. */}
+          <div className="relative -mx-4 h-[min(24rem,45dvh)] sm:mx-0 sm:h-96 sm:max-w-2xl">
+            <button
+              type="button"
               onClick={() => setPrompting(true)}
+              className="hover:bg-white cut-a flex items-start bg-ink p-5 text-left text-xl leading-tight font-bold text-stage font-wide sm:p-7 sm:text-2xl"
             >
-              <ScrollText className="size-5" aria-hidden="true" /> {a.prompter}
-            </Button>
-            <p className="text-muted">
-              <span className="pointer-coarse:hidden">{a.drop} </span>
-              {a.stays}
-            </p>
-          </section>
+              <span className="flex max-w-[78%] flex-col gap-3">
+                <Video className="size-8" strokeWidth={1.75} aria-hidden="true" /> {a.prompter}
+              </span>
+            </button>
+            <button
+              type="button"
+              onClick={() => void pickFiles({ accept: 'video/*', multiple: true }).then(add)}
+              className={cx(
+                'cut-b flex items-end justify-end p-5 text-right text-2xl leading-tight font-bold text-on-edge font-wide hover:bg-edge-strong sm:p-7 sm:text-3xl',
+                dragging ? 'bg-edge-strong' : 'bg-edge',
+              )}
+            >
+              <span className="flex max-w-[86%] flex-col items-end gap-3">
+                <Plus className="size-12" strokeWidth={1.75} aria-hidden="true" />
+                {files.length > 0 ? a.addMore : a.add}
+              </span>
+            </button>
+          </div>
+          <p className="-mt-2 text-muted">
+            <span className="pointer-coarse:hidden">{a.drop} </span>
+            {a.stays}
+          </p>
           {files.length > 0 && (
             <ul
               aria-label={a.chosen}
@@ -223,7 +222,7 @@ function Workspace({ initial }: { initial: View }) {
             </ul>
           )}
           {prepared && (
-            <p role="status" className="rounded-2xl bg-panel p-4 text-base">
+            <p role="status" className="rounded-box bg-panel p-4 text-base">
               {a.ideaReady(prepared)}
             </p>
           )}
@@ -242,21 +241,21 @@ function Workspace({ initial }: { initial: View }) {
               }}
             />
           ) : (
-            <Button
-              variant="secondary"
-              className="h-12 self-center rounded-full px-6 text-base pointer-coarse:h-12"
+            <button
+              type="button"
               onClick={() => setIdeas(true)}
+              className="flex h-16 items-center justify-between rounded-ctl border-y border-line text-left text-base font-semibold hover:text-edge sm:max-w-2xl"
             >
-              <Lightbulb className="size-5" aria-hidden="true" /> {a.ideas}
-            </Button>
+              {a.ideas} <ChevronRight className="size-5 text-muted" aria-hidden="true" />
+            </button>
           )}
         </>
       )}
 
-      {view === 'style' && <RecipeForm recipe={recipe} onChange={setRecipe} />}
+      {view === 'style' && <RecipeForm sample={files[0]} recipe={recipe} onChange={setRecipe} />}
 
       {view === 'publish' && (
-        <section className="flex max-w-2xl flex-col gap-4 rounded-3xl bg-panel p-5 sm:p-6">
+        <section className="flex max-w-2xl flex-col gap-4 rounded-box bg-panel p-5 sm:p-6">
           <Channels
             drafts={drafts}
             onChange={setDrafts}
@@ -295,7 +294,7 @@ function Workspace({ initial }: { initial: View }) {
           </div>
           {running && <p className="text-muted">{a.keepOpen}</p>}
           {items.length === 0 ? (
-            <p className="rounded-2xl bg-panel p-6 text-base text-muted">{a.noResults}</p>
+            <p className="rounded-box bg-panel p-6 text-base text-muted">{a.noResults}</p>
           ) : (
             <ul className="flex flex-col gap-4">
               {items.map((item) => (
@@ -337,7 +336,7 @@ function Workspace({ initial }: { initial: View }) {
             </Button>
           ) : (
             <Button className={MAIN_BUTTON} disabled={running} onClick={start}>
-              <Wand2 className="size-5" aria-hidden="true" />
+              <Scissors className="size-5" aria-hidden="true" />
               {publishes && !review ? a.startAndPublish(files.length) : a.start(files.length)}
             </Button>
           )}

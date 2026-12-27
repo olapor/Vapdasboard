@@ -55,7 +55,7 @@ function Membership() {
     );
   if (state.status === 'loading') return <Loading />;
   if (state.status === 'failed' && state.code === 'not_installed') {
-    return <p className="rounded-2xl bg-panel p-6 text-base">{c.soon}</p>;
+    return <p className="rounded-box bg-panel p-6 text-base">{c.soon}</p>;
   }
   if (state.status === 'failed') {
     return <LoadFailed code={state.code} onRetry={() => void reload()} />;

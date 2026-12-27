@@ -218,7 +218,7 @@ function Overview({ accountId, overview, onRefresh, onVideo }: OverviewProps) {
         </p>
       )}
       {repeat.length > 0 && (
-        <section className="flex flex-col gap-3 rounded-3xl bg-panel p-4 sm:p-5">
+        <section className="flex flex-col gap-3 rounded-box bg-panel p-4 sm:p-5">
           <h2 className="text-lg font-semibold font-wide">{c.repeat.title}</h2>
           <p className="max-w-prose text-base text-muted">{c.repeat.body}</p>
           <ul className="flex flex-col gap-2">

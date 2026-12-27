@@ -20,7 +20,6 @@ export const automationEn: typeof automationEs = {
     ideaReady: (hook) =>
       `Idea ready: “${hook}”. Record it and, once you have it, choose the video here.`,
     welcome: {
-      safe: 'If you already had projects on this device, they are still here.',
       title: 'You record. I do the rest.',
       body: 'Your videos edit themselves, with captions, ready to publish.',
       signIn: 'I already have an account',

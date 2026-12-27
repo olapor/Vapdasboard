@@ -15,7 +15,7 @@ test.describe('navegador en inglés', () => {
     await expectAccessible(page);
 
     await page.getByRole('link', { name: 'Back to Projects' }).click();
-    await page.getByLabel('Language').selectOption('es');
+    await page.getByLabel('Language').filter({ visible: true }).selectOption('es');
     await expect(page.getByRole('heading', { name: 'Proyectos' })).toBeVisible();
     await expect(page.locator('html')).toHaveAttribute('lang', 'es');
     await page.reload();

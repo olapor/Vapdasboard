@@ -18,7 +18,6 @@ export const automationEs = {
     ideaReady: (hook: string) =>
       `Idea preparada: «${hook}». Grábala y, cuando la tengas, elige el vídeo aquí.`,
     welcome: {
-      safe: 'Si ya tenías proyectos en este dispositivo, siguen guardados.',
       title: 'Graba. Lo demás lo hago yo.',
       body: 'Edita tus vídeos solo, con subtítulos, y déjalos listos para publicar.',
       signIn: 'Ya tengo cuenta',

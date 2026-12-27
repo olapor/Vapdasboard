@@ -8,8 +8,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: 'Editor de vídeo · Video editor',
     start_url: '/',
     display: 'standalone',
-    background_color: '#141414',
-    theme_color: '#141414',
+    background_color: '#000000',
+    theme_color: '#000000',
     categories: ['photo', 'video', 'productivity'],
     icons: [
       { src: '/icon-192.png', sizes: '192x192', type: 'image/png' },

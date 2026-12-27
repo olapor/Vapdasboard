@@ -24,7 +24,7 @@ export function TextField({ label, hint, ...props }: TextFieldProps) {
         id={id}
         required
         aria-describedby={hint ? `${id}-hint` : undefined}
-        className="field"
+        className="field h-12 px-3.5 text-base pointer-coarse:h-14"
         {...props}
       />
       {hint && (

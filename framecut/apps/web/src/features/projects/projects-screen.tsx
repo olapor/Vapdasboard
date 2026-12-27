@@ -3,13 +3,14 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { HardDrive, Plus, Sparkles, Wand2 } from 'lucide-react';
+import { HardDrive, Plus, Play, Scissors } from 'lucide-react';
 import { MediaError } from '@framecut/engine';
 import { mediaStore, projectRepository } from '@/data';
 import type { ProjectSummary } from '@/data';
 import { BACKUP_EXTENSION, BackupError, restoreBackup } from '@/data/backup';
 import { restoreUnsaved } from '@/data/rescue';
 import { AccountLink } from '@/features/account/account-link';
+import { Sections } from '@/features/automation/sections';
 import { CloudOnly } from '@/features/cloud/cloud-only';
 import { ProjectCloud } from '@/features/cloud/project-cloud';
 import { isProblem } from '@/features/cloud/status-label';
@@ -136,25 +137,30 @@ export function ProjectsScreen() {
   };
 
   return (
-    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 sm:px-8">
-      <header className="flex h-16 items-center justify-between">
+    <div className="mx-auto flex min-h-dvh max-w-7xl flex-col px-4 pb-20 sm:px-8 sm:pb-0">
+      <header className="flex h-16 items-center justify-between gap-4">
         <Logo />
+        <Sections />
         <div className="flex items-center gap-2">
           <InstallApp />
           <AccountLink />
-          <LanguageSelect />
+          <div className="max-sm:hidden">
+            <LanguageSelect />
+          </div>
         </div>
       </header>
       <main className="flex grow flex-col pb-10">
         <div className="mt-6 mb-6 flex flex-wrap items-center justify-between gap-4">
-          <h1 className="text-3xl font-semibold font-wide">{t.projects.title}</h1>
+          <h1 className="text-[2rem] leading-[1.05] font-extrabold font-wide sm:text-5xl">
+            {t.projects.title}
+          </h1>
           {projects.length > 0 && (
             <div className="flex flex-wrap gap-2">
               <ButtonLink href="/automatizar" variant="secondary" prefetch={false}>
-                <Wand2 className="size-4" aria-hidden="true" /> {t.automation.open}
+                <Scissors className="size-4" aria-hidden="true" /> {t.automation.open}
               </ButtonLink>
               <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
-                <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
+                <Play className="size-4" aria-hidden="true" /> {t.sample.open}
               </Button>
               <OpenBackup onOpen={onOpenBackup} />
               <Button onClick={() => setCreating(true)}>
@@ -192,18 +198,18 @@ export function ProjectsScreen() {
         )}
 
         {list.status === 'ready' && projects.length === 0 && (
-          <div className="flex flex-col items-start gap-4 rounded-box bg-panel p-6 sm:p-10">
+          <div className="flex flex-col gap-4 sm:max-w-md">
             <h2 className="text-xl font-semibold font-wide">{t.projects.emptyTitle}</h2>
             <p className="max-w-prose text-base text-muted">{t.projects.emptyBody}</p>
-            <div className="flex flex-wrap gap-2">
+            <div className="flex flex-col gap-2 pointer-coarse:*:h-14 pointer-coarse:*:text-base">
               <Button onClick={() => setCreating(true)}>
                 <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
               </Button>
               <ButtonLink href="/automatizar" variant="secondary" prefetch={false}>
-                <Wand2 className="size-4" aria-hidden="true" /> {t.automation.open}
+                <Scissors className="size-4" aria-hidden="true" /> {t.automation.open}
               </ButtonLink>
               <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
-                <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
+                <Play className="size-4" aria-hidden="true" /> {t.sample.open}
               </Button>
               <OpenBackup onOpen={onOpenBackup} />
             </div>
@@ -262,6 +268,9 @@ export function ProjectsScreen() {
             {t.landing.link}
           </Link>
         </p>
+        <div className="mt-4 pl-6 sm:hidden">
+          <LanguageSelect />
+        </div>
       </main>
 
       <NewProjectDialog open={creating} onOpenChange={setCreating} />

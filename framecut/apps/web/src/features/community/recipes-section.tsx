@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Share2, Wand2 } from 'lucide-react';
+import { Share2, Scissors } from 'lucide-react';
 import { TextField } from '@/features/account/form-parts';
 import { loadRecipe, personal, saveRecipe } from '@/features/automation/recipe';
 import type { Recipe } from '@/features/automation/recipe';
@@ -171,7 +171,7 @@ function RecipeCard({
       <p className="text-base wrap-anywhere">{description}</p>
       <p className="text-muted">{summary(t, recipe)}</p>
       <Button className="self-start" aria-label={c.recipes.useName(name)} onClick={use}>
-        <Wand2 className="size-4" aria-hidden="true" /> {c.recipes.use}
+        <Scissors className="size-4" aria-hidden="true" /> {c.recipes.use}
       </Button>
     </li>
   );

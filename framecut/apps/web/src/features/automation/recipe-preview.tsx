@@ -1,105 +1,87 @@
+import type { ReactNode } from 'react';
+import { cx } from '@/ui/cx';
 import type { PresetId } from './recipe';
+import { SAMPLE_FRAMES } from './use-frames';
+import type { Frames } from './use-frames';
 
-/** Una persona hablando, en formas. `x` la desplaza dentro del cuadro. */
-function Person({ scale = 1 }: { scale?: number }) {
+function Phone({
+  image,
+  className,
+  children,
+}: {
+  image: string;
+  className?: string;
+  children?: ReactNode;
+}) {
   return (
-    <g transform={`translate(45 84) scale(${scale})`}>
-      <circle cy="-16" r="13" className="fill-ink/85" />
-      <path d="M-27 76V36C-27 14-16 2 0 2s27 12 27 34v40z" className="fill-ink/85" />
-    </g>
-  );
-}
-
-function Phone({ x = 0, children }: { x?: number; children: React.ReactNode }) {
-  return (
-    <svg
-      x={x}
-      width="90"
-      height="160"
-      viewBox="0 0 90 160"
-      className="overflow-hidden"
-      style={{ clipPath: 'inset(0 round 12px)' }}
+    <div
+      className={cx(
+        'relative aspect-[9/16] h-full shrink-0 overflow-hidden rounded-lg bg-well bg-cover bg-center',
+        className,
+      )}
+      style={{ backgroundImage: `url("${image}")` }}
     >
       {children}
-    </svg>
+    </div>
   );
 }
 
-/** Cómo queda un vídeo con cada receta. Es un dibujo: no pretende ser un vídeo de nadie. */
-export function RecipePreview({ preset, words }: { preset: PresetId; words: string }) {
+interface RecipePreviewProps {
+  preset: PresetId;
+  words: string;
+  frames?: Frames;
+}
+
+/** Qué hace cada estilo, enseñado con el vídeo de quien lo elige. */
+export function RecipePreview({ preset, words, frames = SAMPLE_FRAMES }: RecipePreviewProps) {
   const [first = '', second = ''] = words.split(' ');
+  const [one, two, three] = frames;
   const caption = (
-    <g textAnchor="middle" className="text-[13px] font-bold [font-stretch:80%]">
-      <rect x="10" y="121" width="70" height="19" rx="4" className="fill-well/80" />
-      <text x="45" y="135">
-        <tspan className="fill-ink">{first} </tspan>
-        <tspan className="fill-edge">{second}</tspan>
-      </text>
-    </g>
+    <span className="absolute inset-x-0 bottom-[14%] flex justify-center">
+      <span className="rounded bg-well/85 px-2 py-0.5 text-sm font-bold text-ink [font-stretch:85%]">
+        {first} <span className="text-edge">{second}</span>
+      </span>
+    </span>
   );
   return (
-    <svg
-      viewBox={preset === 'clips' ? '-30 0 150 160' : '0 0 90 160'}
-      aria-hidden="true"
-      className="h-36 w-full sm:h-44"
-    >
-      {preset === 'talk' && (
-        <Phone>
-          <rect width="90" height="160" rx="12" className="fill-clip-video" />
-          <Person scale={1.25} />
-          {caption}
-        </Phone>
+    <div aria-hidden="true" className="flex h-40 w-full items-center justify-center overflow-hidden sm:h-48">
+      {preset === 'talk' && <Phone image={one}>{caption}</Phone>}
+      {preset === 'clips' && (
+        <>
+          <Phone image={two} className="-mr-16 scale-[0.8] opacity-60" />
+          <Phone image={one} className="z-10 outline-4 outline-panel">
+            {caption}
+          </Phone>
+          <Phone image={three} className="-ml-16 scale-[0.8] opacity-60" />
+        </>
       )}
-      {preset === 'clips' &&
-        [1, 2, 0].map((index) => (
-          <g
-            key={index}
-            transform={
-              ['', 'translate(-26 16) scale(.8)', 'translate(44 16) scale(.8)'][index] || undefined
-            }
-          >
-            <Phone>
-              <rect
-                width="90"
-                height="160"
-                rx="12"
-                className={index === 0 ? 'fill-clip-video' : 'fill-text-clip'}
-              />
-              <Person />
-              {index === 0 && caption}
-            </Phone>
-          </g>
-        ))}
       {preset === 'music' && (
-        <Phone>
-          <rect width="90" height="160" rx="12" className="fill-clip-audio" />
-          {[22, 46, 70, 38, 58, 30, 50].map((height, index) => (
-            <rect
-              key={index}
-              x={11 + index * 10}
-              y={80 - height / 2}
-              width="6"
-              height={height}
-              rx="3"
-              className="fill-track-audio"
-            />
-          ))}
+        <Phone image={one}>
+          {/* Tres planos en uno: aquí se corta al ritmo. */}
+          <span
+            className="absolute inset-0 bg-cover bg-center [clip-path:polygon(0_40%,100%_26%,100%_64%,0_78%)]"
+            style={{ backgroundImage: `url("${two}")` }}
+          />
+          <span
+            className="absolute inset-0 bg-cover bg-center [clip-path:polygon(0_78%,100%_64%,100%_100%,0_100%)]"
+            style={{ backgroundImage: `url("${three}")` }}
+          />
+          <span className="absolute inset-x-0 top-1/2 flex h-12 -translate-y-1/2 items-center justify-center gap-1">
+            {[35, 80, 55, 100, 45, 90, 30].map((height, index) => (
+              <span key={index} className="w-1 bg-ink" style={{ height: `${height}%` }} />
+            ))}
+          </span>
         </Phone>
       )}
       {preset === 'resize' && (
-        <Phone>
-          <rect width="90" height="160" rx="12" className="fill-text-clip" />
-          <g opacity=".35" transform="translate(-22 -28) scale(1.5)">
-            <Person />
-          </g>
-          <svg y="55" width="90" height="50" viewBox="0 0 90 50">
-            <rect width="90" height="50" className="fill-clip-video" />
-            <g transform="translate(22 -16) scale(.5)">
-              <Person />
-            </g>
-          </svg>
+        <Phone image={one}>
+          <span className="absolute inset-0 bg-well/40 backdrop-blur-md" />
+          <span
+            className="absolute inset-x-0 top-1/2 aspect-video -translate-y-1/2 bg-cover bg-center"
+            style={{ backgroundImage: `url("${one}")` }}
+          />
         </Phone>
       )}
-    </svg>
+    </div>
   );
 }

@@ -21,9 +21,11 @@ export const es = {
   ...channelEs,
   ...communityEs,
   ...teleprompterEs,
+  loading: 'Cargando',
   joint: {
     sections: 'Secciones',
     automate: 'Crear',
+    projects: 'Proyectos',
     channel: 'Mi canal',
     community: 'Comunidad',
   },

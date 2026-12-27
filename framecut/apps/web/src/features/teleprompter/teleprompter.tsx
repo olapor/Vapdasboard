@@ -19,8 +19,7 @@ import { loadScript, loadSettings, saveScript, saveSettings } from './prompt-sto
 import { createStudio } from './studio';
 import { startTake } from './take';
 
-const MAIN_BUTTON =
-  'h-14 w-full rounded-full px-6 text-lg pointer-coarse:h-14 sm:mx-auto sm:max-w-sm';
+const MAIN_BUTTON = 'h-14 w-full px-6 text-lg pointer-coarse:h-14 sm:mx-auto sm:max-w-sm';
 
 interface TeleprompterProps {
   /** Quien lo recibe es quien cierra esta pantalla. */
@@ -80,7 +79,7 @@ export function Teleprompter({ onRecorded, onClose }: TeleprompterProps) {
               placeholder={t.placeholder}
               value={text}
               onChange={(event) => changeText(event.target.value)}
-              className="min-h-40 w-full flex-1 resize-none rounded-3xl border border-control bg-panel p-5 text-lg placeholder:text-muted"
+              className="min-h-40 w-full flex-1 resize-none rounded-box border border-control bg-panel p-5 text-lg placeholder:text-muted"
             />
             <p className="text-center text-base text-muted">
               {empty ? t.withoutScript : t.estimate(clock(speakingSeconds(text)))}
@@ -109,7 +108,7 @@ export function Teleprompter({ onRecorded, onClose }: TeleprompterProps) {
       case 'problem':
         return (
           <Screen title={t.problemTitle} onClose={close}>
-            <div className="my-auto flex flex-col items-center gap-4 rounded-3xl bg-panel p-6 text-center">
+            <div className="my-auto flex flex-col items-center gap-4 rounded-box bg-panel p-6 text-center">
               <VideoOff className="size-10 text-edge" aria-hidden="true" />
               <p role="alert" className="text-lg">
                 {t.problems[state.problem]}
@@ -136,7 +135,7 @@ export function Teleprompter({ onRecorded, onClose }: TeleprompterProps) {
         return (
           <Screen title={t.reviewTitle} onClose={close}>
             {state.notice && (
-              <p role="status" className="rounded-3xl bg-panel p-4 text-center text-base">
+              <p role="status" className="rounded-box bg-panel p-4 text-center text-base">
                 {t.notices[state.notice]}
               </p>
             )}
@@ -145,7 +144,7 @@ export function Teleprompter({ onRecorded, onClose }: TeleprompterProps) {
               controls
               playsInline
               aria-label={t.reviewVideo}
-              className="min-h-0 w-full flex-1 rounded-3xl bg-well object-contain"
+              className="min-h-0 w-full flex-1 rounded-box bg-well object-contain"
             />
             <Button className={MAIN_BUTTON} onClick={() => onRecorded(state.file)}>
               {t.use}

@@ -1,6 +1,7 @@
 'use client';
 
 import { useActionState } from 'react';
+import type { ReactNode } from 'react';
 import Link from 'next/link';
 import { useMessages } from '@/i18n';
 import {
@@ -13,15 +14,19 @@ import {
   signUp,
 } from './actions';
 import type { FormState } from './actions';
+import { markOpened } from './passkey';
+import { PasskeySignIn } from './passkey-ui';
 import { EmailField, FormError, NewPasswordField, SubmitButton, TextField } from './form-parts';
 
 const EMPTY: FormState = {};
+const wide = 'h-14 w-full text-base pointer-coarse:h-14';
 const formClass = 'flex flex-col gap-4';
 const linkClass = 'rounded-ctl text-edge underline underline-offset-4';
 
 interface EntryProps {
   destination: string;
   google: boolean;
+  passkeys: boolean;
 }
 
 /** Conserva el destino al pasar de Entrar a Crear cuenta. */
@@ -32,12 +37,24 @@ function GoogleButton({ destination }: { destination: string }) {
   const t = useMessages();
   return (
     <>
-      <form action={signInWithGoogle} className={formClass}>
+      <form action={signInWithGoogle} onSubmit={markOpened} className={formClass}>
         <input type="hidden" name="seguir" value={destination} />
-        <SubmitButton variant="secondary">{t.account.google}</SubmitButton>
+        <SubmitButton variant="secondary" className={wide}>
+          {t.account.google}
+        </SubmitButton>
       </form>
-      <p className="text-center text-muted">{t.account.or}</p>
     </>
+  );
+}
+
+/** Las maneras de entrar sin escribir, y debajo la de siempre. */
+function OtherWays({ children }: { children: ReactNode }) {
+  const t = useMessages();
+  return (
+    <div className="flex flex-col gap-3">
+      {children}
+      <p className="mt-2 text-center text-muted">{t.account.or}</p>
+    </div>
   );
 }
 
@@ -54,13 +71,18 @@ function ResendForm({ email }: { email: string }) {
   );
 }
 
-export function SignInForm({ destination, google }: EntryProps) {
+export function SignInForm({ destination, google, passkeys }: EntryProps) {
   const t = useMessages();
   const [state, action] = useActionState(signIn, EMPTY);
   return (
     <>
-      {google && <GoogleButton destination={destination} />}
-      <form action={action} className={formClass}>
+      {(google || passkeys) && (
+        <OtherWays>
+          {passkeys && <PasskeySignIn destination={destination} />}
+          {google && <GoogleButton destination={destination} />}
+        </OtherWays>
+      )}
+      <form action={action} onSubmit={markOpened} className={formClass}>
         <input type="hidden" name="seguir" value={destination} />
         <EmailField defaultValue={state.email} />
         <TextField
@@ -70,7 +92,7 @@ export function SignInForm({ destination, google }: EntryProps) {
           autoComplete="current-password"
         />
         <FormError code={state.error} />
-        <SubmitButton>{t.account.signIn}</SubmitButton>
+        <SubmitButton className={wide}>{t.account.signIn}</SubmitButton>
       </form>
       {state.error === 'unconfirmed' && state.email && <ResendForm email={state.email} />}
       <p>
@@ -98,7 +120,7 @@ function SentNotice({ children }: { children: string }) {
   );
 }
 
-export function SignUpForm({ destination, google }: EntryProps) {
+export function SignUpForm({ destination, google }: Omit<EntryProps, 'passkeys'>) {
   const t = useMessages();
   const [state, action] = useActionState(signUp, EMPTY);
   if (state.done) {
@@ -114,13 +136,17 @@ export function SignUpForm({ destination, google }: EntryProps) {
   return (
     <>
       <p className="text-base text-muted">{t.account.optional}</p>
-      {google && <GoogleButton destination={destination} />}
+      {google && (
+        <OtherWays>
+          <GoogleButton destination={destination} />
+        </OtherWays>
+      )}
       <form action={action} className={formClass}>
         <input type="hidden" name="seguir" value={destination} />
         <EmailField defaultValue={state.email} />
         <NewPasswordField label={t.account.password} />
         <FormError code={state.error} />
-        <SubmitButton>{t.account.signUp}</SubmitButton>
+        <SubmitButton className={wide}>{t.account.signUp}</SubmitButton>
       </form>
       <p className="text-muted">
         {t.account.haveAccount}{' '}
@@ -144,7 +170,7 @@ export function RecoveryForm() {
           <p className="text-base text-muted">{t.account.recoverBody}</p>
           <EmailField defaultValue={state.email} />
           <FormError code={state.error} />
-          <SubmitButton>{t.account.recoverAction}</SubmitButton>
+          <SubmitButton className={wide}>{t.account.recoverAction}</SubmitButton>
         </form>
       )}
       <Link href="/entrar" className={linkClass}>

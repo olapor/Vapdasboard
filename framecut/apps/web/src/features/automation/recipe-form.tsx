@@ -25,18 +25,22 @@ import {
 } from './recipe';
 import type { Recipe } from './recipe';
 import { RecipePreview } from './recipe-preview';
+import { useFrames } from './use-frames';
 
 interface RecipeFormProps {
+  /** El primero de los vídeos elegidos: los estilos se enseñan con él. */
+  sample: File | undefined;
   recipe: Recipe;
   onChange: (recipe: Recipe) => void;
 }
 
-export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
+export function RecipeForm({ sample, recipe, onChange }: RecipeFormProps) {
   const t = useMessages();
   const a = t.automation;
   const locale = useLocale();
   const current = presetOf(recipe);
   const listens = needsSpeech(recipe);
+  const frames = useFrames(sample);
   const [open, setOpen] = useState(false);
   const set = (changes: Partial<Recipe>) => onChange({ ...recipe, ...changes });
   const languages = new Intl.DisplayNames(locale, { type: 'language' });
@@ -72,7 +76,7 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
           {PRESET_IDS.map((id) => (
             <label
               key={id}
-              className="flex cursor-pointer flex-col gap-3 rounded-2xl bg-panel p-3 pt-4 text-center hover:bg-raised has-checked:bg-raised has-checked:outline-2 has-checked:outline-edge has-focus-visible:outline-2 has-focus-visible:outline-ink"
+              className="flex cursor-pointer flex-col gap-3 rounded-box bg-panel p-3 hover:bg-raised has-checked:bg-raised has-checked:outline-2 has-checked:outline-edge has-focus-visible:outline-2 has-focus-visible:outline-ink"
             >
               <input
                 type="radio"
@@ -81,12 +85,10 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
                 checked={current === id}
                 onChange={() => onChange({ ...PRESETS[id], ...personal(recipe) })}
               />
-              <RecipePreview preset={id} words={a.previewWords} />
+              <RecipePreview preset={id} words={a.previewWords} frames={frames} />
               <span>
-                <span className="block text-base font-semibold text-balance">
-                  {a.presets[id].name}
-                </span>
-                <span className="mt-0.5 block text-balance text-muted">{a.presets[id].hint}</span>
+                <span className="block text-base font-semibold">{a.presets[id].name}</span>
+                <span className="mt-0.5 block text-muted">{a.presets[id].hint}</span>
               </span>
             </label>
           ))}
@@ -104,7 +106,7 @@ export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
         {current === undefined && <span className="text-muted">({a.custom})</span>}
       </button>
       {open && (
-        <div className="flex flex-col gap-4 rounded-2xl bg-panel p-4 sm:p-5">
+        <div className="flex flex-col gap-4 rounded-box bg-panel p-4 sm:p-5">
           <Field label={a.hook}>
             {(id) => (
               <input

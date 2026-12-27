@@ -134,7 +134,10 @@ test('quitarlo de la nube borra sus archivos y deja lo de aquí', async ({ page,
   await expect.poll(() => cloud.objects()).not.toContain(key);
 });
 
-test('sin sesión no se ven los proyectos, y lo local sigue ahí al entrar', async ({ page, cloud }) => {
+test('sin sesión no se ven los proyectos, y lo local sigue ahí al entrar', async ({
+  page,
+  cloud,
+}) => {
   await signUp(page, cloud);
   await uploadProject(page, 'Mío');
   await page.goto('/cuenta');

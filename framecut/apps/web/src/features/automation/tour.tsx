@@ -88,14 +88,14 @@ function Pages({ onDone }: { onDone: () => void }) {
         {!last && (
           <Button
             variant="secondary"
-            className="h-12 grow basis-0 rounded-full text-base pointer-coarse:h-12"
+            className="h-12 grow basis-0 text-base pointer-coarse:h-12"
             onClick={onDone}
           >
             {a.tour.skip}
           </Button>
         )}
         <Button
-          className="h-12 grow basis-0 rounded-full text-base pointer-coarse:h-12"
+          className="h-12 grow basis-0 text-base pointer-coarse:h-12"
           onClick={() => (last ? onDone() : setPage(page + 1))}
         >
           {last ? a.tour.done : a.nextPlain}

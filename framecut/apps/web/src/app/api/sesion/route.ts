@@ -1,4 +1,5 @@
 import { cloudConfig } from '@/server/cloud';
+import { signInMethods } from '@/features/account/providers';
 import { currentUser } from '@/server/session';
 
 const noStore = { 'cache-control': 'private, no-store' };
@@ -9,7 +10,13 @@ export async function GET() {
   try {
     const user = await currentUser();
     return Response.json(
-      { account: user && { id: user.id, email: user.email ?? '' } },
+      {
+        account: user && {
+          id: user.id,
+          email: user.email ?? '',
+          passkeys: (await signInMethods()).passkeys,
+        },
+      },
       { headers: noStore },
     );
   } catch {

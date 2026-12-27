@@ -31,7 +31,8 @@ Solo se ha probado en Chromium. La velocidad al exportar depende del dispositivo
 - **Comunidad:** votar títulos y miniaturas, y compartir recetas. Necesita las cuentas y la migración de diciembre.
 
 **Las cuentas** ya funcionan en la web publicada. Con ellas encendidas, toda la aplicación pide entrar; sin conexión se
-puede seguir trabajando. Los proyectos en la nube y las suscripciones
+puede seguir trabajando. Para entrar con Face ID o la huella, activa Passkeys en Supabase (Authentication → Passkeys) con el dominio de la web
+como «Relying Party ID»: el botón aparece solo. Si algún día cambias de dominio, cada persona tendrá que activarlo otra vez. Los proyectos en la nube y las suscripciones
 están hechos y apagados: se encienden al poner sus claves ([puesta en marcha](./docs/puesta-en-marcha-nube.md)).
 El servicio que exporta en el servidor está en [apps/render](./apps/render/README.md). Funciona en local; todavía no está
 conectado a la aplicación.

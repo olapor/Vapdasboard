@@ -35,7 +35,7 @@ export function ItemCard({ item, ...actions }: OutputActions & { item: Item }) {
   const doing = parts > 1 ? `${a.steps[step]}, ${a.ofParts(part, parts)}` : a.steps[step];
   const percent = `${Math.round(value * 100)} %`;
   return (
-    <li className="flex flex-col gap-3 rounded-3xl bg-panel p-4 sm:p-5">
+    <li className="flex flex-col gap-3 rounded-box bg-panel p-4 sm:p-5">
       <div className="flex items-baseline justify-between gap-3">
         <h3 className="min-w-0 truncate text-base font-semibold">{name}</h3>
         <p role="status" className="shrink-0 text-muted">
@@ -95,7 +95,7 @@ function OutputRow({
   );
   const editable = !sent && captionLines(document).length > 0;
   return (
-    <li className="flex flex-col gap-3 rounded-2xl bg-raised p-3 sm:flex-row">
+    <li className="flex flex-col gap-3 rounded-box bg-raised p-3 sm:flex-row">
       <video
         src={url}
         controls
