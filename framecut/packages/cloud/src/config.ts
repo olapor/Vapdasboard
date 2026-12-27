@@ -94,6 +94,13 @@ const stripeSchema = z
     });
   });
 
+const aiSchema = z.object({
+  ANTHROPIC_API_KEY: required.startsWith('sk-ant-', 'debe empezar por sk-ant-'),
+  // Sin valor por defecto: el modelo decide lo que cuesta cada uso, y lo elige el propietario.
+  ANTHROPIC_MODEL: required.regex(/^[\w.:@-]+$/, 'no es un identificador de modelo'),
+  ANTHROPIC_API_URL: localService.optional(),
+});
+
 export interface DatabaseConfig {
   url: string;
   secretKey: string;
@@ -120,6 +127,12 @@ export interface StripeConfig {
   apiUrl: string;
   webhookSecret: string;
   planByPrice: ReadonlyMap<string, PaidPlanId>;
+}
+
+export interface AiConfig {
+  apiKey: string;
+  model: string;
+  apiUrl: string;
 }
 
 export function readDatabaseConfig(env: Environment): DatabaseConfig {
@@ -163,17 +176,27 @@ export function readStripeConfig(env: Environment): StripeConfig {
   };
 }
 
+export function readAiConfig(env: Environment): AiConfig {
+  const values = read(aiSchema, env);
+  return {
+    apiKey: values.ANTHROPIC_API_KEY,
+    model: values.ANTHROPIC_MODEL,
+    apiUrl: values.ANTHROPIC_API_URL ?? 'https://api.anthropic.com',
+  };
+}
+
 export interface CloudConfig {
   accounts?: AccountsConfig;
   storage?: StorageConfig;
   billing?: StripeConfig;
+  ai?: AiConfig;
   /** Partes a medio configurar. Quedan apagadas: la aplicación funciona igual sin ellas. */
   problems: ConfigurationError[];
 }
 
 /**
  * Lo que está configurado. Sin ninguna variable no hay nube, y es una situación normal. Los archivos y los
- * pagos necesitan cuentas. Una clave secreta publicada sí es un error que detiene la aplicación.
+ * pagos necesitan cuentas; la IA, además, los pagos: es solo para quien tiene un plan. Una clave secreta publicada sí es un error que detiene la aplicación.
  */
 export function readCloudConfig(source: Environment): CloudConfig {
   assertNoPublicSecrets(source);
@@ -200,10 +223,15 @@ export function readCloudConfig(source: Environment): CloudConfig {
   if (!accounts) return { problems };
   const storage = attempt(Object.keys(storageSchema.shape), readStorageConfig);
   const billing = attempt(Object.keys(stripeSchema.shape), readStripeConfig);
+  const ai = attempt(Object.keys(aiSchema.shape), readAiConfig);
+  if (ai && !billing) {
+    problems.push(new ConfigurationError(['ANTHROPIC_*: hacen falta también las de Stripe']));
+  }
   return {
     accounts,
     ...(storage && { storage }),
     ...(billing && { billing }),
+    ...(ai && billing && { ai }),
     problems,
   };
 }
@@ -231,8 +259,9 @@ const SECRET_NAMES = [
   'R2_SECRET_ACCESS_KEY',
   'STRIPE_SECRET_KEY',
   'STRIPE_WEBHOOK_SECRET',
+  'ANTHROPIC_API_KEY',
 ];
-const SECRET_PREFIX = /^(sb_secret_|whsec_|sk_|rk_)/;
+const SECRET_PREFIX = /^(sb_secret_|whsec_|sk_|rk_|sk-ant-)/;
 
 /** Next.js incluye en el código del navegador toda variable que empiece por `NEXT_PUBLIC_`. */
 function publicSecrets(env: Environment): string[] {

@@ -14,3 +14,6 @@ export * from './billing/stripe-client';
 export * from './uploads/upload-service';
 export * from './uploads/validate-upload';
 export * from './uploads/maintenance';
+export * from './ai/contract';
+export * from './ai/messages-client';
+export * from './ai/run';
