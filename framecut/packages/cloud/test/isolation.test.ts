@@ -21,11 +21,19 @@ const TABLES: Record<string, string | null> = {
   stripe_events: null,
   storage_deletions: null,
   plans: null,
+  ai_limits: null,
+  ai_requests: null,
 };
 const OWNED = Object.entries(TABLES).flatMap(([table, column]) =>
   column ? [[table, column] as const] : [],
 );
-const SERVER_ONLY = ['stripe_customers', 'stripe_events', 'storage_deletions'];
+const SERVER_ONLY = [
+  'stripe_customers',
+  'stripe_events',
+  'storage_deletions',
+  'ai_limits',
+  'ai_requests',
+];
 
 describe.skipIf(!socket)('aislamiento entre usuarios', () => {
   let db: TestDatabase;
@@ -59,6 +67,7 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
     await db.server.saveVariant({ ...variant, key: createObjectKey('variants') });
     await db.user(owner).save(document, 1);
     await db.subscribe(owner, 'creator');
+    await db.server.reserveAi(owner, 'fix');
     return { project: document.id, asset: assetId };
   }
 
@@ -228,6 +237,10 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
       `select link_stripe_customer('${ana}', 'cus_x')`,
       `select release_render_seconds('${ana}', '${randomUUID()}')`,
       `select account_usage('${berto}')`,
+      `select ai_status('${berto}')`,
+      `select reserve_ai_request('${ana}', 'fix')`,
+      `select close_ai_request('${ana}', '${randomUUID()}', 'released')`,
+      `update ai_limits set requests_per_month = 1000000`,
       `update plans set storage_bytes = 1`,
       `update subscriptions set plan_id = 'studio'`,
       `insert into usage_ledger (owner_id, kind, reason, amount, reference) values ('${ana}', 'render_seconds', 'release', -1, '${ana}')`,

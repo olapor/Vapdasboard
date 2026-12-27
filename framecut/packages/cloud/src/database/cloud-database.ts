@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { SubscriptionChange } from '../billing/subscription-event';
 import type { RejectionReason, VerifiedMedia } from '../media/validate';
-import { planSchema } from '../plans/entitlements';
+import { planIdSchema, planSchema } from '../plans/entitlements';
 import type { Plan, Usage } from '../plans/entitlements';
 import type { CallFunction } from './rpc';
 
@@ -27,6 +27,17 @@ export type ValidationTask = z.infer<typeof validationTaskSchema>;
 
 const deletionSchema = z.object({ key: z.string(), uploadId: z.string().nullable() });
 export type StorageDeletion = z.infer<typeof deletionSchema>;
+
+const aiStatusSchema = z.object({
+  used: z.int(),
+  /** Cero si el plan no incluye las funciones con IA. */
+  limit: z.int(),
+  plans: z.array(z.object({ id: planIdSchema, limit: z.int() })).nullable(),
+});
+export type AiStatus = z.infer<typeof aiStatusSchema>;
+
+const aiReservationSchema = z.object({ id: z.string(), used: z.int(), limit: z.int() });
+export type AiReservation = z.infer<typeof aiReservationSchema>;
 
 const outcomeSchema = z.enum(['applied', 'duplicate', 'stale', 'ignored', 'ambiguous']);
 export type EventOutcome = z.infer<typeof outcomeSchema>;
@@ -153,6 +164,22 @@ export function createCloudDatabase(call: CallFunction) {
       }),
     releaseRender: (ownerId: string, jobId: string) =>
       flag('release_render_seconds', { p_owner: ownerId, p_reference: jobId }),
+
+    async aiStatus(ownerId: string): Promise<AiStatus> {
+      return aiStatusSchema.parse(await call('ai_status', { p_owner: ownerId }));
+    },
+    /** Aparta un uso antes de llamar a la API. Falla si el plan o cualquiera de los límites lo impide. */
+    async reserveAi(ownerId: string, kind: string): Promise<AiReservation> {
+      return aiReservationSchema.parse(
+        await call('reserve_ai_request', { p_owner: ownerId, p_kind: kind }),
+      );
+    },
+    /**
+     * `released` si la API no la cobró; `wasted` si pudo cobrarla sin dar nada útil. `false` si ya estaba
+     * cerrada.
+     */
+    closeAi: (ownerId: string, id: string, outcome: 'done' | 'wasted' | 'released') =>
+      flag('close_ai_request', { p_owner: ownerId, p_request: id, p_outcome: outcome }),
 
     /** Devuelve el cliente que ha quedado asociado, que puede ser otro si había uno antes. */
     async linkStripeCustomer(ownerId: string, customerId: string): Promise<string> {
