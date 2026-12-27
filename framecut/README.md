@@ -22,6 +22,14 @@ funciona sin conexión. Todo ocurre en el propio dispositivo: los vídeos no sal
 
 Solo se ha probado en Chromium. La velocidad al exportar depende del dispositivo.
 
+**Automatizar** (`/automatizar`, `/canal` y `/comunidad`)
+
+- **Crear:** uno o varios vídeos y una receta; salen montados y exportados solos, en el dispositivo.
+- **Publicar:** sube cada vídeo a YouTube y TikTok al terminar, o lo programa en YouTube. Apagado hasta poner las claves
+  ([guía](./docs/publicar-en-redes.md)). Probado solo contra un sustituto local, no contra las redes de verdad.
+- **Mi canal:** cifras, cambios y comentarios de YouTube.
+- **Comunidad:** votar títulos y miniaturas, y compartir recetas. Necesita las cuentas y la migración de diciembre.
+
 **Las cuentas** ya funcionan en la web publicada, y editar nunca pide una. Los proyectos en la nube y las suscripciones
 están hechos y apagados: se encienden al poner sus claves ([puesta en marcha](./docs/puesta-en-marcha-nube.md)).
 El servicio que exporta en el servidor está en [apps/render](./apps/render/README.md). Funciona en local; todavía no está

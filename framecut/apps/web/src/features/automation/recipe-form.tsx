@@ -1,0 +1,194 @@
+import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
+import { CAPTION_STYLES, FILTER_NAMES } from '@framecut/core';
+import {
+  PRECISE_BYTES,
+  SPEECH_BYTES,
+  SPEECH_LANGUAGES,
+} from '@/features/editor/captions/speech-model';
+import { formatBytes } from '@/features/editor/media/format';
+import { useLocale, useMessages } from '@/i18n';
+import { Checkbox } from '@/ui/checkbox';
+import { cx } from '@/ui/cx';
+import { Field } from '@/ui/field';
+import { PRESET_IDS, presetOf, PRESETS, RECIPE_MUSIC, SPLITS, TARGET_FORMATS } from './recipe';
+import type { Recipe } from './recipe';
+import { RecipePreview } from './recipe-preview';
+
+interface RecipeFormProps {
+  recipe: Recipe;
+  onChange: (recipe: Recipe) => void;
+}
+
+export function RecipeForm({ recipe, onChange }: RecipeFormProps) {
+  const t = useMessages();
+  const a = t.automation;
+  const locale = useLocale();
+  const current = presetOf(recipe);
+  const [open, setOpen] = useState(false);
+  const set = (changes: Partial<Recipe>) => onChange({ ...recipe, ...changes });
+  const languages = new Intl.DisplayNames(locale, { type: 'language' });
+  const select = <
+    K extends 'format' | 'fit' | 'split' | 'captions' | 'language' | 'music' | 'filter',
+  >(
+    key: K,
+    label: string,
+    options: readonly { value: Recipe[K]; label: string }[],
+  ) => (
+    <Field label={label}>
+      {(id) => (
+        <select
+          id={id}
+          className="field"
+          value={recipe[key]}
+          onChange={(event) => set({ [key]: event.target.value } as Partial<Recipe>)}
+        >
+          {options.map((option) => (
+            <option key={option.value} value={option.value}>
+              {option.label}
+            </option>
+          ))}
+        </select>
+      )}
+    </Field>
+  );
+  return (
+    <div className="flex flex-col gap-6">
+      <fieldset>
+        <legend className="sr-only">{a.recipe}</legend>
+        <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+          {PRESET_IDS.map((id) => (
+            <label
+              key={id}
+              className="flex cursor-pointer flex-col gap-3 rounded-2xl bg-panel p-3 pt-4 text-center hover:bg-raised has-checked:bg-raised has-checked:outline-2 has-checked:outline-edge has-focus-visible:outline-2 has-focus-visible:outline-ink"
+            >
+              <input
+                type="radio"
+                name="recipe"
+                className="sr-only"
+                checked={current === id}
+                onChange={() => {
+                  const { title, handle, language, precise } = recipe;
+                  onChange({ ...PRESETS[id], title, handle, language, precise });
+                }}
+              />
+              <RecipePreview preset={id} words={a.previewWords} />
+              <span>
+                <span className="block text-base font-semibold text-balance">
+                  {a.presets[id].name}
+                </span>
+                <span className="mt-0.5 block text-balance text-muted">{a.presets[id].hint}</span>
+              </span>
+            </label>
+          ))}
+        </div>
+      </fieldset>
+
+      <Field label={a.hook}>
+        {(id) => (
+          <input
+            id={id}
+            className="field"
+            value={recipe.title}
+            maxLength={120}
+            placeholder={a.hookPlaceholder}
+            onChange={(event) => set({ title: event.target.value })}
+          />
+        )}
+      </Field>
+
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={() => setOpen(!open)}
+        className="flex min-h-9 items-center gap-2 self-start rounded-ctl font-medium hover:text-edge pointer-coarse:min-h-11"
+      >
+        <ChevronDown className={cx('size-4', open && 'rotate-180')} aria-hidden="true" />
+        {a.adjust}
+        {current === undefined && <span className="text-muted">({a.custom})</span>}
+      </button>
+      {open && (
+        <div className="flex flex-col gap-4 rounded-2xl bg-panel p-4 sm:p-5">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {select(
+              'format',
+              a.format,
+              TARGET_FORMATS.map((value) => ({ value, label: a.formats[value] })),
+            )}
+            {select(
+              'fit',
+              a.fit,
+              (['cover', 'blur'] as const).map((value) => ({ value, label: a.fits[value] })),
+            )}
+            {select(
+              'split',
+              a.split,
+              SPLITS.map((value) => ({ value, label: a.splits[value] })),
+            )}
+            {select(
+              'music',
+              a.music,
+              RECIPE_MUSIC.map((value) => ({
+                value,
+                label: value === 'none' ? a.noMusic : t.library.sounds.moods[value],
+              })),
+            )}
+            {select('captions', a.captions, [
+              { value: 'none', label: a.noCaptions },
+              ...CAPTION_STYLES.map((value) => ({ value, label: t.captions.styles.names[value] })),
+            ])}
+            {recipe.captions !== 'none' &&
+              select(
+                'language',
+                a.language,
+                SPEECH_LANGUAGES.map((value) => ({ value, label: languages.of(value) ?? value })),
+              )}
+            {select('filter', a.filter, [
+              { value: 'none', label: a.noFilter },
+              ...FILTER_NAMES.map((value) => ({ value, label: t.clip.filters[value] })),
+            ])}
+            <Field label={a.handle}>
+              {(id) => (
+                <input
+                  id={id}
+                  className="field"
+                  value={recipe.handle}
+                  maxLength={40}
+                  placeholder={a.handlePlaceholder}
+                  autoCapitalize="none"
+                  onChange={(event) => set({ handle: event.target.value })}
+                />
+              )}
+            </Field>
+          </div>
+          <div className="flex flex-wrap gap-x-6">
+            <Checkbox
+              label={a.silences}
+              checked={recipe.silences}
+              onChange={(silences) => set({ silences })}
+            />
+            {recipe.silences && recipe.fit === 'cover' && (
+              <Checkbox
+                label={a.punchIn}
+                checked={recipe.punchIn}
+                onChange={(punchIn) => set({ punchIn })}
+              />
+            )}
+          </div>
+        </div>
+      )}
+      {recipe.captions !== 'none' && (
+        <div>
+          <Checkbox
+            label={a.precise}
+            checked={recipe.precise}
+            onChange={(precise) => set({ precise })}
+          />
+          <p className="text-muted">
+            {a.modelNote(formatBytes(recipe.precise ? PRECISE_BYTES : SPEECH_BYTES, locale))}
+          </p>
+        </div>
+      )}
+    </div>
+  );
+}

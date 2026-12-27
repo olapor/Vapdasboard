@@ -1,4 +1,7 @@
+import { automationEn } from './automation-en';
+import { channelEn } from './channel-en';
 import { cloudEn } from './cloud-en';
+import { communityEn } from './community-en';
 import type { Messages } from './es';
 
 export const en: Messages = {
@@ -14,6 +17,15 @@ export const en: Messages = {
   fps: (value) => `${value} fps`,
 
   ...cloudEn,
+  ...automationEn,
+  ...channelEn,
+  ...communityEn,
+  joint: {
+    sections: 'Sections',
+    automate: 'Create',
+    channel: 'My channel',
+    community: 'Community',
+  },
 
   notFound: {
     title: 'This page doesn’t exist',

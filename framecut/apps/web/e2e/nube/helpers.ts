@@ -57,6 +57,20 @@ export class Cloud {
     return (await control(this.baseURL, '/bucket')) as string[];
   }
 
+  /** Lo que ha llegado a las redes de mentira. */
+  async networks(): Promise<{
+    videos: {
+      bytes: number;
+      expected: number;
+      snippet: Record<string, unknown>;
+      status: Record<string, unknown>;
+    }[];
+    posts: { info: Record<string, unknown>; bytes: number; total: number }[];
+    replies: { parent: string; text: string }[];
+  }> {
+    return (await control(this.baseURL, '/redes')) as Awaited<ReturnType<Cloud['networks']>>;
+  }
+
   /** Enlace del último correo, cuando haya llegado el número `count`. */
   async link(to: string, count = 1): Promise<string> {
     await expect.poll(async () => (await this.mail(to)).count).toBe(count);

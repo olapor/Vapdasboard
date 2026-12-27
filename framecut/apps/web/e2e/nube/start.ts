@@ -6,6 +6,7 @@ import path from 'node:path';
 import { startS3Double } from '../../../../packages/cloud/test/s3-double.ts';
 import { startStripeDouble } from '../../../../packages/cloud/test/stripe-double.ts';
 import { startMailbox } from './mailbox.ts';
+import { startSocialDouble } from './social-double.ts';
 import { PUBLISHABLE_KEY, SECRET_KEY, startSupabase } from './supabase.ts';
 
 /*
@@ -58,6 +59,9 @@ async function start() {
   const bucket = await startS3Double();
   cleanups.push(() => void bucket.close());
 
+  const social = await startSocialDouble();
+  cleanups.push(social.close);
+
   const accounts = {
     SITE_URL: siteUrl,
     SUPABASE_URL: supabase.url,
@@ -78,6 +82,12 @@ async function start() {
       STRIPE_PRICES_CREATOR: 'price_creator, price_creator_anual',
       STRIPE_PRICES_PRO: 'price_pro',
       STRIPE_PRICES_STUDIO: 'price_studio',
+      SOCIAL_SECRET: Buffer.alloc(32, 1).toString('base64'),
+      SOCIAL_TEST_URL: social.url,
+      YOUTUBE_CLIENT_ID: 'youtube-pruebas',
+      YOUTUBE_CLIENT_SECRET: 'youtube-secreto',
+      TIKTOK_CLIENT_KEY: 'tiktok-pruebas',
+      TIKTOK_CLIENT_SECRET: 'tiktok-secreto',
     }),
   });
   cleanups.push(() => app.kill('SIGTERM'));
@@ -88,7 +98,7 @@ async function start() {
       postgresPort: supabase.postgresPort,
       supabaseUrl: supabase.url,
     },
-    { mailbox, bucket },
+    { mailbox, bucket, social },
   );
 }
 
@@ -118,6 +128,7 @@ function launch(variables: Record<string, string>) {
 interface Doubles {
   mailbox: Awaited<ReturnType<typeof startMailbox>>;
   bucket: Awaited<ReturnType<typeof startS3Double>>;
+  social: Awaited<ReturnType<typeof startSocialDouble>>;
 }
 
 function serveState(state: object, doubles?: Doubles) {
@@ -130,6 +141,7 @@ function serveState(state: object, doubles?: Doubles) {
         count: doubles?.mailbox.count(to ?? ''),
         text: doubles?.mailbox.last(to ?? '')?.text,
       }),
+      '/redes': () => doubles?.social.state(),
       '/bucket': () => [...(doubles?.bucket.objects.keys() ?? [])],
     };
     response.end(JSON.stringify(answers[pathname]?.()));

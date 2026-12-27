@@ -60,6 +60,12 @@ export async function openDestination(
       console.error(error); // Una política lo impide: queda el archivo temporal.
     }
   }
+  return openTemporary(fileName, format);
+}
+
+/** Destino que no pregunta nada: un archivo temporal o, si no se puede, la memoria. */
+export async function openTemporary(fileName: string, format: ExportFormat): Promise<Destination> {
+  const { mime } = FILE_TYPES[format];
   try {
     return await temporaryFile(fileName, format);
   } catch (error) {

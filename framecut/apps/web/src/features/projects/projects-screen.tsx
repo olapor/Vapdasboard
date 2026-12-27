@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { HardDrive, Plus, Sparkles } from 'lucide-react';
+import { HardDrive, Plus, Sparkles, Wand2 } from 'lucide-react';
 import { MediaError } from '@framecut/engine';
 import { mediaStore, projectRepository } from '@/data';
 import type { ProjectSummary } from '@/data';
@@ -17,7 +17,7 @@ import { useCloud, useCloudIds } from '@/features/cloud/use-cloud';
 import { exportFileName } from '@/features/editor/export/export-options';
 import { useMessages } from '@/i18n';
 import { LanguageSelect } from '@/i18n/language-select';
-import { Button } from '@/ui/button';
+import { Button, ButtonLink } from '@/ui/button';
 import { ConfirmDialog } from '@/ui/dialog';
 import { download } from '@/ui/download';
 import { Logo } from '@/ui/logo';
@@ -150,6 +150,9 @@ export function ProjectsScreen() {
           <h1 className="text-3xl font-semibold font-wide">{t.projects.title}</h1>
           {projects.length > 0 && (
             <div className="flex flex-wrap gap-2">
+              <ButtonLink href="/automatizar" variant="secondary" prefetch={false}>
+                <Wand2 className="size-4" aria-hidden="true" /> {t.automation.open}
+              </ButtonLink>
               <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
                 <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
               </Button>
@@ -196,6 +199,9 @@ export function ProjectsScreen() {
               <Button onClick={() => setCreating(true)}>
                 <Plus className="size-4" aria-hidden="true" /> {t.projects.create}
               </Button>
+              <ButtonLink href="/automatizar" variant="secondary" prefetch={false}>
+                <Wand2 className="size-4" aria-hidden="true" /> {t.automation.open}
+              </ButtonLink>
               <Button variant="secondary" disabled={preparing} onClick={() => void onOpenSample()}>
                 <Sparkles className="size-4" aria-hidden="true" /> {t.sample.open}
               </Button>

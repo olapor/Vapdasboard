@@ -17,8 +17,10 @@ export const reply = (body: unknown, status = 200) => Response.json(body, { stat
 export async function withAccount(
   request: Request,
   operation: (ownerId: string) => Promise<Response>,
+  /** Lo que tiene que estar encendido para que la operación exista. */
+  feature: 'storage' | 'social' | 'accounts' = 'storage',
 ): Promise<Response> {
-  if (!cloudConfig().storage) return new Response(null, { status: 404, headers });
+  if (!cloudConfig()[feature]) return new Response(null, { status: 404, headers });
   try {
     if (request.method !== 'GET' && !isSameOrigin(request)) throw new CloudError('forbidden', 403);
     const user = await currentUser();

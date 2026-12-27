@@ -1,4 +1,7 @@
+import { automationEs } from './automation-es';
+import { channelEs } from './channel-es';
 import { cloudEs } from './cloud-es';
+import { communityEs } from './community-es';
 
 export const es = {
   languageName: 'Español',
@@ -13,6 +16,15 @@ export const es = {
   fps: (value: string) => `${value} fps`,
 
   ...cloudEs,
+  ...automationEs,
+  ...channelEs,
+  ...communityEs,
+  joint: {
+    sections: 'Secciones',
+    automate: 'Crear',
+    channel: 'Mi canal',
+    community: 'Comunidad',
+  },
 
   notFound: {
     title: 'Esta página no existe',

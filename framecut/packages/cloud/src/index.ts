@@ -14,3 +14,7 @@ export * from './billing/stripe-client';
 export * from './uploads/upload-service';
 export * from './uploads/validate-upload';
 export * from './uploads/maintenance';
+export * from './social/network';
+export * from './social/seal';
+export { createNetwork } from './social/networks';
+export * from './social/channel';

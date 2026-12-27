@@ -1,4 +1,5 @@
-const ALLOWED = /^\/(?:cuenta|planes|editor\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/;
+const ALLOWED =
+  /^\/(?:cuenta|planes|automatizar|canal|comunidad|editor\/[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12})?$/;
 
 /**
  * Adónde ir después de entrar. Llega en la dirección, que cualquiera puede escribir en un enlace: solo se

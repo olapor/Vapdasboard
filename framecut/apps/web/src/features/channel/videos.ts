@@ -1,0 +1,46 @@
+import type { ChannelVideo, VideoChanges } from '@framecut/cloud';
+
+/** Hasta su hora, un vídeo programado es privado. */
+export const isScheduled = ({ privacy, publishAt }: ChannelVideo) =>
+  privacy === 'private' && publishAt !== undefined;
+
+/** Los programados, del que sale antes al que sale después, y el resto como vienen. */
+export function groupVideos(videos: readonly ChannelVideo[]) {
+  const time = ({ publishAt }: ChannelVideo) => Date.parse(publishAt ?? '');
+  return {
+    scheduled: videos.filter(isScheduled).toSorted((a, b) => time(a) - time(b)),
+    latest: videos.filter((video) => !isScheduled(video)),
+  };
+}
+
+/** Con menos vídeos, compararlos no dice nada. */
+const ENOUGH = 4;
+
+/** El vídeo público que destaca entre los últimos, o `undefined` si no hay ninguno claro. */
+export function standout(videos: readonly ChannelVideo[]) {
+  const ranked = videos
+    .filter(({ privacy }) => privacy === 'public')
+    .toSorted((a, b) => b.views - a.views);
+  const [best, second] = ranked;
+  if (!best || !second || ranked.length < ENOUGH || best.views === second.views) return undefined;
+  const views = (index: number) => ranked[index]?.views ?? 0;
+  const half = ranked.length / 2;
+  const median = Math.floor((views(Math.ceil(half) - 1) + views(Math.floor(half))) / 2);
+  return { video: best, count: ranked.length, median };
+}
+
+/** Lo que se va a guardar de verdad: YouTube no admite los signos `<` y `>`. */
+export const cleanChanges = ({ title, description, privacy }: VideoChanges): VideoChanges => ({
+  title: title.replaceAll(/[<>]/g, '').trim(),
+  description: description.replaceAll(/[<>]/g, ''),
+  privacy,
+});
+
+/** El vídeo tal como queda al guardarlo. Si deja de ser privado, deja de estar programado. */
+export function applyChanges(
+  { publishAt, ...video }: ChannelVideo,
+  changes: VideoChanges,
+): ChannelVideo {
+  const kept = publishAt !== undefined && changes.privacy === 'private';
+  return { ...video, ...changes, ...(kept && { publishAt }) };
+}
