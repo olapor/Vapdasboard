@@ -11,7 +11,7 @@ export const cloudEs = {
     passwordHint: (min: number) => `Al menos ${min} caracteres.`,
     signInTitle: 'Entrar en FRAMECUT',
     signUpTitle: 'Crear una cuenta',
-    optional: 'La cuenta es opcional: puedes editar y exportar sin ella.',
+    optional: 'Tus vídeos y proyectos se quedan en tu dispositivo. La cuenta es gratis.',
     noAccount: '¿No tienes cuenta?',
     haveAccount: '¿Ya tienes cuenta?',
     google: 'Continuar con Google',
@@ -182,7 +182,7 @@ export const cloudEs = {
     intro:
       'FRAMECUT es un editor multipista que funciona en una pestaña. Lee, compone y exporta en tu propio equipo: no hay que subir los vídeos a ninguna parte para trabajar con ellos.',
     start: 'Empezar a editar',
-    startNote: 'Gratis y sin cuenta.',
+    startNote: 'Gratis, con tu cuenta.',
     open: 'Abrir el editor',
     capture: 'Captura de la aplicación',
     editorAlt:
@@ -245,8 +245,8 @@ export const cloudEs = {
       ],
     },
     account: {
-      title: 'La cuenta es opcional',
-      body: 'Puedes crear una cuenta, pero no la necesitas para editar ni para exportar.',
+      title: 'Entras con tu cuenta',
+      body: 'Crear una cuenta es gratis. Tus vídeos y proyectos se quedan en tu dispositivo.',
       withCloud:
         'Con una cuenta puedes subir a la nube los proyectos que tú elijas y abrirlos en otro dispositivo. Lo que no subas se queda en el tuyo.',
       create: 'Crear cuenta',

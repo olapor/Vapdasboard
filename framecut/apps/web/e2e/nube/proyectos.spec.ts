@@ -134,14 +134,14 @@ test('quitarlo de la nube borra sus archivos y deja lo de aquí', async ({ page,
   await expect.poll(() => cloud.objects()).not.toContain(key);
 });
 
-test('sin sesión la nube no aparece, y lo local sigue igual', async ({ page, cloud }) => {
+test('sin sesión no se ven los proyectos, y lo local sigue ahí al entrar', async ({ page, cloud }) => {
   await signUp(page, cloud);
   await uploadProject(page, 'Mío');
   await page.goto('/cuenta');
   await page.getByRole('button', { name: 'Cerrar sesión' }).click();
   await expect(page).toHaveURL('/');
-  await expect(card(page, 'Mío')).toBeVisible();
-  await expect(page.getByText(/en la nube/i)).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Ya tengo cuenta' })).toBeVisible();
+  await expect(card(page, 'Mío')).toHaveCount(0);
 
   // Otra persona en el mismo navegador no hereda la nube de la anterior.
   await signUp(page, cloud);

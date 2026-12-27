@@ -12,7 +12,7 @@ export const cloudEn: typeof cloudEs = {
     passwordHint: (min) => `At least ${min} characters.`,
     signInTitle: 'Sign in to FRAMECUT',
     signUpTitle: 'Create an account',
-    optional: 'An account is optional: you can edit and export without one.',
+    optional: 'Your videos and projects stay on your device. The account is free.',
     noAccount: 'No account yet?',
     haveAccount: 'Already have an account?',
     google: 'Continue with Google',
@@ -177,7 +177,7 @@ export const cloudEn: typeof cloudEs = {
     intro:
       'FRAMECUT is a multitrack editor that runs in a tab. It reads, composes and exports on your own machine: you don’t have to upload your videos anywhere to work with them.',
     start: 'Start editing',
-    startNote: 'Free, no account.',
+    startNote: 'Free, with your account.',
     open: 'Open the editor',
     capture: 'Screenshot of the app',
     editorAlt:
@@ -239,8 +239,8 @@ export const cloudEn: typeof cloudEs = {
       ],
     },
     account: {
-      title: 'An account is optional',
-      body: 'You can create an account, but you don’t need one to edit or export.',
+      title: 'You sign in with your account',
+      body: 'Creating an account is free. Your videos and projects stay on your device.',
       withCloud:
         'With an account you can upload the projects you choose to the cloud and open them on another device. What you don’t upload stays on yours.',
       create: 'Create account',

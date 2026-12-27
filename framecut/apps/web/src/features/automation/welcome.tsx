@@ -35,6 +35,7 @@ export function Welcome({ destination }: { destination: string }) {
           {welcome.signIn}
         </ButtonLink>
       </div>
+      <p className="text-balance text-muted">{welcome.safe}</p>
       <LanguageSelect />
     </main>
   );

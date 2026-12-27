@@ -5,7 +5,7 @@ import { expect, signUp, test } from './helpers';
 test('solo con cuentas, no se ofrece nada de lo que falta', async ({ page, cloud }) => {
   test.skip(!cloud.onlyAccounts, 'Hay más cosas encendidas');
   await page.goto('/');
-  await page.getByRole('link', { name: 'Entrar' }).click();
+  await page.getByRole('link', { name: 'Ya tengo cuenta' }).click();
   await expect(page).toHaveURL(/\/entrar/);
 
   await signUp(page, cloud);

@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
 import { getMessages } from '@/i18n/server';
+import { AccountGate } from '@/features/account/account-gate';
 import { ProjectsScreen } from '@/features/projects/projects-screen';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -8,5 +9,9 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default function ProjectsPage() {
-  return <ProjectsScreen />;
+  return (
+    <AccountGate destination="/automatizar">
+      <ProjectsScreen />
+    </AccountGate>
+  );
 }

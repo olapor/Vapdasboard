@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { expectAccessible } from '../helpers';
 import { expect, newEmail, PASSWORD, signUp, submitCredentials, test } from './helpers';
 
@@ -7,7 +8,7 @@ test('sin cuenta no se entra, y al registrarse se vuelve a donde se iba', async 
   page,
   cloud,
 }) => {
-  for (const path of ['/canal', '/comunidad', '/automatizar']) {
+  for (const path of ['/', `/editor/${randomUUID()}`, '/canal', '/comunidad', '/automatizar']) {
     await page.goto(path);
     await expect(page.getByRole('heading', { name: 'Graba. Lo demás lo hago yo.' })).toBeVisible();
   }
