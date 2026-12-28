@@ -143,7 +143,16 @@ export function RecipeForm({ sample, recipe, onChange }: RecipeFormProps) {
                   a.best,
                   BEST.map((value) => ({ value, label: a.bests[value] })),
                 )}
-                {recipe.best !== 'all' && <p className="mt-1.5 text-muted">{a.bestNote}</p>}
+                {recipe.best !== 'all' && (
+                  <>
+                    <p className="my-1.5 text-muted">{a.bestNote}</p>
+                    <Checkbox
+                      label={a.moments.pick}
+                      checked={recipe.pick}
+                      onChange={(pick) => set({ pick })}
+                    />
+                  </>
+                )}
               </div>
             )}
             {select(

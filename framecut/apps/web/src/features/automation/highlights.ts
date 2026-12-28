@@ -1,5 +1,5 @@
 import { FLICKS_PER_SECOND, frameDuration } from '@framecut/core';
-import type { SpokenWord, TimeRange } from '@framecut/core';
+import type { Levels, SpokenWord, TimeRange } from '@framecut/core';
 import type { Cut } from './build';
 import type { Recipe } from './recipe';
 import { normalizeWord } from './retakes';
@@ -13,6 +13,15 @@ const SENTENCE_GAP = 0.8;
 const ENDS = /[.!?…。！？؟।]["'»”)]*\s*$/u;
 const ASKS = /[?？؟]["'»”)]*\s*$/u;
 const ABBREVIATION = /^\s*(sr|sra|dr|dra|mr|mrs|ms|vs|etc|ej)\.$/i;
+
+/** Por qué se propone un momento. */
+export type Reason = 'question' | 'hook' | 'numbers' | 'contrast' | 'pace' | 'loud' | 'ending';
+
+export interface Moment extends TimeRange {
+  /** De 0 a 100, para compararlo con los demás del mismo vídeo. No predice visitas. */
+  score: number;
+  reasons: Reason[];
+}
 
 interface Cues {
   /** Empieza con fuerza. */
@@ -99,20 +108,25 @@ function score(
   words: readonly SpokenWord[],
   sentences: readonly Sentence[],
   { seconds, usualPace, cues }: { seconds: number; usualPace: number; cues: Cues | undefined },
-): number {
+): { points: number; reasons: Reason[] } | undefined {
   const [opening] = sentences;
   const ending = sentences.at(-1);
   const from = opening && words[opening.first];
   const to = ending && words[ending.last];
-  if (!opening || !ending || !from || !to) return -Infinity;
+  if (!opening || !ending || !from || !to) return undefined;
   const length = Math.max(1, to.end - from.start);
   const text = sentences.map((sentence) => sentence.text).join(' ');
   const total = text.split(' ').length;
   let points = 0;
+  const reasons: Reason[] = [];
+  const add = (value: number, reason: Reason) => {
+    points += value;
+    reasons.push(reason);
+  };
 
   // Cómo empieza.
-  if (opening.asks) points += 3;
-  if (cues?.opener.test(opening.text)) points += 2.5;
+  if (opening.asks) add(3, 'question');
+  if (cues?.opener.test(opening.text)) add(2.5, 'hook');
   if (cues?.dependent.test(opening.text)) points -= 3;
   else if (cues?.linked.test(opening.text)) points -= 1.5;
   if (count(opening.text, cues?.you) > 0) points += 0.5;
@@ -120,14 +134,17 @@ function score(
 
   // Qué se dice.
   const numbers = (text.match(/\p{N}+/gu)?.length ?? 0) + count(text, cues?.numbers);
-  points += Math.min(1.5, numbers * 0.5);
-  points += Math.min(1, count(text, cues?.contrast) * 0.5);
+  if (numbers > 0) add(Math.min(1.5, numbers * 0.5), 'numbers');
+  const contrast = count(text, cues?.contrast);
+  if (contrast > 0) add(Math.min(1, contrast * 0.5), 'contrast');
   points += Math.min(1, (count(text, cues?.you) / total) * 15);
   points -= Math.min(2, (count(text, cues?.filler) / total) * 20);
   if (cues?.routine.test(text)) points -= 2;
 
   // Cómo suena: ritmo comparado con el resto del vídeo, y silencios largos.
-  points += clamp((total / length / usualPace - 1) * 2, -1, 1);
+  const pace = clamp((total / length / usualPace - 1) * 2, -1, 1);
+  if (pace >= 0.3) add(pace, 'pace');
+  else points += pace;
   let silence = 0;
   for (let index = opening.first; index < ending.last; index++) {
     const gap = (words[index + 1]?.start ?? 0) - (words[index]?.end ?? 0);
@@ -136,22 +153,47 @@ function score(
   points -= Math.min(3, silence * 0.5);
 
   // Cómo acaba: una pregunta al final deja sin la respuesta.
-  if (ending.closed && !ending.asks) points += 1;
+  if (ending.closed && !ending.asks) add(1, 'ending');
   if (ending.asks) points -= 1.5;
   points += 1.5 * Math.min(1, length / (seconds * 0.6));
-  return points;
+  return { points, reasons };
 }
+
+/** Lo fuerte que suena cada segundo del montaje, comparado con lo normal en ese vídeo. */
+function loudness({ segments, duration }: Cut, levels: Levels | undefined): number[] {
+  if (!levels) return [];
+  const { peaks, perSecond } = levels;
+  const seconds = Array.from({ length: Math.ceil(duration / FLICKS_PER_SECOND) }, () => 0);
+  for (const { start, end, sourceIn } of segments) {
+    const first = Math.floor((sourceIn / FLICKS_PER_SECOND) * perSecond);
+    const amount = Math.floor(((end - start) / FLICKS_PER_SECOND) * perSecond);
+    for (let index = 0; index < amount; index++) {
+      const at = Math.floor(start / FLICKS_PER_SECOND + index / perSecond);
+      seconds[at] = (seconds[at] ?? 0) + (peaks[first + index] ?? 0);
+    }
+  }
+  const usual = [...seconds].sort((a, b) => a - b)[Math.floor(seconds.length / 2)] ?? 0;
+  return usual > 0 ? seconds.map((level) => level / usual) : [];
+}
+
+const toScore = (points: number) => Math.round(clamp(40 + points * 4, 0, 100));
 
 /**
  * Elige hasta `amount` trozos que se entiendan solos, de `seconds` como mucho, en el orden del vídeo. Sin
  * suficiente transcripción devuelve `undefined`, y toca repartir el vídeo en partes seguidas.
  */
 export function planHighlights(
-  { duration, rate }: Cut,
+  cut: Cut,
   words: readonly SpokenWord[],
-  options: { seconds: number; amount: number; language: Recipe['language'] },
-): TimeRange[] | undefined {
-  const { seconds, amount, language } = options;
+  options: {
+    seconds: number;
+    amount: number;
+    language: Recipe['language'];
+    levels?: Levels | undefined;
+  },
+): Moment[] | undefined {
+  const { duration, rate } = cut;
+  const { seconds, amount, language, levels } = options;
   if (duration <= seconds * FLICKS_PER_SECOND || words.length < MIN_WORDS) return undefined;
   const sentences = sentencesOf(words);
   if (sentences.length < MIN_SENTENCES) return undefined;
@@ -182,7 +224,14 @@ export function planHighlights(
   const shortest = Math.min(15, seconds * 0.35) * FLICKS_PER_SECOND;
   const longest = seconds * FLICKS_PER_SECOND;
   const context = { seconds, usualPace, cues: CUES[language] };
-  const candidates: { range: TimeRange; points: number }[] = [];
+  const loud = loudness(cut, levels);
+  /** Risas, gritos o reacciones: un segundo que suena bastante más que el resto. */
+  const burst = ({ start, end }: TimeRange) =>
+    Math.max(
+      0,
+      ...loud.slice(Math.floor(start / FLICKS_PER_SECOND), Math.ceil(end / FLICKS_PER_SECOND)),
+    );
+  const candidates: { range: TimeRange; points: number; reasons: Reason[] }[] = [];
   sentences.forEach((first, from) => {
     for (let to = from; to < sentences.length; to++) {
       const last = sentences[to];
@@ -191,16 +240,23 @@ export function planHighlights(
       const length = range.end - range.start;
       if (length > longest) break;
       if (length < shortest) continue;
-      candidates.push({ range, points: score(words, sentences.slice(from, to + 1), context) });
+      const scored = score(words, sentences.slice(from, to + 1), context);
+      if (!scored) continue;
+      const strength = clamp((burst(range) - 1.4) * 2.5, 0, 1.5);
+      candidates.push({
+        range,
+        points: scored.points + strength,
+        reasons: strength >= 0.5 ? [...scored.reasons, 'loud'] : scored.reasons,
+      });
     }
   });
 
-  const chosen: TimeRange[] = [];
+  const chosen: Moment[] = [];
   // Con los mismos puntos, primero lo que se dice antes: `sort` conserva el orden.
-  for (const { range } of candidates.sort((a, b) => b.points - a.points)) {
+  for (const { range, points, reasons } of candidates.sort((a, b) => b.points - a.points)) {
     if (chosen.length === amount) break;
     if (chosen.every(({ start, end }) => range.end <= start || range.start >= end)) {
-      chosen.push(range);
+      chosen.push({ ...range, score: toScore(points), reasons });
     }
   }
   return chosen.length > 0 ? chosen.sort((a, b) => a.start - b.start) : undefined;

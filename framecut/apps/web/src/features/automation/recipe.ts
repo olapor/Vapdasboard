@@ -27,6 +27,8 @@ export const recipeSchema = z.object({
   split: z.enum(SPLITS),
   /** Cuántos momentos elegir al partir. */
   best: z.enum(BEST).default('all'),
+  /** Enseñar los momentos y esperar a que se elijan, antes de crear nada. */
+  pick: z.boolean().default(true),
   title: z.string().max(120),
   handle: z.string().max(40),
   /** Color propio para la palabra que suena y el titular. Vacío, los de la plantilla. */
@@ -56,6 +58,7 @@ const PLAIN: Style = {
   captions: 'none',
   split: 'none',
   best: 'all',
+  pick: true,
   music: 'none',
   filter: 'none',
 };

@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest';
 import { FLICKS_PER_SECOND as S } from '@framecut/core';
 import type { SpokenWord } from '@framecut/core';
-import { cutVideo } from './build';
+import { cutVideo, placeWords } from './build';
 import type { VideoAsset } from './build';
 import { planHighlights } from './highlights';
 
@@ -105,4 +105,42 @@ test('sin material para elegir no decide nada', () => {
   expect(planHighlights(cut, endless, options)).toBeUndefined();
   // El vídeo ya cabe entero.
   expect(planHighlights(cutVideo(video(25), undefined, false), words, options)).toBeUndefined();
+});
+
+test('explica la nota, y lo bueno puntúa más que lo plano', () => {
+  const moments = planHighlights(cut, words, { ...options, amount: 6 }) ?? [];
+  const find = (start: string) => moments.find((range) => heardIn(range).startsWith(start));
+  const hook = find('¿Sabes cuánto dinero');
+  expect(hook?.reasons).toEqual(expect.arrayContaining(['question', 'numbers', 'ending']));
+  const flat = moments.filter((range) => /^(Entonces|Y eso|Pues|Como)/.test(heardIn(range)));
+  for (const { score } of flat) expect(score).toBeLessThan(hook?.score ?? 0);
+  for (const { score } of moments) {
+    expect(score).toBeGreaterThanOrEqual(0);
+    expect(score).toBeLessThanOrEqual(100);
+  }
+});
+
+test('un momento que suena mucho más fuerte sube, también con silencios quitados antes', () => {
+  const perSecond = 10;
+  const total = Math.ceil(words.length * 0.4) + 11;
+  // Diez segundos callados al principio, y un grito en la segunda parte plana.
+  const later = words.map((word) => ({ ...word, start: word.start + 10, end: word.end + 10 }));
+  const shout = 10 + (FLAT + HOOK).split(/\s+/).length * 0.4 + 5;
+  const peaks = Uint8Array.from({ length: total * perSecond }, (_, index) => {
+    const second = index / perSecond;
+    if (second < 10) return 0;
+    return second > shout && second < shout + 3 ? 250 : 60;
+  });
+  const levels = { peaks, perSecond };
+  const trimmed = cutVideo(video(total), levels, true);
+  const heard = placeWords(trimmed, later);
+  const loud = (used?: typeof levels) =>
+    (planHighlights(trimmed, heard, { ...options, amount: 6, levels: used }) ?? []).filter(
+      ({ reasons }) => reasons.includes('loud'),
+    );
+  expect(loud()).toEqual([]);
+  const [moment] = loud(levels);
+  const at = (shout + 1 - (trimmed.segments[0]?.sourceIn ?? 0) / S) * S;
+  expect(moment?.start).toBeLessThan(at);
+  expect(moment?.end).toBeGreaterThan(at);
 });

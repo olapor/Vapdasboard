@@ -1,6 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import type { StoreApi } from 'zustand/vanilla';
-import type { Asset, ProjectDocument, SpokenWord } from '@framecut/core';
+import type { Asset, ProjectDocument, SpokenWord, TimeRange } from '@framecut/core';
 import { FLICKS_PER_SECOND, MAX_NAME_LENGTH } from '@framecut/core';
 import { MediaError, PEAKS_PER_SECOND } from '@framecut/engine';
 import type { MediaErrorCode } from '@framecut/engine';
@@ -13,10 +13,11 @@ import { downloadSound } from '@/features/editor/sounds/catalog';
 import { storeFile } from '@/features/projects/sample-project';
 import { keepScreenOn } from '@/ui/keep-screen-on';
 import { buildPart, cutVideo, placeWords, planParts } from './build';
-import type { VideoAsset } from './build';
+import type { Cut, VideoAsset } from './build';
 import { captionLines, correctCaptions } from './corrections';
 import { listen, render, RenderFailure } from './jobs';
 import { planHighlights } from './highlights';
+import type { Moment } from './highlights';
 import { cutsBySpeech, needsSpeech } from './recipe';
 import type { Recipe } from './recipe';
 import { findRetakes } from './retakes';
@@ -56,6 +57,14 @@ export interface Output {
   projectId?: string | undefined;
 }
 
+/** Un momento propuesto, con lo que hace falta para verlo y decidir. */
+export interface Proposal extends Moment {
+  id: string;
+  text: string;
+  /** Dónde está en el original, en segundos. */
+  source: { from: number; to: number };
+}
+
 export type ItemFailure =
   | { kind: 'media'; code: MediaErrorCode; detail: string }
   | { kind: 'export'; code: ExportFailureCode; detail: string };
@@ -66,7 +75,7 @@ type SpeechWarning = 'speech' | 'no-speech-cuts' | 'no-audio-cuts';
 export interface Item {
   id: string;
   name: string;
-  status: 'waiting' | 'working' | 'done' | 'failed' | 'canceled';
+  status: 'waiting' | 'working' | 'choosing' | 'done' | 'failed' | 'canceled';
   step: Step;
   /** De 0 a 1, dentro del paso. */
   value: number;
@@ -76,6 +85,8 @@ export interface Item {
   /** El vídeo ha salido, pero algo no se ha podido hacer. */
   warning?: 'captions' | 'no-speech' | 'no-audio' | SpeechWarning | 'music';
   failure?: ItemFailure;
+  /** Mientras se eligen: los momentos, del que más puntúa al que menos, y su vídeo. */
+  proposals?: { file: File; moments: Proposal[]; suggested: number } | undefined;
   outputs: Output[];
 }
 
@@ -99,6 +110,8 @@ export interface Runner {
   store: StoreApi<RunnerState>;
   start: (batch: Batch) => Promise<void>;
   cancel: () => void;
+  /** Los momentos que se quieren, tras verlos. Sin ninguno, ese vídeo se deja. */
+  choose: (itemId: string, proposalIds: readonly string[]) => void;
   /** Publica lo que esperaba el visto bueno, o repite lo que falló. */
   publish: (outputId: string, accountId: string) => Promise<void>;
   correct: (outputId: string, texts: ReadonlyMap<string, string>) => Promise<void>;
@@ -108,7 +121,32 @@ export interface Runner {
   clear: () => void;
 }
 
+const textIn = (words: readonly SpokenWord[], { start, end }: TimeRange) =>
+  words
+    .filter((word) => {
+      const at = word.start * FLICKS_PER_SECOND;
+      return at >= start && at < end;
+    })
+    .map(({ text }) => text)
+    .join('')
+    .trim();
+
+/** De un tramo del montaje al original. Puede durar más: ahí siguen los silencios quitados. */
+function sourceOf({ segments }: Cut, { start, end }: TimeRange) {
+  const inside = segments.filter((segment) => segment.end > start && segment.start < end);
+  const [first, last] = [inside[0], inside.at(-1)];
+  const toSource = (segment: Cut['segments'][number] | undefined, time: number) =>
+    segment ? (segment.sourceIn + time - segment.start) / FLICKS_PER_SECOND : 0;
+  return {
+    from: toSource(first, Math.max(start, first?.start ?? 0)),
+    to: toSource(last, Math.min(end, last?.end ?? 0)),
+  };
+}
+
 const baseName = (name: string) => name.replace(/\.[^.]+$/, '').slice(0, MAX_NAME_LENGTH - 12);
+
+/** Se proponen más de los pedidos, para poder cambiar uno que no guste. */
+const PROPOSED = 3;
 
 const isAtRisk = ({ items, running }: RunnerState) =>
   running || items.some(({ outputs }) => outputs.some(({ delivered }) => !delivered));
@@ -118,6 +156,7 @@ export function createRunner(): Runner {
   const destinations = new Map<string, Destination>();
   /** Cómo y con qué texto se publica cada vídeo: lo que se eligió al empezar. */
   const plans = new Map<string, { channels: readonly Channel[]; text: string }>();
+  const choices = new Map<string, (ids: readonly string[]) => void>();
   let nextSlot = 0;
   let controller: AbortController | undefined;
   /** Los originales no son de ningún proyecto todavía: sin esto, una limpieza los borraría. */
@@ -223,6 +262,37 @@ export function createRunner(): Runner {
     }
   };
 
+  const review = (
+    item: string,
+    file: File,
+    { cut, words, moments }: { cut: Cut; words: readonly SpokenWord[]; moments: Moment[] },
+    suggested: number,
+    signal: AbortSignal,
+  ): Promise<Moment[]> =>
+    new Promise((resolve, reject) => {
+      const proposals = moments
+        .map((moment) => ({
+          ...{ ...moment, id: crypto.randomUUID(), text: textIn(words, moment) },
+          source: sourceOf(cut, moment),
+        }))
+        .sort((a, b) => b.score - a.score);
+      signal.addEventListener(
+        'abort',
+        () => {
+          choices.delete(item);
+          change(item, { proposals: undefined });
+          reject(signal.reason as Error);
+        },
+        { once: true },
+      );
+      choices.set(item, (ids) => {
+        choices.delete(item);
+        change(item, { status: 'working', proposals: undefined });
+        resolve(proposals.filter(({ id }) => ids.includes(id)).sort((a, b) => a.start - b.start));
+      });
+      change(item, { status: 'choosing', proposals: { file, moments: proposals, suggested } });
+    });
+
   const process = async (
     { id, name }: Item,
     file: File,
@@ -230,7 +300,7 @@ export function createRunner(): Runner {
     music: Asset | undefined,
     signal: AbortSignal,
   ) => {
-    const { recipe, labels, channels, caption, review } = batch;
+    const { recipe, labels, channels, caption, review: approve } = batch;
     change(id, { status: 'working' });
     const asset = await storeFile(file, mediaStore, (value) => change(id, { value }), signal);
     if (asset.kind !== 'video') throw new MediaError('unsupported-file');
@@ -242,10 +312,18 @@ export function createRunner(): Runner {
     const words = placeWords(cut, heard);
     const seconds = recipe.split === 'none' ? undefined : Number(recipe.split);
     const { best, language } = recipe;
-    const moments =
+    const wanted = Number(best);
+    const found =
       seconds === undefined || best === 'all'
         ? undefined
-        : planHighlights(cut, words, { seconds, amount: Number(best), language });
+        : planHighlights(cut, words, {
+            ...{ seconds, language, levels },
+            amount: recipe.pick ? wanted + PROPOSED : wanted,
+          });
+    const moments =
+      found && recipe.pick
+        ? await review(id, file, { cut, words, moments: found }, wanted, signal)
+        : found;
     const parts = moments ?? planParts(cut, seconds, words);
     change(id, { parts: parts.length });
     const title = baseName(name);
@@ -264,19 +342,12 @@ export function createRunner(): Runner {
         id: crypto.randomUUID(),
         ...{ name: outputName, document, file: rendered.file, delivered: false },
         slot: nextSlot++,
-        transcript: words
-          .filter(({ start }) => {
-            const at = start * FLICKS_PER_SECOND;
-            return at >= range.start && at < range.end;
-          })
-          .map(({ text }) => text)
-          .join('')
-          .trim(),
+        transcript: textIn(words, range),
         publications: channels.map(({ account }) => ({
           ...{
             accountId: account.id,
             network: account.network,
-            status: review ? 'review' : 'waiting',
+            status: approve ? 'review' : 'waiting',
           },
         })),
       };
@@ -288,7 +359,7 @@ export function createRunner(): Runner {
           item.id === id ? { ...item, outputs: [...item.outputs, output] } : item,
         ),
       }));
-      if (review || channels.length === 0) continue;
+      if (approve || channels.length === 0) continue;
       change(id, { step: 'publishing', value: 0 });
       for (const channel of channels) await send(output.id, channel, text, signal);
     }
@@ -359,7 +430,7 @@ export function createRunner(): Runner {
         store.setState(({ items }) => ({
           running: false,
           items: items.map((item) =>
-            item.status === 'waiting' || item.status === 'working'
+            item.status === 'waiting' || item.status === 'working' || item.status === 'choosing'
               ? { ...item, status: 'canceled' }
               : item,
           ),
@@ -367,6 +438,7 @@ export function createRunner(): Runner {
       }
     },
     cancel: () => controller?.abort(new DOMException('Cancelado', 'AbortError')),
+    choose: (itemId, proposalIds) => choices.get(itemId)?.(proposalIds),
     async publish(outputId, accountId) {
       const plan = plans.get(outputId);
       const channel = plan?.channels.find(({ account }) => account.id === accountId);

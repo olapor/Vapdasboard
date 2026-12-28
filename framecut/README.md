@@ -25,6 +25,7 @@ Solo se ha probado en Chromium. La velocidad al exportar depende del dispositivo
 **Automatizar** (`/automatizar`, `/canal` y `/comunidad`)
 
 - **Crear:** uno o varios vídeos y una receta; salen montados y exportados solos, en el dispositivo.
+  De un vídeo largo propone los mejores momentos con su nota y el porqué, y se ven y se eligen antes de crearlos.
 - **Publicar:** sube cada vídeo a YouTube y TikTok al terminar, o lo programa en YouTube. Apagado hasta poner las claves
   ([guía](./docs/publicar-en-redes.md)). Probado solo contra un sustituto local, no contra las redes de verdad.
 - **Mi canal:** cifras, cambios y comentarios de YouTube.

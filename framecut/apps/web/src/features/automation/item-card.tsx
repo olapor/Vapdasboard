@@ -17,6 +17,7 @@ import { download } from '@/ui/download';
 import { Menu, MenuContent, MenuItem, MenuTrigger } from '@/ui/menu';
 import { Progress } from '@/ui/progress';
 import { captionLines } from './corrections';
+import { MomentPicker } from './moment-picker';
 import type { Item, Output, Publication, Runner } from './runner';
 
 interface OutputActions {
@@ -47,6 +48,9 @@ export function ItemCard({ item, ...actions }: OutputActions & { item: Item }) {
           <Progress label={`${doing}: ${name}`} value={value} text={percent} />
           <p className="text-muted">{doing}…</p>
         </div>
+      )}
+      {item.proposals && (
+        <MomentPicker {...item.proposals} onChoose={(ids) => actions.runner.choose(item.id, ids)} />
       )}
       {warning && <p className="text-edge">{a.warnings[warning]}</p>}
       {failure && (
