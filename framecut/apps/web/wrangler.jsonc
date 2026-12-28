@@ -8,4 +8,6 @@
   "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
   "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "framecut" }],
   "keep_vars": true,
+  // Alta sin correo de confirmación. Quítalo cuando haya un servicio de correo (SMTP) en Supabase.
+  "vars": { "SIGNUP_WITHOUT_EMAIL": "1" },
 }

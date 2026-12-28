@@ -96,6 +96,7 @@ export const cloudEs = {
       passkeyExists: 'Este dispositivo ya puede entrar así.',
       passkeyLimit: 'Hay demasiados dispositivos. Quita uno en tu cuenta.',
       credentials: 'El correo o la contraseña no son correctos.',
+      exists: 'Ese correo ya tiene cuenta. Entra con tu contraseña.',
       unconfirmed: 'Falta confirmar tu correo con el enlace que te enviamos.',
       weakPassword:
         'Elige una contraseña más larga o menos común. Tiene que tener entre 8 y 72 caracteres.',

@@ -44,12 +44,37 @@ export async function signIn(_: FormState, form: FormData): Promise<FormState> {
   redirect(safeDestination(text(form, 'seguir')));
 }
 
+const MAX_SIGNUPS_PER_HOUR = 300;
+
+/** Crea la cuenta ya confirmada y entra con ella. Nadie comprueba que el correo sea suyo. */
+async function signUpDirectly(
+  email: string,
+  password: string,
+): Promise<AccountErrorCode | undefined> {
+  const admin = createAdminClient();
+  const recent = await admin.rpc('signups_last_hour');
+  if (recent.error) return describeAuthError(recent.error);
+  if (Number(recent.data) >= MAX_SIGNUPS_PER_HOUR) return 'tooMany';
+  const created = await admin.auth.admin.createUser({ email, password, email_confirm: true });
+  const exists = created.error !== null && revealsAccount(created.error);
+  if (created.error && !exists) return describeAuthError(created.error);
+  const { error } = await (await sessionClient()).auth.signInWithPassword({ email, password });
+  if (!error) return undefined;
+  return exists ? 'exists' : describeAuthError(error);
+}
+
 export async function signUp(_: FormState, form: FormData): Promise<FormState> {
   const email = text(form, 'email').trim();
   const destination = safeDestination(text(form, 'seguir'));
   if (!emailSchema.safeParse(email).success) return { email, error: 'email' };
   const password = newPasswordSchema.safeParse(text(form, 'password'));
   if (!password.success) return { email, error: 'weakPassword' };
+  // Mientras no haya un servicio de correo propio: el enlace de confirmación no llegaría a nadie.
+  if (process.env['SIGNUP_WITHOUT_EMAIL'] === '1') {
+    const failed = await signUpDirectly(email, password.data);
+    if (failed) return { email, error: failed };
+    redirect(destination);
+  }
   const { data, error } = await (
     await sessionClient()
   ).auth.signUp({

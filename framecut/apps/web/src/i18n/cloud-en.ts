@@ -98,6 +98,7 @@ export const cloudEn: typeof cloudEs = {
       passkeyExists: 'This device can already sign in this way.',
       passkeyLimit: 'Too many devices. Remove one from your account.',
       credentials: 'The email or password is incorrect.',
+      exists: 'That email already has an account. Sign in with your password.',
       unconfirmed: 'You still need to confirm your email with the link we sent you.',
       weakPassword:
         'Choose a longer or less common password. It must be between 8 and 72 characters.',
