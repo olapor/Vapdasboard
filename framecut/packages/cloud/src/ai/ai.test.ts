@@ -62,9 +62,15 @@ describe('un uso', () => {
   });
 
   it('sin reserva no se llama a la API', async () => {
-    const { run, reserveAi } = setup();
+    const { run, reserveAi, reported } = setup();
     reserveAi.mockRejectedValueOnce(new CloudError('ai_plan_required', 403));
     await expect(run()).rejects.toThrow('ai_plan_required');
+    expect(reported).toEqual([]);
+    // El tope de todas las cuentas sí tiene que verlo el propietario.
+    const global = new CloudError('ai_global_limit', 503);
+    reserveAi.mockRejectedValueOnce(global);
+    await expect(run()).rejects.toThrow('ai_global_limit');
+    expect(reported).toEqual([global]);
     expect(claude.calls).toEqual([]);
   });
 

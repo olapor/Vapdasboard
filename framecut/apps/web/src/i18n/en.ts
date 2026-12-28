@@ -1,3 +1,4 @@
+import { aiEn } from './ai-en';
 import { cloudEn } from './cloud-en';
 import type { Messages } from './es';
 
@@ -14,6 +15,7 @@ export const en: Messages = {
   fps: (value) => `${value} fps`,
 
   ...cloudEn,
+  ai: aiEn,
 
   notFound: {
     title: 'This page doesn’t exist',
@@ -170,6 +172,7 @@ export const en: Messages = {
       'tracks.move': 'reorder tracks',
       'captions.applyStyle': 'change caption style',
       'clips.setHighlight': 'change highlighted word',
+      'captions.rewrite': 'correct captions',
       'captions.matchStyle': 'match captions',
       'tracks.add': 'add track',
       'tracks.remove': 'delete track',

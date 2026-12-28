@@ -57,6 +57,26 @@ export class Cloud {
     return (await control(this.baseURL, '/bucket')) as string[];
   }
 
+  /** Lo que ha recibido el sustituto de la API de Claude que contenga ese texto. */
+  async claudeCalls(containing: string): Promise<{ system: string; data: object }[]> {
+    const calls = (await control(this.baseURL, '/claude')) as { system: string; data: object }[];
+    return calls.filter((call) => JSON.stringify(call).includes(containing));
+  }
+
+  /** Suscripción vigente sin pasar por la página de pago, que tiene sus propias pruebas. */
+  async subscribe(email: string, plan: 'creator' | 'pro' | 'studio'): Promise<string> {
+    const [user] = await this.sql('select id from auth.users where email = $1', [email]);
+    const id = String(user?.['id']);
+    const mark = randomUUID().replaceAll('-', '');
+    await this.sql('select public.link_stripe_customer($1, $2)', [id, `cus_${mark}`]);
+    await this.sql(
+      `select public.apply_subscription_event($1, 'customer.subscription.created', now(), $2, $3, $4,
+         'active', now() + interval '30 days', false)`,
+      [`evt_${mark}`, `cus_${mark}`, `sub_${mark}`, plan],
+    );
+    return id;
+  }
+
   /** Enlace del último correo, cuando haya llegado el número `count`. */
   async link(to: string, count = 1): Promise<string> {
     await expect.poll(async () => (await this.mail(to)).count).toBe(count);

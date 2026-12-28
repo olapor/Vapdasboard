@@ -35,7 +35,11 @@ export async function runAi(
   ownerId: string,
   request: AiRequest,
 ): Promise<AiOutcome> {
-  const { id, used, limit } = await database.reserveAi(ownerId, request.kind);
+  const { id, used, limit } = await database.reserveAi(ownerId, request.kind).catch((error) => {
+    // Deja sin función a quien la paga: solo lo arregla el propietario.
+    if (error instanceof CloudError && error.code === 'ai_global_limit') report(error);
+    throw error;
+  });
   const close = async (outcome: 'done' | 'wasted' | 'released') => {
     // Si no se puede cerrar, la reserva se queda contada. No es motivo para perder el resultado.
     await database.closeAi(ownerId, id, outcome).catch(report);

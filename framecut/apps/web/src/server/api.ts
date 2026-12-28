@@ -13,12 +13,15 @@ export const reply = (body: unknown, status = 200) => Response.json(body, { stat
 /**
  * Envuelve cada operación de la nube: comprueba que está encendida, que la petición sale de esta web y
  * quién la hace. `ownerId` es siempre el de la sesión: ninguna ruta acepta uno por parámetro.
+ *
+ * `part` es la parte de la configuración que hace falta.
  */
 export async function withAccount(
   request: Request,
   operation: (ownerId: string) => Promise<Response>,
+  part: 'storage' | 'ai' = 'storage',
 ): Promise<Response> {
-  if (!cloudConfig().storage) return new Response(null, { status: 404, headers });
+  if (!cloudConfig()[part]) return new Response(null, { status: 404, headers });
   try {
     if (request.method !== 'GET' && !isSameOrigin(request)) throw new CloudError('forbidden', 403);
     const user = await currentUser();

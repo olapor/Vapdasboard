@@ -1,3 +1,4 @@
+import { aiEs } from './ai-es';
 import { cloudEs } from './cloud-es';
 
 export const es = {
@@ -13,6 +14,7 @@ export const es = {
   fps: (value: string) => `${value} fps`,
 
   ...cloudEs,
+  ai: aiEs,
 
   notFound: {
     title: 'Esta página no existe',
@@ -172,6 +174,7 @@ export const es = {
       'tracks.move': 'ordenar pistas',
       'captions.applyStyle': 'cambiar estilo de los subtítulos',
       'clips.setHighlight': 'cambiar palabra resaltada',
+      'captions.rewrite': 'corregir subtítulos',
       'captions.matchStyle': 'igualar subtítulos',
       'tracks.add': 'añadir pista',
       'tracks.remove': 'eliminar pista',

@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { startClaudeDouble } from '../../../../packages/cloud/test/claude-double.ts';
 import { startS3Double } from '../../../../packages/cloud/test/s3-double.ts';
 import { startStripeDouble } from '../../../../packages/cloud/test/stripe-double.ts';
 import { startMailbox } from './mailbox.ts';
@@ -55,6 +56,10 @@ async function start() {
   });
   cleanups.push(stripe.close);
 
+  const claudeKeys = { apiKey: 'sk-ant-pruebas', model: 'modelo-de-pruebas' };
+  const claude = await startClaudeDouble(claudeKeys);
+  cleanups.push(claude.close);
+
   const bucket = await startS3Double();
   cleanups.push(() => void bucket.close());
 
@@ -78,6 +83,9 @@ async function start() {
       STRIPE_PRICES_CREATOR: 'price_creator, price_creator_anual',
       STRIPE_PRICES_PRO: 'price_pro',
       STRIPE_PRICES_STUDIO: 'price_studio',
+      ANTHROPIC_API_URL: claude.url,
+      ANTHROPIC_API_KEY: claudeKeys.apiKey,
+      ANTHROPIC_MODEL: claudeKeys.model,
     }),
   });
   cleanups.push(() => app.kill('SIGTERM'));
@@ -88,7 +96,7 @@ async function start() {
       postgresPort: supabase.postgresPort,
       supabaseUrl: supabase.url,
     },
-    { mailbox, bucket },
+    { mailbox, bucket, claude },
   );
 }
 
@@ -118,6 +126,7 @@ function launch(variables: Record<string, string>) {
 interface Doubles {
   mailbox: Awaited<ReturnType<typeof startMailbox>>;
   bucket: Awaited<ReturnType<typeof startS3Double>>;
+  claude: Awaited<ReturnType<typeof startClaudeDouble>>;
 }
 
 function serveState(state: object, doubles?: Doubles) {
@@ -130,6 +139,7 @@ function serveState(state: object, doubles?: Doubles) {
         count: doubles?.mailbox.count(to ?? ''),
         text: doubles?.mailbox.last(to ?? '')?.text,
       }),
+      '/claude': () => doubles?.claude.calls,
       '/bucket': () => [...(doubles?.bucket.objects.keys() ?? [])],
     };
     response.end(JSON.stringify(answers[pathname]?.()));

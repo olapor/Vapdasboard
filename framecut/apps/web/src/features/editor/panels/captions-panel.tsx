@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { AudioLines, Download, Paintbrush, Palette, Plus, Upload } from 'lucide-react';
 import { useMessages } from '@/i18n';
+import { AiMenuButton } from '@/features/ai/ai-menu-button';
 import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
@@ -128,6 +129,7 @@ export function CaptionsPanel(props: PanelProps) {
                 <Download className="size-4" aria-hidden="true" />
               </IconButton>
             </div>
+            <AiMenuButton track={track} />
             {textTracks.length > 1 && (
               <Field label={t.captions.track}>
                 {(id) => (

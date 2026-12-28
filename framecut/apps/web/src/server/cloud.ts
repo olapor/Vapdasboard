@@ -13,11 +13,12 @@ export function cloudConfig(): CloudConfig {
 
 /** Lo que la interfaz necesita saber. No dice nada de quién ha entrado, así que se puede guardar. */
 export function cloudFeatures(): CloudFeatures {
-  const { accounts, storage, billing } = cloudConfig();
+  const { accounts, storage, billing, ai } = cloudConfig();
   return {
     accounts: accounts !== undefined,
     projects: storage !== undefined,
     billing: billing !== undefined,
+    ai: ai !== undefined,
   };
 }
 
