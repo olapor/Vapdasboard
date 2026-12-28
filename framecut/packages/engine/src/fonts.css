@@ -1,0 +1,20 @@
+/*
+ * Tipos de letra de los textos, servidos con la aplicación. Los usan igual el editor y el servidor de
+ * render. Todos son libres: SIL OFL 1.1, salvo Permanent Marker, que es Apache 2.0.
+ */
+@import '@fontsource-variable/archivo/wdth.css';
+@import '@fontsource-variable/archivo/wdth-italic.css';
+@import '@fontsource-variable/montserrat/wght.css';
+@import '@fontsource-variable/montserrat/wght-italic.css';
+@import '@fontsource-variable/oswald/wght.css';
+@import '@fontsource-variable/playfair-display/wght.css';
+@import '@fontsource-variable/playfair-display/wght-italic.css';
+@import '@fontsource-variable/jetbrains-mono/wght.css';
+@import '@fontsource-variable/caveat/wght.css';
+@import '@fontsource/anton/400.css';
+@import '@fontsource/bebas-neue/400.css';
+@import '@fontsource/dm-serif-display/400.css';
+@import '@fontsource/dm-serif-display/400-italic.css';
+@import '@fontsource/pacifico/400.css';
+@import '@fontsource/bangers/400.css';
+@import '@fontsource/permanent-marker/400.css';

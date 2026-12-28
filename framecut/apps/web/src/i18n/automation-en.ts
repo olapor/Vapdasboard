@@ -1,0 +1,437 @@
+import type { automationEs } from './automation-es';
+
+export const automationEn: typeof automationEs = {
+  automation: {
+    title: 'Add, choose and publish',
+    open: 'Automate videos',
+    intro: 'You record. We take care of the editing, the captions and the uploads.',
+    questions: {
+      videos: 'Which video do you want to edit?',
+      style: 'How do you want it?',
+      publish: 'Where should it go?',
+      results: 'Your videos',
+    },
+    stepOf: (step, steps) => `Step ${step} of ${steps}`,
+    nextPlain: 'Next',
+    back: 'Back to the previous step',
+    another: 'Edit another',
+    more: 'More',
+    moreFor: (name) => `More options for ${name}`,
+    ideaReady: (hook) =>
+      `Idea ready: “${hook}”. Record it and, once you have it, choose the video here.`,
+    welcome: {
+      title: 'You record. I do the rest.',
+      body: 'Your videos edit themselves, with captions, ready to publish.',
+      signIn: 'I already have an account',
+    },
+    tour: {
+      title: 'How it works',
+      repeat: 'See the tutorial',
+      skip: 'Skip',
+      done: 'Start',
+      pages: [
+        {
+          title: 'Choose a video',
+          body: 'One or several, from your gallery. Best to start with a short one.',
+        },
+        {
+          title: 'Tap a style',
+          body: 'I remove the silences, add the captions and make it vertical.',
+        },
+        {
+          title: 'Save it or share it',
+          body: 'When it is done, save it or send it to TikTok, YouTube or wherever you like.',
+        },
+        {
+          title: 'There is more below',
+          body: 'See how your videos are doing in “My channel”, and help each other in “Community”.',
+        },
+      ],
+    },
+    resultsCount: (count) => (count === 1 ? '1 result' : `${count} results`),
+    addMore: 'Add more',
+    previewWords: 'Looks great',
+    noResults: 'Your videos will show up here, ready to save, share or touch up.',
+    add: 'Choose videos',
+    drop: 'Or drop them here.',
+    stays: 'They stay on your device.',
+    chosen: 'Chosen videos',
+    removeFile: (name) => `Remove ${name}`,
+    recipe: 'Recipe',
+    custom: 'Your own',
+    presets: {
+      talk: {
+        name: 'Talking to camera',
+        hint: 'No silences or failed takes, with captions and zoom',
+      },
+      clips: { name: 'Long to clips', hint: 'Five moments from a long video' },
+      music: { name: 'With music', hint: 'Vivid colours and music, no voice' },
+      resize: { name: 'Just vertical', hint: 'Whole picture over a blurred background' },
+    },
+    adjust: 'More options',
+    format: 'Format',
+    formats: {
+      vertical: 'Vertical 9:16',
+      square: 'Square 1:1',
+      portrait: 'Portrait 4:5',
+      hd: 'Landscape 16:9',
+      original: 'Same as the original',
+    },
+    fit: 'Fit',
+    fits: { cover: 'Fill the frame', blur: 'Whole, blurred background' },
+    split: 'Split into parts',
+    splits: {
+      none: 'Do not split',
+      '30': 'Up to 30 seconds',
+      '60': 'Up to 1 minute',
+      '90': 'Up to a minute and a half',
+    },
+    best: 'Which parts to make',
+    bests: { all: 'All of them, in a row', '3': 'The 3 best moments', '5': 'The 5 best moments' },
+    bestNote:
+      'It is a suggestion based on what is said: full sentences that make sense on their own. It does not predict views.',
+    silences: 'Remove silences',
+    retakes: 'Remove failed takes',
+    punchIn: 'Zoom on cuts',
+    captions: 'Automatic captions',
+    noCaptions: 'No captions',
+    language: 'Spoken language',
+    precise: 'Listen more accurately (takes longer)',
+    modelNote: (size) =>
+      `The first time, the speech model (${size}) is downloaded from huggingface.co. After that it listens on your device.`,
+    music: 'Music',
+    noMusic: 'No music',
+    filter: 'Filter',
+    noFilter: 'No filter',
+    hook: 'Headline for the first 4 seconds',
+    hookPlaceholder: 'The trick nobody tells you',
+    color: 'Your colour',
+    styleColor: 'From the style',
+    useStyleColor: 'Back to the style colour',
+    prompter: 'Read a script and record',
+    handle: 'Your username, always in view',
+    handlePlaceholder: '@yourname',
+    part: (number) => `Part ${number}`,
+    start: (count) => (count === 1 ? 'Create video' : `Create ${count} videos`),
+    startAndPublish: (count) =>
+      count === 1 ? 'Create and publish' : `Create and publish ${count} videos`,
+    cancel: 'Stop',
+    clear: 'Clear the list',
+    clearTitle: 'Clear the list?',
+    clearBody: 'Videos you have not saved will be deleted. Projects you have opened stay.',
+    keepOpen: 'Keep this tab open until it finishes.',
+    status: { waiting: 'Waiting', done: 'Done', canceled: 'Stopped', failed: 'It did not work' },
+    steps: {
+      importing: 'Reading the video',
+      downloading: 'Downloading the speech model',
+      listening: 'Listening to what is said',
+      rendering: 'Creating the video',
+      publishing: 'Publishing',
+    },
+    ofParts: (part, parts) => `part ${part} of ${parts}`,
+    warnings: {
+      captions:
+        'It came out without captions: the speech model could not be used. Check your connection and run it again.',
+      'no-speech': 'Nobody was heard speaking, so there are no captions.',
+      'no-audio': 'The video has no sound, so there are no captions.',
+      speech:
+        'The speech model could not be used, so anything that depends on what is said is missing: captions, failed takes or best moments. Check your connection and run it again.',
+      'no-speech-cuts':
+        'Nobody was heard speaking, so no captions were added, no takes removed and no moments chosen.',
+      'no-audio-cuts':
+        'The video has no sound, so no captions were added, no takes removed and no moments chosen.',
+      music: 'The music could not be loaded, so there is none.',
+    },
+    save: 'Save',
+    share: 'Share',
+    edit: 'Touch up',
+    editFailed: 'It could not be opened in the editor. Check your free space.',
+    texts: 'Thumbnail and texts',
+    preview: (name) => `Preview of ${name}`,
+
+    corrections: {
+      open: 'Correct captions',
+      title: 'Correct captions',
+      hint: 'Fix anything misspelled and the video will be made again. If you empty a line, that caption goes away.',
+      line: (number) => `Caption ${number}`,
+      save: 'Save and remake',
+      redoing: 'Remaking the video',
+      failed: 'It could not be remade. The previous video is still here.',
+    },
+
+    cover: {
+      frame: 'Frame',
+      headline: 'Thumbnail headline',
+      style: 'Style',
+      save: 'Save thumbnail',
+      unavailable: 'That frame could not be read.',
+      titles: 'Titles to start from',
+      titlesHint:
+        'Based on what is said in the video and your niche. Tap one to put it on the thumbnail.',
+      description: 'Description',
+      copy: 'Copy description',
+      copied: 'Copied',
+      alt: 'Thumbnail preview',
+    },
+
+    ideas: 'Not sure what to record?',
+    ideasHint: 'Formats that tend to work. Tap one to set up the recipe.',
+    niche: 'Niche',
+    chooseNiche: 'Pick your niche and we will give you ideas.',
+    niches: {
+      food: {
+        name: 'Food',
+        tags: '#food #recipe #foodie',
+        action: 'Save it for when you get hungry.',
+        ideas: [
+          {
+            name: 'The first cut',
+            hook: 'Wait until you see the inside',
+            tip: 'Open with the cut or the bite, never the ingredients.',
+          },
+          {
+            name: 'Three-step recipe',
+            hook: 'Three ingredients, ten minutes',
+            tip: 'One step per sentence, and show the result first.',
+          },
+          {
+            name: 'A day in the kitchen',
+            hook: 'This starts at 6 in the morning',
+            tip: 'Short shots of the process with the real sound.',
+          },
+        ],
+      },
+      gaming: {
+        name: 'Gaming',
+        tags: '#gaming #gameplay #videogames',
+        action: 'What would you have done? Tell me in the comments.',
+        ideas: [
+          {
+            name: 'Stream to clips',
+            hook: 'What happened on this stream',
+            tip: 'Add the whole stream: each clip ends at the end of a sentence.',
+          },
+          {
+            name: 'Quick trick',
+            hook: 'You have been playing this wrong',
+            tip: 'Show the trick working before you explain it.',
+          },
+          {
+            name: 'The play',
+            hook: 'One against four with no health',
+            tip: 'Cut right before the play. No introduction.',
+          },
+        ],
+      },
+      fitness: {
+        name: 'Fitness',
+        tags: '#fitness #workout #gym',
+        action: 'Send it to whoever trains with you.',
+        ideas: [
+          {
+            name: 'The common mistake',
+            hook: 'Stop doing squats like this',
+            tip: 'Wrong first, then right, from the same angle.',
+          },
+          {
+            name: 'Routine with music',
+            hook: 'Five exercises, no machines',
+            tip: 'One exercise per shot, with the reps on screen.',
+          },
+          {
+            name: 'Answering questions',
+            hook: 'How much training do you really need?',
+            tip: 'Record several answers in a row and make clips of the best ones.',
+          },
+        ],
+      },
+      local: {
+        name: 'Local business',
+        tags: '#localbusiness #shoplocal #handmade',
+        action: 'Come and see us, we are close by.',
+        ideas: [
+          {
+            name: 'How it is made',
+            hook: 'This takes four hours to make',
+            tip: 'Show hands and process. The finished product goes first and last.',
+          },
+          {
+            name: 'The usual question',
+            hook: 'What customers ask us the most',
+            tip: 'One question per video, answered by whoever serves.',
+          },
+          {
+            name: 'Who is behind it',
+            hook: 'We opened without knowing if it would work',
+            tip: 'Tell one specific moment, not the whole story.',
+          },
+        ],
+      },
+      beauty: {
+        name: 'Beauty and fashion',
+        tags: '#beauty #makeup #fashion',
+        action: 'Save it for your next look.',
+        ideas: [
+          {
+            name: 'Before and after',
+            hook: 'It does not look like the same person',
+            tip: 'Show the after for one second at the start.',
+          },
+          {
+            name: 'Cheap against expensive',
+            hook: 'Can you see the price difference?',
+            tip: 'Half a face each, in the same light.',
+          },
+          {
+            name: 'The step you skip',
+            hook: 'This is why it is gone by noon',
+            tip: 'One single tip, shown on camera.',
+          },
+        ],
+      },
+      education: {
+        name: 'Education',
+        tags: '#learn #study #facts',
+        action: 'Save it to review before the exam.',
+        ideas: [
+          {
+            name: 'Explained in a minute',
+            hook: 'Nobody ever explained it like this',
+            tip: 'One idea and one example from real life.',
+          },
+          {
+            name: 'Lesson to clips',
+            hook: 'The part of the lesson that always comes up',
+            tip: 'Record the whole lesson and split it.',
+          },
+          {
+            name: 'Myth or truth',
+            hook: 'You were told this wrong',
+            tip: 'Say the myth, take it apart, and say where the fact comes from.',
+          },
+        ],
+      },
+      humor: {
+        name: 'Comedy',
+        tags: '#comedy #funny #humor',
+        action: 'Tag someone who does this.',
+        ideas: [
+          {
+            name: 'A situation we all know',
+            hook: 'Your mum when you are five minutes late',
+            tip: 'One situation, with the punchline in the last second.',
+          },
+          {
+            name: 'Best of the podcast',
+            hook: 'We did not expect that answer',
+            tip: 'Add the whole episode and keep the best parts.',
+          },
+          {
+            name: 'Reaction',
+            hook: 'Watch his face at the end',
+            tip: 'Keep the face visible from the start.',
+          },
+        ],
+      },
+      travel: {
+        name: 'Travel',
+        tags: '#travel #getaway #explore',
+        action: 'Save it for your next getaway.',
+        ideas: [
+          {
+            name: 'The place nobody knows',
+            hook: 'It is an hour away from home',
+            tip: 'Open with the best view and say where it is at the end.',
+          },
+          {
+            name: 'What it costs',
+            hook: 'A whole weekend for this price',
+            tip: 'Real figures on screen, one per shot.',
+          },
+          {
+            name: 'A day in 30 seconds',
+            hook: 'A whole day in 30 seconds',
+            tip: 'Two-second shots, from morning to night.',
+          },
+        ],
+      },
+    },
+
+    channels: {
+      title: 'Publish when done',
+      off: 'Networks cannot be connected on this installation yet. For now, use “Share” on each video.',
+      signIn: 'Sign in to connect your networks and have your videos uploaded for you.',
+      signInAction: 'Sign in',
+      loading: 'Looking for your accounts…',
+      loadFailed: 'Your connected accounts could not be read.',
+      connect: (network) => `Connect ${network}`,
+      safe: 'You give permission on each network’s own page. FRAMECUT never sees your password, and you can withdraw it at any time.',
+      networks: { youtube: 'YouTube', tiktok: 'TikTok' },
+      publishTo: (name) => `Publish to ${name}`,
+      remove: (name) => `Disconnect ${name}`,
+      removeTitle: (name) => `Disconnect ${name}?`,
+      removeBody:
+        'FRAMECUT will no longer be able to publish to that account. What is published stays.',
+      removeAction: 'Disconnect',
+      privacy: 'Who can see it',
+      review: 'Review each video before publishing it',
+      publishNow: (network) => `Publish to ${network}`,
+      schedule: 'Schedule the posts',
+      first: 'The first one, on',
+      every: 'And then',
+      everyOptions: {
+        '1': 'One every day',
+        '2': 'One every 2 days',
+        '3': 'One every 3 days',
+        '7': 'One a week',
+      },
+      scheduleNote:
+        'The videos are uploaded now, as private, and YouTube publishes them on time even if your phone is off.',
+      tooSoon: 'Choose a time at least 15 minutes from now.',
+      choosePrivacy: 'Choose an option',
+      privacies: {
+        public: 'Everyone',
+        friends: 'Friends',
+        followers: 'Followers',
+        unlisted: 'Anyone with the link',
+        private: 'Only me',
+      },
+      allow: 'Allow',
+      interactions: { comment: 'Comments', duet: 'Duets', stitch: 'Stitches' },
+      madeForKids: 'It is made for kids',
+      text: 'Post text',
+      textHint: '{nombre} and {parte} are filled in for each video.',
+      suggest: 'Suggest a text',
+      tiktokConsent:
+        'By posting to TikTok you agree to its Music Usage Confirmation. It may take a few minutes to show up on your profile.',
+      missingPrivacy:
+        'Choose who can see the videos, or a valid time, for each account you ticked.',
+      notices: {
+        conectada: 'Account connected. Tick it below to publish to it.',
+        cancelada: 'No account was connected.',
+        fallida: 'The account could not be connected. Try again.',
+      },
+      status: {
+        waiting: 'Waiting',
+        review: 'Ready to review',
+        uploading: (percent) => `Uploading… ${percent}%`,
+        published: 'Published',
+        scheduled: (date) => `Scheduled: ${date}`,
+        processing: 'Uploaded. The network is reviewing it',
+      },
+      view: 'View',
+      retry: 'Upload again',
+      errors: {
+        social_reconnect: 'You need to connect the account again.',
+        social_limit: 'The network takes no more uploads today.',
+        social_not_reviewed:
+          'TikTok has not reviewed FRAMECUT yet: it only allows posting to private accounts, visible to “Only me”.',
+        social_rejected: 'The network did not accept the video.',
+        not_authenticated: 'Your session has expired. Sign in again.',
+        offline: 'The connection dropped.',
+        canceled: 'Stopped.',
+        unavailable: 'The service is not responding. Try again in a while.',
+      },
+    },
+  },
+};

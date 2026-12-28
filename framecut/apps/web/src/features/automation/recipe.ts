@@ -1,0 +1,107 @@
+import { CAPTION_STYLES, FILTER_NAMES } from '@framecut/core';
+import { z } from 'zod';
+import { SPEECH_LANGUAGES } from '@/features/editor/captions/speech-model';
+
+export const TARGET_FORMATS = ['vertical', 'square', 'portrait', 'hd', 'original'] as const;
+export const SPLITS = ['none', '30', '60', '90'] as const;
+/** Todo el vídeo en partes seguidas, o solo los mejores momentos. */
+export const BEST = ['all', '3', '5'] as const;
+export const RECIPE_MUSIC = ['none', 'verano', 'relax', 'impulso', 'cine', 'noche'] as const;
+
+/** Lo que se le hace a cada vídeo. Se guarda en el dispositivo: puede venir de otra versión. */
+export const recipeSchema = z.object({
+  format: z.enum(TARGET_FORMATS),
+  /** Llenar el cuadro recortando, o enseñarlo entero sobre una copia desenfocada. */
+  fit: z.enum(['cover', 'blur']),
+  /** Quitar los silencios. */
+  silences: z.boolean(),
+  /** Quitar las frases que se dejan a medias o se repiten, y quedarse con la última. */
+  retakes: z.boolean().default(false),
+  /** Acercar un poco la imagen en un corte sí y otro no. */
+  punchIn: z.boolean(),
+  captions: z.enum(['none', ...CAPTION_STYLES]),
+  language: z.enum(SPEECH_LANGUAGES),
+  /** Con el modelo de voz grande. */
+  precise: z.boolean().default(false),
+  /** Segundos que dura como mucho cada parte. */
+  split: z.enum(SPLITS),
+  /** Cuántos momentos elegir al partir. */
+  best: z.enum(BEST).default('all'),
+  title: z.string().max(120),
+  handle: z.string().max(40),
+  /** Color propio para la palabra que suena y el titular. Vacío, los de la plantilla. */
+  color: z
+    .string()
+    .regex(/^(#[0-9a-f]{6})?$/)
+    .default(''),
+  music: z.enum(RECIPE_MUSIC),
+  filter: z.enum(['none', ...FILTER_NAMES]),
+});
+export type Recipe = z.infer<typeof recipeSchema>;
+
+/** Lo que es de cada cual: ni lo fija una plantilla ni se comparte. */
+export const personal = ({ title, handle, color, language, precise }: Recipe) => ({
+  ...{ title, handle, color, language, precise },
+});
+
+/** Lo que fija una plantilla. */
+type Style = Omit<Recipe, keyof ReturnType<typeof personal>>;
+
+const PLAIN: Style = {
+  format: 'vertical',
+  fit: 'cover',
+  silences: false,
+  retakes: false,
+  punchIn: false,
+  captions: 'none',
+  split: 'none',
+  best: 'all',
+  music: 'none',
+  filter: 'none',
+};
+
+export const PRESETS = {
+  talk: { ...PLAIN, silences: true, retakes: true, punchIn: true, captions: 'viral' },
+  clips: { ...PLAIN, fit: 'blur', silences: true, captions: 'karaoke', split: '60', best: '5' },
+  music: { ...PLAIN, music: 'impulso', filter: 'vivid' },
+  resize: { ...PLAIN, fit: 'blur' },
+} as const satisfies Record<string, Style>;
+export type PresetId = keyof typeof PRESETS;
+export const PRESET_IDS = Object.keys(PRESETS) as PresetId[];
+
+/** La plantilla de la que sale una receta, si no se ha tocado. */
+export const presetOf = (recipe: Recipe): PresetId | undefined =>
+  PRESET_IDS.find((id) =>
+    Object.entries(PRESETS[id]).every(([key, value]) => recipe[key as keyof Recipe] === value),
+  );
+
+/** Hay que saber qué se dice para elegir momentos o quitar tomas falladas. */
+export const cutsBySpeech = ({ retakes, split, best }: Recipe): boolean =>
+  retakes || (split !== 'none' && best !== 'all');
+
+/** Si hace falta escuchar el vídeo, y por tanto el modelo de voz. */
+export const needsSpeech = (recipe: Recipe): boolean =>
+  recipe.captions !== 'none' || cutsBySpeech(recipe);
+
+const KEY = 'framecut-receta';
+
+export function loadRecipe(language: Recipe['language']): Recipe {
+  const initial: Recipe = {
+    ...PRESETS.talk,
+    ...{ title: '', handle: '', color: '', language, precise: false },
+  };
+  try {
+    const saved = recipeSchema.safeParse(JSON.parse(localStorage.getItem(KEY) ?? 'null'));
+    return saved.success ? saved.data : initial;
+  } catch {
+    return initial;
+  }
+}
+
+export function saveRecipe(recipe: Recipe): void {
+  try {
+    localStorage.setItem(KEY, JSON.stringify(recipe));
+  } catch {
+    // Sin almacenamiento, la próxima vez se empieza de nuevo.
+  }
+}

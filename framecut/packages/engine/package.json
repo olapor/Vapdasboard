@@ -1,0 +1,38 @@
+{
+  "name": "@framecut/engine",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./fonts.css": "./src/fonts.css"
+  },
+  "scripts": {
+    "typecheck": "tsc -p .",
+    "lint": "eslint src --max-warnings 0",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@fontsource-variable/archivo": "^6.0.0",
+    "@fontsource-variable/caveat": "^6.0.0",
+    "@fontsource-variable/jetbrains-mono": "^6.0.0",
+    "@fontsource-variable/montserrat": "^6.0.0",
+    "@fontsource-variable/oswald": "^6.0.0",
+    "@fontsource-variable/playfair-display": "^6.0.0",
+    "@fontsource/anton": "^6.0.0",
+    "@fontsource/bangers": "^6.0.0",
+    "@fontsource/bebas-neue": "^6.0.0",
+    "@fontsource/dm-serif-display": "^6.0.0",
+    "@fontsource/pacifico": "^6.0.0",
+    "@fontsource/permanent-marker": "^6.0.0",
+    "@framecut/core": "workspace:*",
+    "@mediabunny/aac-encoder": "1.66.8",
+    "mediabunny": "^1.66.8"
+  },
+  "devDependencies": {
+    "eslint": "^9.39.5",
+    "typescript": "~6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

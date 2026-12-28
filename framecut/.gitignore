@@ -1,0 +1,16 @@
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+test-results/
+playwright-report/
+.env
+.env.*
+!.env.example
+# Se genera al compilar.
+apps/web/public/sw.js
+dist/
+# Cloudflare.
+.open-next/
+.wrangler/
+.dev.vars

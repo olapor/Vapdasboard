@@ -1,0 +1,13 @@
+// FRAMECUT en Cloudflare Workers (plan gratuito). Los secretos de la nube no van aquí: se ponen en el panel.
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "framecut",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": { "directory": ".open-next/assets", "binding": "ASSETS" },
+  "services": [{ "binding": "WORKER_SELF_REFERENCE", "service": "framecut" }],
+  "keep_vars": true,
+  // Alta sin correo de confirmación. Quítalo cuando haya un servicio de correo (SMTP) en Supabase.
+  "vars": { "SIGNUP_WITHOUT_EMAIL": "1" },
+}
