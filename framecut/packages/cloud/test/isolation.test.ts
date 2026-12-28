@@ -21,16 +21,26 @@ const TABLES: Record<string, string | null> = {
   subscriptions: 'owner_id',
   usage_ledger: 'owner_id',
   purchases: 'owner_id',
+  orders: 'owner_id',
   shop_files: null,
   stripe_customers: null,
   stripe_events: null,
   storage_deletions: null,
   plans: null,
+  ai_limits: null,
+  ai_requests: null,
 };
 const OWNED = Object.entries(TABLES).flatMap(([table, column]) =>
   column ? [[table, column] as const] : [],
 );
-const SERVER_ONLY = ['stripe_customers', 'stripe_events', 'storage_deletions', 'shop_files'];
+const SERVER_ONLY = [
+  'stripe_customers',
+  'stripe_events',
+  'storage_deletions',
+  'shop_files',
+  'ai_limits',
+  'ai_requests',
+];
 
 describe.skipIf(!socket)('aislamiento entre usuarios', () => {
   let db: TestDatabase;
@@ -73,6 +83,9 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
       `insert into public.shop_files (product_id, position, kind, title, body)
        values ('youtube', 1, 'lesson', 'Uno', 'Texto') on conflict do nothing`,
     );
+    await db.server.reserveAi(owner, 'fix');
+    expect(await db.server.requestOrder(owner, 'plan:pro', 999)).toBe(true);
+    expect(await db.server.requestOrder(owner, 'plan:pro', 999)).toBe(false);
     return { project: document.id, asset: assetId };
   }
 
@@ -269,6 +282,10 @@ describe.skipIf(!socket)('aislamiento entre usuarios', () => {
       `select link_stripe_customer('${ana}', 'cus_x')`,
       `select release_render_seconds('${ana}', '${randomUUID()}')`,
       `select account_usage('${berto}')`,
+      `select ai_status('${berto}')`,
+      `select reserve_ai_request('${ana}', 'fix')`,
+      `select close_ai_request('${ana}', '${randomUUID()}', 'released')`,
+      `update ai_limits set requests_per_month = 1000000`,
       `update plans set storage_bytes = 1`,
       `update subscriptions set plan_id = 'studio'`,
       `insert into usage_ledger (owner_id, kind, reason, amount, reference) values ('${ana}', 'render_seconds', 'release', -1, '${ana}')`,

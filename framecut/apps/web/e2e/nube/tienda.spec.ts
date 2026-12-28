@@ -12,7 +12,7 @@ test('la tienda enseña una parte, vende y solo entonces abre el resto', async (
   await page.goto('/tienda');
   await expectAccessible(page);
   await page.getByRole('link', { name: /YouTube desde cero/ }).click();
-  await expect(page.getByRole('link', { name: 'Entrar para comprar' })).toBeVisible();
+  await expect(page.getByRole('link', { name: /^Entrar para comprar por 6,99/ })).toBeVisible();
   await expectAccessible(page);
   await page.getByRole('link', { name: 'Leer una parte gratis' }).click();
   await expect(page.getByRole('heading', { name: 'Gratis' })).toBeVisible();

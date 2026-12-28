@@ -12,6 +12,7 @@ Se puede encender por partes, en este orden:
 | 1. Cuentas               | Entrar, crear cuenta, recuperar la contraseña, Tu cuenta y Planes        | Supabase         |
 | 2. Proyectos en la nube  | «Subir a la nube» en cada proyecto, y abrirlo en otro dispositivo        | + Cloudflare R2  |
 | 3. Suscripciones         | Los precios que pongas en Stripe y el botón para pagarlos                | + Stripe         |
+| 4. Funciones con IA      | «Textos y cortos con IA», en Subtítulos. Solo para quien tiene un plan de pago | + API de Claude |
 
 Editar en el dispositivo nunca pide cuenta, tampoco con todo encendido.
 
@@ -23,8 +24,9 @@ Editar en el dispositivo nunca pide cuenta, tampoco con todo encendido.
 | **Alojamiento**   | Cloudflare Workers tiene plan gratuito | [developers.cloudflare.com/workers/platform/pricing](https://developers.cloudflare.com/workers/platform/pricing/) |
 | **Cloudflare R2** | Incluye una cantidad gratuita; puede pedir tarjeta | [developers.cloudflare.com/r2/pricing](https://developers.cloudflare.com/r2/pricing/) |
 | **Stripe**        | Tiene modo de prueba, sin dinero real              | [stripe.com/es/pricing](https://stripe.com/es/pricing)                                 |
+| **API de Claude** | No: se paga por adelantado y por uso               | [platform.claude.com, precios](https://platform.claude.com/docs/en/about-claude/pricing) |
 
-Esta guía no da cifras a propósito: cambian. Antes de aceptar un plan de pago, mira la página oficial y pon un **límite
+Esta guía no da cifras a propósito, salvo las del paso 5: cambian. Antes de aceptar un plan de pago, mira la página oficial y pon un **límite
 o aviso de gasto** si el servicio lo ofrece. Los nombres de los menús también pueden haber cambiado un poco.
 
 ## Tres reglas para no llevarse un susto
@@ -193,6 +195,83 @@ código. En «Tu cuenta» debe cambiar el plan en unos segundos.
 
 El modo real tiene otra clave, otros precios y otro secreto: se cambian todos a la vez, y solo cuando las pruebas estén bien.
 
+## Pedidos, mientras no haya Stripe
+
+Los planes y la tienda se pueden elegir desde el primer día. Sin Stripe no se cobra: se apunta un pedido y se le dice a
+la persona que le escribirás. No llega ningún aviso: míralos en Supabase, en **SQL Editor**.
+
+```sql
+select * from private.pending_orders();
+select private.activate_order('IDENTIFICADOR');     -- un plan dura 31 días; un producto, para siempre
+select private.activate_order('IDENTIFICADOR', 365); -- un plan durante un año
+```
+
+Los de canales (`channel:youtube`) solo se marcan como vistos. Al poner las claves de Stripe o de las redes, los
+pedidos dejan paso al pago y a la conexión de verdad. Los precios sin Stripe están en
+`apps/web/src/features/orders/items.ts`.
+
+## Paso 5. API de Claude (funciones con IA)
+
+Con esto aparece «Textos y cortos con IA» en el panel Subtítulos: títulos, descripción y etiquetas; corregir o traducir
+subtítulos, y buscar los mejores momentos para hacer cortos. Necesita el paso 1; solo lo usa quien tiene un plan de pago, por Stripe o activado a mano.
+
+1. **Actualiza la base de datos.** En el **SQL Editor** de Supabase, ejecuta el contenido de
+   [`20261228100000_ai_requests.sql`](../supabase/migrations/20261228100000_ai_requests.sql). Una sola vez, y antes de
+   poner la clave. No hace falta si creas las tablas ahora con `instalar.sql`: ya lo trae.
+2. Entra en [platform.claude.com](https://platform.claude.com) y compra crédito. **No es lo mismo que una suscripción a
+   Claude:** se paga aparte.
+3. En los ajustes, pon un **límite de gasto mensual** que puedas pagar y deja **apagada** la recarga automática. Es tu
+   seguro si algo falla.
+4. En el apartado de modelos de la documentación o de tu cuenta, elige uno y copia el **identificador del modelo de tu
+   cuenta**, tal cual. Cuanto más capaz, más caro: empieza por uno económico y sube solo si no te convence.
+5. En **API keys**, crea una clave solo para FRAMECUT. Se enseña una sola vez.
+6. En Cloudflare, añade estas dos variables en el mismo sitio que las demás y pulsa **Deploy**:
+
+| Nombre              | Tipo       | Valor                                    |
+| ------------------- | ---------- | ---------------------------------------- |
+| `ANTHROPIC_API_KEY` | **Secret** | La clave                                 |
+| `ANTHROPIC_MODEL`   | Text       | El identificador del modelo de tu cuenta |
+
+Si falta una de las dos, no aparece nada y los **Logs** dicen cuál es.
+
+**Compruébalo:** entra con una cuenta que tenga plan (vale uno del modo de prueba de Stripe), abre un proyecto con
+subtítulos y pulsa **Subtítulos → Textos y cortos con IA → Escribir los textos**. Repasa la calidad de los tres apartados
+con un vídeo tuyo: hasta ahora solo se han probado con respuestas de mentira.
+
+**Cuánto se puede usar.** Cada petición es un uso. Si falla, no se le cuenta a la persona. Se renuevan el día 1 (hora UTC).
+
+| Creator | Pro | Studio | Entre todas las cuentas |
+| ------- | --- | ------ | ----------------------- |
+| 30      | 100 | 200    | 500                     |
+
+Son provisionales. Se cambian en Supabase, en **Table Editor**: los de cada plan, en `plans`, columna
+`ai_requests_per_month`; el de todas, en `ai_limits`, columna `requests_per_month`. Con un 0 en este último, la IA se para al momento.
+
+**El límite de todas las cuentas también corta a quien paga.** Tres clientes de Studio ya podrían gastarlo. Súbelo según
+vendas planes, mirando antes la tabla de abajo.
+
+**Cuánto puede costar como máximo.** Cada uso envía hasta unos 60 000 _tokens_ (trozos de palabra) y recibe hasta 12 000.
+Con los 500 usos del mes gastados, todos del mayor tamaño posible:
+
+| Precio del modelo por millón (entrada / salida) | Un uso, como máximo | Un mes, como máximo |
+| ----------------------------------------------- | ------------------- | ------------------- |
+| 0,10 $ / 0,50 $                                 | 0,012 $             | 6 $                 |
+| 1 $ / 5 $                                       | 0,12 $              | 60 $                |
+| 2 $ / 10 $                                      | 0,24 $              | 120 $               |
+| 4 $ / 20 $                                      | 0,48 $              | 240 $               |
+| 8 $ / 40 $                                      | 0,96 $              | 480 $               |
+
+Impuestos aparte. Los precios son de la [página oficial](https://platform.claude.com/docs/en/about-claude/pricing), vistos
+el 27 de diciembre de 2026: busca en ella el de tu modelo. La cuenta es prudente: supone que cada letra es un _token_ y suele ser una
+cada tres o cuatro, y que todos los vídeos duran tres cuartos de hora. Lo normal será bastante menos. Compara la columna
+«Un uso» con el precio de tus planes: 200 usos de Studio no deben costar más de lo que cobras.
+
+**Qué se envía.** Solo el texto de los subtítulos y sus tiempos, y solo al pulsar el botón. Nunca el vídeo ni el sonido.
+FRAMECUT no guarda ese texto ni lo que contesta la IA: apunta quién, cuándo y qué tipo de petición. Anthropic lo recibe y lo
+conserva según sus condiciones: **añádelo a tu política de privacidad** como proveedor antes de abrir al público.
+
+**Para apagarlo**, borra `ANTHROPIC_API_KEY` en Cloudflare y pulsa **Deploy**.
+
 ## Qué tienes que decidir
 
 - **Límites y precios de cada plan (D5).** Los que hay son provisionales, para poder probar. Están en la tabla `plans`
@@ -222,5 +301,6 @@ porque si no se le seguiría cobrando. Los vídeos se borran de R2 a continuaci�
 - [ ] Dos cuentas de prueba: ninguna ve los proyectos de la otra.
 - [ ] Subir, reproducir y borrar un vídeo grande, y comprobar que desaparece de R2.
 - [ ] Una compra, una renovación fallida y una cancelación en el modo de prueba de Stripe.
+- [ ] Las tres funciones con IA, probadas con vídeos reales en español y en inglés.
 - [ ] Copias de seguridad de la base de datos activadas, y una restaurada de verdad.
-- [ ] Avisos de gasto puestos en los cuatro servicios.
+- [ ] Avisos de gasto puestos en los cinco servicios.

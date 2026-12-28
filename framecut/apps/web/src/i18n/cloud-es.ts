@@ -116,11 +116,9 @@ export const cloudEs = {
   plans: {
     title: 'Planes',
     open: 'Ver planes',
-    intro:
-      'Los planes solo cambian lo que cabe en la nube. Editar y exportar en tu dispositivo es gratis.',
+    intro: 'Espacio en la nube y funciones con IA. Editar y exportar en tu dispositivo es gratis.',
     cloudOff:
-      'La nube todavía no está disponible: de momento, los proyectos se guardan en tu dispositivo.',
-    provisional: 'Estos límites son provisionales y pueden cambiar.',
+      'El espacio en la nube se enciende al activar tu plan. Hasta entonces, los proyectos se guardan en tu dispositivo.',
     localIsFree:
       'Sin cuenta, los proyectos se guardan en tu dispositivo: tantos como quepan en él.',
     current: 'Tu plan',
@@ -140,6 +138,7 @@ export const cloudEs = {
     chooseAt: (plan: string, price: string) => `Elegir ${plan}: ${price}`,
     signInToChoose: 'Entrar para elegirlo',
     changeInAccount: 'Ya tienes una suscripción. Para cambiarla o cancelarla, ve a Tu cuenta.',
+    ai: 'Usos de IA al mes',
     projects: 'Proyectos en la nube',
     storage: 'Espacio en la nube',
     fileSize: 'Tamaño por archivo',
@@ -195,6 +194,13 @@ export const cloudEs = {
       unknown: 'No se ha podido sincronizar. Tu proyecto está a salvo en este dispositivo.',
     },
   },
+  orders: {
+    note: 'Ahora no se te cobra nada. Te escribimos a tu correo para el pago y te lo activamos.',
+    done: 'Pedido recibido. No se te ha cobrado nada: te escribimos a tu correo para el pago y te lo activamos.',
+    channelNote: 'Estamos terminando la conexión. Pídela y te avisamos por correo en cuanto esté.',
+    channelDone: 'Apuntado. Te avisamos por correo en cuanto puedas conectarlo.',
+    failed: 'No se ha podido enviar. Inténtalo otra vez.',
+  },
   shop: {
     title: 'Tienda',
     intro: 'Cursos y herramientas para crear contenido. Pagas una vez y es tuyo.',
@@ -209,8 +215,7 @@ export const cloudEs = {
     open: 'Abrir',
     download: 'Descargar',
     buy: (price: string) => `Comprar por ${price}`,
-    signIn: 'Entrar para comprar',
-    soon: 'La compra se abre muy pronto. Mientras, puedes leer la parte gratis.',
+    signIn: (price: string) => `Entrar para comprar por ${price}`,
     consent:
       'Quiero acceder ahora mismo y acepto que, al hacerlo, pierdo el derecho a desistir en 14 días.',
     onlySpanish: 'Contenido en español.',

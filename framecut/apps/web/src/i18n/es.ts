@@ -1,5 +1,6 @@
 import { automationEs } from './automation-es';
 import { channelEs } from './channel-es';
+import { aiEs } from './ai-es';
 import { cloudEs } from './cloud-es';
 import { communityEs } from './community-es';
 import { teleprompterEs } from './teleprompter-es';
@@ -29,6 +30,7 @@ export const es = {
     channel: 'Mi canal',
     community: 'Comunidad',
   },
+  ai: aiEs,
 
   notFound: {
     title: 'Esta página no existe',
@@ -209,6 +211,7 @@ export const es = {
       'tracks.move': 'ordenar pistas',
       'captions.applyStyle': 'cambiar estilo de los subtítulos',
       'clips.setHighlight': 'cambiar palabra resaltada',
+      'captions.rewrite': 'corregir subtítulos',
       'captions.matchStyle': 'igualar subtítulos',
       'tracks.add': 'añadir pista',
       'tracks.remove': 'eliminar pista',

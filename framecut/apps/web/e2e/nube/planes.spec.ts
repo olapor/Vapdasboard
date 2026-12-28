@@ -8,7 +8,6 @@ test('los planes enseñan los límites de la base de datos y los precios de Stri
   await page.goto('/planes');
   const cards = page.getByRole('main').getByRole('listitem');
   await expect(cards).toHaveCount(4);
-  await expect(page.getByText('Estos límites son provisionales')).toBeVisible();
   const [row] = await cloud.sql("select max_projects from public.plans where id = 'studio'");
   const studio = cards.filter({ has: page.getByRole('heading', { name: 'Studio' }) });
   await expect(studio).toContainText(

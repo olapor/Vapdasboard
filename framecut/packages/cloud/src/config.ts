@@ -122,6 +122,13 @@ const socialSchema = z
     }
   });
 
+const aiSchema = z.object({
+  ANTHROPIC_API_KEY: required.startsWith('sk-ant-', 'debe empezar por sk-ant-'),
+  // Sin valor por defecto: el modelo decide lo que cuesta cada uso, y lo elige el propietario.
+  ANTHROPIC_MODEL: required.regex(/^[\w.:@-]+$/, 'no es un identificador de modelo'),
+  ANTHROPIC_API_URL: localService.optional(),
+});
+
 export interface DatabaseConfig {
   url: string;
   secretKey: string;
@@ -166,6 +173,12 @@ export interface SocialConfig {
   tiktok?: AppCredentials;
   /** Servicio de sustitución para las pruebas. */
   testUrl?: string;
+}
+
+export interface AiConfig {
+  apiKey: string;
+  model: string;
+  apiUrl: string;
 }
 
 export function readDatabaseConfig(env: Environment): DatabaseConfig {
@@ -232,6 +245,15 @@ export function readSocialConfig(env: Environment): SocialConfig {
   };
 }
 
+export function readAiConfig(env: Environment): AiConfig {
+  const values = read(aiSchema, env);
+  return {
+    apiKey: values.ANTHROPIC_API_KEY,
+    model: values.ANTHROPIC_MODEL,
+    apiUrl: values.ANTHROPIC_API_URL ?? 'https://api.anthropic.com',
+  };
+}
+
 export interface CloudConfig {
   accounts?: AccountsConfig;
   storage?: StorageConfig;
@@ -240,13 +262,14 @@ export interface CloudConfig {
   /** Suscripciones. */
   billing?: StripeConfig;
   social?: SocialConfig;
+  ai?: AiConfig;
   /** Partes a medio configurar. Quedan apagadas: la aplicación funciona igual sin ellas. */
   problems: ConfigurationError[];
 }
 
 /**
  * Lo que está configurado. Sin ninguna variable no hay nube, y es una situación normal. Los archivos y los
- * pagos necesitan cuentas. Una clave secreta publicada sí es un error que detiene la aplicación.
+ * pagos necesitan cuentas; la IA también, y solo la usa quien tiene un plan de pago (lo decide la base de datos). Una clave secreta publicada sí es un error que detiene la aplicación.
  */
 export function readCloudConfig(source: Environment): CloudConfig {
   assertNoPublicSecrets(source);
@@ -282,12 +305,14 @@ export function readCloudConfig(source: Environment): CloudConfig {
         readStripeConfig,
       );
   const social = attempt(Object.keys(socialSchema.shape), readSocialConfig);
+  const ai = attempt(Object.keys(aiSchema.shape), readAiConfig);
   return {
     accounts,
     ...(storage && { storage }),
     ...(payments && { payments }),
     ...(billing && { billing }),
     ...(social && { social }),
+    ...(ai && { ai }),
     problems,
   };
 }
@@ -318,8 +343,9 @@ const SECRET_NAMES = [
   'SOCIAL_SECRET',
   'YOUTUBE_CLIENT_SECRET',
   'TIKTOK_CLIENT_SECRET',
+  'ANTHROPIC_API_KEY',
 ];
-const SECRET_PREFIX = /^(sb_secret_|whsec_|sk_|rk_)/;
+const SECRET_PREFIX = /^(sb_secret_|whsec_|sk_|rk_|sk-ant-)/;
 
 /** Next.js incluye en el código del navegador toda variable que empiece por `NEXT_PUBLIC_`. */
 function publicSecrets(env: Environment): string[] {

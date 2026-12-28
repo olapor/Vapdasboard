@@ -10,6 +10,7 @@ import {
   Upload,
 } from '@/ui/icons';
 import { useMessages } from '@/i18n';
+import { AiMenuButton } from '@/features/ai/ai-menu-button';
 import { Button } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { IconButton } from '@/ui/icon-button';
@@ -141,6 +142,7 @@ export function CaptionsPanel(props: PanelProps) {
                 </MenuContent>
               </Menu>
             </div>
+            <AiMenuButton track={track} />
             {textTracks.length > 1 && (
               <Field label={t.captions.track}>
                 {(id) => (

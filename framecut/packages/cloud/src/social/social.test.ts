@@ -32,7 +32,10 @@ test('lo cifrado solo se abre con la misma clave y para lo mismo', async () => {
   expect(sealed).not.toContain('abc');
   expect(await sealer.open(sealed, 'persona-1', schema)).toEqual({ token: 'abc' });
   expect(await sealer.open(sealed, 'persona-2', schema)).toBeUndefined();
-  expect(await sealer.open(`${sealed.slice(0, -2)}AA`, 'persona-1', schema)).toBeUndefined();
+  // Siempre distinto del original: un final fijo coincidiría con él de vez en cuando.
+  const forged = Buffer.from(sealed, 'base64url');
+  forged.writeUInt8(forged.readUInt8(forged.length - 1) ^ 1, forged.length - 1);
+  expect(await sealer.open(forged.toString('base64url'), 'persona-1', schema)).toBeUndefined();
   const other = createSealer(Buffer.alloc(32, 8).toString('base64'));
   expect(await other.open(sealed, 'persona-1', schema)).toBeUndefined();
 });

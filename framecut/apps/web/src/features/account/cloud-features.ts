@@ -10,6 +10,7 @@ export interface CloudFeatures {
   billing: boolean;
   /** Redes en las que se puede publicar. */
   networks: NetworkId[];
+  ai: boolean;
 }
 
 export const CloudFeaturesContext = createContext<CloudFeatures>({
@@ -17,6 +18,7 @@ export const CloudFeaturesContext = createContext<CloudFeatures>({
   projects: false,
   billing: false,
   networks: [],
+  ai: false,
 });
 
 export const useCloudFeatures = () => use(CloudFeaturesContext);

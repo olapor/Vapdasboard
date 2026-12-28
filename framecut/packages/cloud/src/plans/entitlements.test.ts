@@ -6,6 +6,7 @@ const plan = (id: string, rank: number) =>
   planSchema.parse({
     ...{ id, rank, max_projects: 2, storage_bytes: 100, max_file_bytes: 50, max_media_seconds: 60 },
     ...{ render_seconds_per_month: 100, max_export_seconds: 80, max_export_short_side: 1080 },
+    ai_requests_per_month: 0,
     provisional: true,
   });
 const plans = [plan('pro', 2), plan('free', 0), plan('creator', 1)];

@@ -18,3 +18,6 @@ export * from './social/network';
 export * from './social/seal';
 export { createNetwork } from './social/networks';
 export * from './social/channel';
+export * from './ai/contract';
+export * from './ai/messages-client';
+export * from './ai/run';

@@ -11,6 +11,7 @@ import { loadRecipe, saveRecipe } from '@/features/automation/recipe';
 import { JointShell } from '@/features/automation/joint-shell';
 import { listAccounts } from '@/features/automation/social-client';
 import { useLocale, useMessages } from '@/i18n';
+import { RequestButton } from '@/features/orders/request-button';
 import { Button, ButtonLink } from '@/ui/button';
 import { Field } from '@/ui/field';
 import { readChannel } from './channel-client';
@@ -69,8 +70,10 @@ function Loading() {
 function Content() {
   const { networks, accounts } = useCloudFeatures();
   const session = useAccountSession();
-  const c = useMessages().channel;
-  if (!accounts || networks.length === 0) return <p className="text-muted">{c.off}</p>;
+  const t = useMessages();
+  const c = t.channel;
+  const { connect, networks: names } = t.automation.channels;
+  if (!accounts) return <p className="text-muted">{c.off}</p>;
   if (session.status === 'unknown') return <Loading />;
   if (session.status === 'anonymous') {
     return (
@@ -79,6 +82,20 @@ function Content() {
         <ButtonLink href="/entrar?seguir=/canal" variant="secondary" prefetch={false}>
           {c.signInAction}
         </ButtonLink>
+      </div>
+    );
+  }
+  if (networks.length === 0) {
+    return (
+      <div className="grid max-w-3xl gap-4 sm:grid-cols-2">
+        {(['youtube', 'tiktok'] as const).map((network) => (
+          <RequestButton
+            key={network}
+            item={`channel:${network}`}
+            label={connect(names[network])}
+            channel
+          />
+        ))}
       </div>
     );
   }

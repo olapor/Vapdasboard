@@ -8,6 +8,8 @@ import { buyProduct } from '@/features/shop/actions';
 import { findProduct, formatPrice } from '@/features/shop/catalog';
 import { getLocale, getMessages } from '@/i18n/server';
 import { stripeClient } from '@/server/billing';
+import { RequestButton } from '@/features/orders/request-button';
+import { readPendingOrders } from '@/server/orders';
 import { currentUser } from '@/server/session';
 import { readOwned, readParts, shopIsOpen } from '@/server/shop';
 import { ButtonLink } from '@/ui/button';
@@ -25,12 +27,13 @@ export default async function ProductPage({ params, searchParams }: PageProps<'/
   const product = findProduct((await params).id);
   if (!product || !shopIsOpen()) notFound();
   const { id, cents, icon: Icon, tone } = product;
-  const [{ shop: t }, locale, parts, owned, user] = await Promise.all([
+  const [{ shop: t }, locale, parts, owned, user, pending] = await Promise.all([
     getMessages(),
     getLocale(),
     readParts(id),
     readOwned(),
     currentUser(),
+    readPendingOrders(),
   ]);
   const mine = owned.has(id);
   const page = `/tienda/${id}`;
@@ -49,15 +52,16 @@ export default async function ProductPage({ params, searchParams }: PageProps<'/
           </div>
           {mine ? (
             <p className="text-lg font-semibold">{t.owned}</p>
-          ) : !stripeClient() ? (
-            <>
-              <p className="font-wide text-3xl">{formatPrice(cents, locale)}</p>
-              <p className="text-base text-muted">{t.soon}</p>
-            </>
           ) : !user ? (
             <ButtonLink href={`/entrar?seguir=${page}`} prefetch={false} className="h-12 text-base">
-              {t.signIn}
+              {t.signIn(formatPrice(cents, locale))}
             </ButtonLink>
+          ) : !stripeClient() ? (
+            <RequestButton
+              item={`shop:${id}`}
+              label={t.buy(formatPrice(cents, locale))}
+              pending={pending.has(`shop:${id}`)}
+            />
           ) : (
             <form action={buyProduct} className="flex flex-col gap-3">
               <input type="hidden" name="product" value={id} />

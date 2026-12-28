@@ -8,6 +8,7 @@
       "browser": null,
       "default": "./src/index.ts"
     },
+    "./ai-contract": "./src/ai/contract.ts",
     "./demux-probe": {
       "browser": null,
       "default": "./src/media/demux-probe.ts"

@@ -15,7 +15,7 @@ export default defineConfig({
       name: 'escritorio',
       use: { ...devices['Desktop Chrome'], viewport: { width: 1440, height: 900 } },
     },
-    { name: 'movil', use: { ...devices['Pixel 7'] }, testMatch: /pantallas\.spec\.ts/ },
+    { name: 'movil', use: { ...devices['Pixel 7'] }, testMatch: /(pantallas|ia)\.spec\.ts/ },
   ],
   webServer: {
     command: 'node --experimental-strip-types --no-warnings e2e/nube/start.ts',

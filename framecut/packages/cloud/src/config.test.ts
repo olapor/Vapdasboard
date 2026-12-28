@@ -26,6 +26,7 @@ const stripe = {
   STRIPE_PRICES_PRO: 'price_c',
   STRIPE_PRICES_STUDIO: 'price_d',
 };
+const ai = { ANTHROPIC_API_KEY: 'sk-ant-pruebas', ANTHROPIC_MODEL: 'modelo-de-pruebas' };
 const messageOf = (read: () => unknown) => {
   try {
     read();
@@ -52,7 +53,7 @@ describe('configuración', () => {
 
   it('se niega a arrancar si un secreto llegaría al navegador', () => {
     const token = `x.${Buffer.from('{"role":"service_role"}').toString('base64url')}.x`;
-    for (const leaked of ['valor-muy-secreto', 'sb_secret_abc', 'whsec_x', token]) {
+    for (const leaked of ['valor-muy-secreto', 'sb_secret_abc', 'whsec_x', 'sk-ant-x', token]) {
       const env = { ...storage, NEXT_PUBLIC_ALGO: leaked };
       expect(messageOf(() => readStorageConfig(env))).toContain('NEXT_PUBLIC_ALGO');
     }
@@ -93,6 +94,27 @@ describe('configuración', () => {
     expect(all.problems).toEqual([]);
   });
 
+  it('la IA necesita las cuentas, la clave y el modelo', () => {
+    const all = readCloudConfig({ ...accounts, ...ai });
+    expect(all.ai).toEqual({
+      apiKey: 'sk-ant-pruebas',
+      model: 'modelo-de-pruebas',
+      apiUrl: 'https://api.anthropic.com',
+    });
+    expect(readCloudConfig({ ...accounts, ...stripe })).not.toHaveProperty('ai');
+    const wrong: [Record<string, string>, string][] = [
+      [{ ...accounts, ...stripe, ANTHROPIC_API_KEY: 'sk-ant-pruebas' }, 'ANTHROPIC_MODEL: falta'],
+      [{ ...accounts, ...stripe, ...ai, ANTHROPIC_API_KEY: 'otra' }, 'ANTHROPIC_API_KEY'],
+      [{ ...accounts, ...stripe, ...ai, ANTHROPIC_MODEL: 'el tuyo' }, 'ANTHROPIC_MODEL'],
+    ];
+    for (const [env, problem] of wrong) {
+      const { ai: off, problems } = readCloudConfig(env);
+      expect(off).toBeUndefined();
+      expect(problems.map(({ message }) => message).join()).toContain(problem);
+      expect(problems.map(({ message }) => message).join()).not.toContain('sk-ant-pruebas');
+    }
+  });
+
   it('una parte a medias se queda apagada y dice qué falta', () => {
     const {
       accounts: ready,
@@ -121,6 +143,7 @@ describe('configuración', () => {
       { ...accounts, SITE_URL: 'http://framecut.example' },
       { ...accounts, ...storage, R2_ENDPOINT: 'https://otro.example' },
       { ...accounts, ...stripe, STRIPE_API_URL: 'https://otro.example' },
+      { ...accounts, ...stripe, ...ai, ANTHROPIC_API_URL: 'https://otro.example' },
     ];
     for (const env of wrong) expect(readCloudConfig(env).problems).toHaveLength(1);
     const european = `https://${'0'.repeat(32)}.eu.r2.cloudflarestorage.com`;

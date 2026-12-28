@@ -16,6 +16,7 @@ export const planSchema = z
     render_seconds_per_month: z.int(),
     max_export_seconds: z.int(),
     max_export_short_side: z.int(),
+    ai_requests_per_month: z.int(),
     provisional: z.boolean(),
   })
   .transform((row) => ({
@@ -28,6 +29,7 @@ export const planSchema = z
     renderSecondsPerMonth: row.render_seconds_per_month,
     maxExportSeconds: row.max_export_seconds,
     maxExportShortSide: row.max_export_short_side,
+    aiRequestsPerMonth: row.ai_requests_per_month,
     provisional: row.provisional,
   }));
 export type Plan = z.infer<typeof planSchema>;

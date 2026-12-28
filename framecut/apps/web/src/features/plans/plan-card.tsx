@@ -4,12 +4,16 @@ import { formatHours } from '@/features/account/format-hours';
 import { formatBytes } from '@/features/editor/media/format';
 import { getLocale, getMessages } from '@/i18n/server';
 import { ButtonLink } from '@/ui/button';
+import { RequestButton } from '@/features/orders/request-button';
+import { PLAN_CENTS } from '@/features/orders/items';
 import { startCheckout } from './actions';
 
 interface PlanCardProps {
   plan: Plan;
   prices: readonly StripePrice[];
   current: boolean;
+  /** Con el cobro apagado, el plan se pide en vez de pagarse. */
+  order: 'open' | 'pending' | undefined;
   /** Qué se puede hacer: elegirlo, entrar para elegirlo, o nada. */
   action: 'choose' | 'sign-in' | 'none';
 }
@@ -21,7 +25,7 @@ function formatPrice({ amount, currency }: StripePrice, locale: string): string 
   return format.format((amount ?? 0) / 10 ** digits);
 }
 
-export async function PlanCard({ plan, prices, current, action }: PlanCardProps) {
+export async function PlanCard({ plan, prices, current, order, action }: PlanCardProps) {
   const messages = await getMessages();
   const t = messages.plans;
   const locale = await getLocale();
@@ -33,6 +37,8 @@ export async function PlanCard({ plan, prices, current, action }: PlanCardProps)
     [t.fileSize, formatBytes(plan.maxFileBytes, locale)],
     [t.mediaLength, formatHours(plan.maxMediaSeconds, locale)],
   ];
+  const cents = order && plan.id !== 'free' ? PLAN_CENTS[plan.id] : undefined;
+  if (plan.aiRequestsPerMonth > 0) limits.push([t.ai, number.format(plan.aiRequestsPerMonth)]);
   const sellable = prices.filter((price) => price.amount !== null);
   return (
     <li className="flex flex-col gap-4 rounded-box bg-panel p-5">
@@ -41,8 +47,27 @@ export async function PlanCard({ plan, prices, current, action }: PlanCardProps)
         {current && <p className="text-edge">{t.current}</p>}
       </div>
       {plan.id === 'free' && <p className="text-xl font-semibold">{t.free}</p>}
-      {plan.id !== 'free' && sellable.length === 0 && (
+      {plan.id !== 'free' && sellable.length === 0 && cents === undefined && (
         <p className="text-muted">{t.pricePending}</p>
+      )}
+      {cents !== undefined && (
+        <>
+          <p className="text-xl font-semibold">
+            {t.per.month(
+              new Intl.NumberFormat(locale, { style: 'currency', currency: 'eur' }).format(
+                cents / 100,
+              ),
+              1,
+            )}
+          </p>
+          {action === 'choose' && (
+            <RequestButton
+              item={`plan:${plan.id}`}
+              label={t.choose(name)}
+              pending={order === 'pending'}
+            />
+          )}
+        </>
       )}
       {sellable.map((price) => {
         const amount = t.per[price.recurring.interval](
@@ -61,7 +86,7 @@ export async function PlanCard({ plan, prices, current, action }: PlanCardProps)
           </div>
         );
       })}
-      {action === 'sign-in' && sellable.length > 0 && (
+      {action === 'sign-in' && (sellable.length > 0 || cents !== undefined) && (
         <ButtonLink href="/entrar?seguir=/planes" className="self-start">
           {t.signInToChoose}
         </ButtonLink>

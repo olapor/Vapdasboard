@@ -159,11 +159,9 @@ export async function LandingPage() {
                 <ButtonLink href="/registro" variant="secondary">
                   {t.account.create}
                 </ButtonLink>
-                {(cloud.projects || cloud.billing) && (
-                  <ButtonLink href="/planes" variant="secondary">
-                    {t.account.plans}
-                  </ButtonLink>
-                )}
+                <ButtonLink href="/planes" variant="secondary">
+                  {t.account.plans}
+                </ButtonLink>
               </div>
             </div>
           )}

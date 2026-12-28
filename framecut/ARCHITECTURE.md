@@ -100,6 +100,7 @@ Regla de dependencias: `web → engine → core`, `render → engine → core` y
 | `/cuenta`, `/planes`            | Cuenta, consumo y facturación                          | 7–8  |
 | `/api/nube/*`, `/api/sesion`    | Proyectos, subidas y descargas                         | 7    |
 | `/api/stripe/webhook`           | Avisos de Stripe                                       | 8    |
+| `/api/ia`                       | Usos que quedan y peticiones a la API de Claude        | 9    |
 
 ## 5. Dependencias
 
@@ -253,6 +254,8 @@ SQL en `supabase/migrations`. Probada contra Postgres y, con la aplicación, a t
 | `subscriptions`     | Una fila por suscripción de Stripe, no por cuenta                             | Webhook                         |
 | `stripe_events`     | Eventos procesados, sin su contenido                                          | Webhook                         |
 | `usage_ledger`      | Apuntes de bytes y segundos de render. Ni siquiera su dueño los modifica      | Servidor                        |
+| `ai_requests`       | Cada uso de la IA: quién, cuándo, de qué tipo y cómo acabó. Sin textos        | Servidor                        |
+| `ai_limits`         | Tope mensual de todas las cuentas juntas                                      | Propietario                     |
 | `storage_deletions` | Objetos de R2 por borrar. Sobrevive a la cuenta                               | Disparadores                    |
 | `render_jobs`       | Cola de exportación, con copia del documento. En su propia migración          | Servidor                        |
 
@@ -502,8 +505,8 @@ o más a 12 Mb/s y 638×360. Falta probarlo con GPU y construir la imagen del co
 El código de servidor está en `packages/cloud`, sin Next ni React, y en `apps/web/src/server`. Un empaquetado para el navegador
 que los importe falla.
 
-**Encendido.** `readCloudConfig` lee las variables al arrancar. Tres partes independientes: cuentas, proyectos en la nube y
-suscripciones. Sin variables no hay nube ni botones que la mencionen; a medias, esa parte queda apagada y el registro dice qué
+**Encendido.** `readCloudConfig` lee las variables al arrancar. Cuatro partes: cuentas, proyectos en la nube,
+suscripciones e IA, que necesita cuentas y suscripciones. Sin variables no hay nube ni botones que la mencionen; a medias, esa parte queda apagada y el registro dice qué
 falta. Una clave secreta en una variable `NEXT_PUBLIC_` detiene el arranque.
 
 **Sesión.** El navegador no habla con Supabase ni recibe claves: solo tiene una cookie `HttpOnly`, `SameSite=Lax` y `Secure`.
@@ -552,6 +555,13 @@ falla, aquí no ha cambiado nada. La miniatura y la onda no viajan, se rehacen.
   la página de «pago correcto» no concede nada.
 - **Planes** Free, Creator, Pro y Studio como filas de la tabla `plans` (almacenamiento, minutos, resolución,
   duración). Los valores se deciden en la Fase 8.
+- **IA** (`packages/cloud/src/ai`, `features/ai`). Solo viaja el texto de los subtítulos, y vuelve a la página: el servidor
+  no lo guarda ni lo registra. `reserve_ai_request` comprueba plan, cuota y tope global y apunta el uso **antes** de llamar;
+  `close_ai_request` lo devuelve si no se ha cobrado. Lo cobrado que no sirvió no cuenta para la persona, pero sí para el tope.
+- **Lo que contesta la IA no es de fiar**, porque el texto que lee tampoco. Va como datos, aparte de las instrucciones; la
+  respuesta sigue un esquema y se valida; nada se pinta como HTML, y los momentos son índices de tramos enviados, no
+  tiempos inventados. No tiene herramientas: lo peor que puede hacer un subtítulo malicioso es dar un mal texto, que se
+  revisa antes de aplicarlo.
 - **Cabeceras** básicas desde la Fase 1; CSP completa con nonce en la Fase 10.
 
 ## 12. Identidad visual
@@ -598,10 +608,10 @@ Las pruebas de `packages/cloud` levantan su propio Postgres (`/usr/lib/postgresq
 omiten con un aviso; con `FRAMECUT_REQUIRE_SERVICES=1`, fallan. R2 se sustituye por un servidor local que comprueba las firmas.
 
 `pnpm e2e:nube` prueba la aplicación compilada con la nube encendida contra Postgres, **GoTrue y PostgREST auténticos** (se
-descargan de sus publicaciones, comprobando su huella). R2, Stripe y el correo son sustitutos locales. Nada de eso forma
+descargan de sus publicaciones, comprobando su huella). R2, Stripe, la API de Claude y el correo son sustitutos locales. Nada de eso forma
 parte de la aplicación. `pnpm --filter @framecut/web e2e:nube:cloudflare` repite lo mismo sobre `wrangler dev`, tras `build:cloudflare`;
 `e2e:cuentas:cloudflare`, solo con las claves de Supabase. Queda por comprobar contra los servicios reales: el recorrido completo de Google, el CORS de R2, el pago de
-Stripe y la entrega de correos.
+Stripe, la calidad de lo que contesta la IA y la entrega de correos.
 
 `pnpm verify` ejecuta tipos, lint, unitarias, compilación y extremo a extremo. Ninguna fase se cierra si falla.
 Chromium es el único navegador probado hasta ahora; Safari y Firefox están pendientes y son
@@ -619,7 +629,7 @@ imprescindibles antes del lanzamiento, porque sus códecs difieren.
 | 6 Exportación            | `ffprobe` confirma lo pedido y la imagen coincide con la previsualización      | Núcleo      |
 | 7 Cuentas y nube         | Las pruebas de aislamiento entre usuarios pasan                                | Negocio     |
 | 8 Suscripciones          | El plan solo cambia por webhook y las cuotas se aplican en servidor            | Negocio     |
-| 9 IA                     | Subtítulos automáticos hechos; lo demás, por definir                    | Expansión   |
+| 9 IA                     | Textos, correcciones, traducciones y cortos, probados con la API de verdad | Expansión   |
 | 10 Lanzamiento           | Carga, auditoría de seguridad, copias restauradas de verdad, monitorización    | Lanzamiento |
 
 Decisiones que necesitan respuesta del propietario:

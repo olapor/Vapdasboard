@@ -118,10 +118,9 @@ export const cloudEn: typeof cloudEs = {
   plans: {
     title: 'Plans',
     open: 'See plans',
-    intro:
-      'Plans only change how much fits in the cloud. Editing and exporting on your device is free.',
-    cloudOff: 'The cloud isn’t available yet: for now, projects are stored on your device.',
-    provisional: 'These limits are provisional and may change.',
+    intro: 'Cloud space and AI features. Editing and exporting on your device is free.',
+    cloudOff:
+      'Cloud space is switched on when your plan is activated. Until then, projects are kept on your device.',
     localIsFree: 'Without an account, projects are stored on your device: as many as fit on it.',
     current: 'Your plan',
     free: 'Free',
@@ -137,6 +136,7 @@ export const cloudEn: typeof cloudEs = {
     chooseAt: (plan, price) => `Choose ${plan}: ${price}`,
     signInToChoose: 'Sign in to choose it',
     changeInAccount: 'You already have a subscription. To change or cancel it, go to Your account.',
+    ai: 'AI uses per month',
     projects: 'Cloud projects',
     storage: 'Cloud storage',
     fileSize: 'Size per file',
@@ -190,6 +190,14 @@ export const cloudEn: typeof cloudEs = {
       unknown: 'Couldn’t sync. Your project is safe on this device.',
     },
   },
+  orders: {
+    note: 'You won’t be charged now. We’ll email you to arrange payment and switch it on.',
+    done: 'Order received. You haven’t been charged: we’ll email you to arrange payment and switch it on.',
+    channelNote:
+      'We’re finishing this connection. Ask for it and we’ll email you as soon as it’s ready.',
+    channelDone: 'Noted. We’ll email you as soon as you can connect it.',
+    failed: 'It couldn’t be sent. Try again.',
+  },
   shop: {
     title: 'Shop',
     intro: 'Courses and tools for making content. Pay once and it’s yours.',
@@ -204,8 +212,7 @@ export const cloudEn: typeof cloudEs = {
     open: 'Open',
     download: 'Download',
     buy: (price: string) => `Buy for ${price}`,
-    signIn: 'Sign in to buy',
-    soon: 'Purchases open very soon. Meanwhile, you can read the free part.',
+    signIn: (price: string) => `Sign in to buy for ${price}`,
     consent:
       'I want access right now and accept that, by doing so, I lose the 14-day right to withdraw.',
     onlySpanish: 'This content is in Spanish.',
