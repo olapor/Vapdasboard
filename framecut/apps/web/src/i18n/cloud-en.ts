@@ -28,6 +28,7 @@ export const cloudEn: typeof cloudEs = {
     recoverTitle: 'Recover your password',
     recoverBody: 'Enter your email and we’ll send you a link to choose a new one.',
     recoverAction: 'Send link',
+    openRecoveryLink: 'Continue',
     newPasswordTitle: 'Choose a new password',
     newPassword: 'New password',
     savePassword: 'Save password',
@@ -98,6 +99,7 @@ export const cloudEn: typeof cloudEs = {
       passkeyExists: 'This device can already sign in this way.',
       passkeyLimit: 'Too many devices. Remove one from your account.',
       credentials: 'The email or password is incorrect.',
+      blocked: 'This account is blocked.',
       exists: 'That email already has an account. Sign in with your password.',
       unconfirmed: 'You still need to confirm your email with the link we sent you.',
       weakPassword:

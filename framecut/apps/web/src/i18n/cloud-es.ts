@@ -27,6 +27,7 @@ export const cloudEs = {
     recoverTitle: 'Recuperar la contraseña',
     recoverBody: 'Escribe tu correo y te enviaremos un enlace para elegir otra.',
     recoverAction: 'Enviar enlace',
+    openRecoveryLink: 'Continuar',
     newPasswordTitle: 'Elige una contraseña nueva',
     newPassword: 'Contraseña nueva',
     savePassword: 'Guardar contraseña',
@@ -96,6 +97,7 @@ export const cloudEs = {
       passkeyExists: 'Este dispositivo ya puede entrar así.',
       passkeyLimit: 'Hay demasiados dispositivos. Quita uno en tu cuenta.',
       credentials: 'El correo o la contraseña no son correctos.',
+      blocked: 'Esta cuenta está bloqueada.',
       exists: 'Ese correo ya tiene cuenta. Entra con tu contraseña.',
       unconfirmed: 'Falta confirmar tu correo con el enlace que te enviamos.',
       weakPassword:

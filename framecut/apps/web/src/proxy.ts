@@ -32,6 +32,7 @@ export const config = {
     '/registro',
     '/recuperar/:path*',
     '/cuenta',
+    '/panel/:path*',
     '/planes',
     '/tienda/:path*',
     '/api/((?!stripe).*)',

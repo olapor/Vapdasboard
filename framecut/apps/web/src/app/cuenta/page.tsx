@@ -14,6 +14,8 @@ import { readUsage, UsageSection } from '@/features/account/usage';
 import { hasPassword } from '@/features/account/user';
 import { SubscriptionSummary } from '@/features/plans/subscription-summary';
 import { getMessages } from '@/i18n/server';
+import { ButtonLink } from '@/ui/button';
+import { isAdmin } from '@/server/admin';
 import { cloudConfig } from '@/server/cloud';
 import { currentUser, sessionClient } from '@/server/session';
 
@@ -47,17 +49,23 @@ export default async function AccountPage({ searchParams }: PageProps<'/cuenta'>
   if (!accounts) return <AccountsOff />;
   const user = await currentUser();
   if (!user) redirect('/entrar?seguir=/cuenta');
-  const [t, name, account, { passkeys }] = await Promise.all([
+  const [t, name, account, { passkeys }, admin] = await Promise.all([
     getMessages(),
     readName(user.id),
     readUsage(),
     signInMethods(),
+    isAdmin(user.id),
   ]);
   const password = hasPassword(user);
   const email = user.email ?? '';
   return (
     <AccountShell title={t.account.title} wide>
       <Flash code={(await searchParams).aviso} />
+      {admin && (
+        <ButtonLink href="/panel" className="h-12 self-start text-base">
+          Panel de control
+        </ButtonLink>
+      )}
       <div className="grid items-start gap-4 md:grid-cols-2">
         <Section title={t.account.profile}>
           <dl>

@@ -198,7 +198,16 @@ El modo real tiene otra clave, otros precios y otro secreto: se cambian todos a 
 ## Pedidos, mientras no haya Stripe
 
 Los planes y la tienda se pueden elegir desde el primer día. Sin Stripe no se cobra: se apunta un pedido y se le dice a
-la persona que le escribirás. No llega ningún aviso: míralos en Supabase, en **SQL Editor**.
+la persona que le escribirás. No llega ningún aviso: míralos en el panel, `/panel`.
+
+El panel enseña usuarios, pedidos y denuncias, y deja cambiar planes, dar productos, bloquear, borrar y crear enlaces de
+contraseña. Solo lo ve quien esté en `private.admins`; se añade desde el **SQL Editor**, por identificador:
+
+```sql
+insert into private.admins (user_id) values ('IDENTIFICADOR DE LA CUENTA');
+```
+
+Los pedidos también se pueden atender sin el panel:
 
 ```sql
 select * from private.pending_orders();

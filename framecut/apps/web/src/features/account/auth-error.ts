@@ -6,6 +6,7 @@ const CODES: Record<string, AccountErrorCode> = {
   invalid_credentials: 'credentials',
   // Solo llega con la contraseña correcta: no descubre a nadie quién tiene cuenta.
   email_not_confirmed: 'unconfirmed',
+  user_banned: 'blocked',
   weak_password: 'weakPassword',
   same_password: 'samePassword',
   over_request_rate_limit: 'tooMany',

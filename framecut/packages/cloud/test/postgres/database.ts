@@ -18,7 +18,8 @@ const MIGRATIONS = new URL('../../../../supabase/migrations/', import.meta.url);
 const SUPABASE = `
   create schema auth authorization supabase_auth_admin;
   create table auth.users (
-    id uuid primary key, email text, created_at timestamptz default now());
+    id uuid primary key, email text, created_at timestamptz default now(),
+    last_sign_in_at timestamptz, banned_until timestamptz);
   alter table auth.users owner to supabase_auth_admin;
   grant usage on schema auth to anon, authenticated, service_role, postgres;
   grant all on auth.users to postgres;

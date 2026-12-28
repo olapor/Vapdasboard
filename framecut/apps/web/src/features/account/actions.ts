@@ -110,6 +110,15 @@ export async function requestRecovery(_: FormState, form: FormData): Promise<For
   return { email, done: true };
 }
 
+/** Enlace creado desde el panel. Vale una vez y caduca, como el del correo. */
+export async function openRecoveryLink(form: FormData): Promise<void> {
+  const { error } = await (
+    await sessionClient()
+  ).auth.verifyOtp({ type: 'recovery', token_hash: text(form, 'token') });
+  if (error) console.error('Enlace de contraseña', error.code, error.message);
+  redirect(error ? '/recuperar?aviso=caducado' : '/recuperar/nueva');
+}
+
 export async function signInWithGoogle(form: FormData): Promise<void> {
   const destination = safeDestination(text(form, 'seguir'));
   const { data, error } = await (
