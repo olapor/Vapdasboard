@@ -15,6 +15,7 @@ import { Field } from '@/ui/field';
 import {
   BEST,
   needsSpeech,
+  FITS,
   PRESET_IDS,
   personal,
   presetOf,
@@ -129,7 +130,7 @@ export function RecipeForm({ sample, recipe, onChange }: RecipeFormProps) {
             {select(
               'fit',
               a.fit,
-              (['cover', 'blur'] as const).map((value) => ({ value, label: a.fits[value] })),
+              FITS.map((value) => ({ value, label: a.fits[value] })),
             )}
             {select(
               'split',
@@ -222,7 +223,7 @@ export function RecipeForm({ sample, recipe, onChange }: RecipeFormProps) {
               checked={recipe.retakes}
               onChange={(retakes) => set({ retakes })}
             />
-            {recipe.silences && recipe.fit === 'cover' && (
+            {recipe.silences && recipe.fit !== 'blur' && recipe.fit !== 'facecam' && (
               <Checkbox
                 label={a.punchIn}
                 checked={recipe.punchIn}

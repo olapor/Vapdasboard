@@ -11,6 +11,7 @@ import {
 import { FLICKS_PER_SECOND, settleWords, withoutEcho } from '@framecut/core';
 import type { AudioSegment, SpokenWord } from '@framecut/core';
 import { mediaStore } from '@/data';
+import { loadOnce, RUNTIME } from './onnx-runtime';
 import {
   PRECISE_MODEL,
   PRECISE_MODEL_REVISION,
@@ -38,9 +39,6 @@ export type TranscribeResponse =
   | { type: 'listening'; done: number; total: number }
   | { type: 'done'; words: SpokenWord[] }
   | { type: 'failed'; code: TranscribeFailure };
-
-/** El motor. Se sirve desde la propia aplicación. */
-const RUNTIME = new URL('onnxruntime-web/ort-wasm-simd-threaded.wasm', import.meta.url);
 
 /** Lo máximo que Whisper escucha de una vez. */
 const WINDOW_SECONDS = 30;
@@ -78,16 +76,6 @@ const download = async (input: string | URL, init?: RequestInit): Promise<Respon
   }
 };
 
-async function loadRuntime(): Promise<ArrayBuffer> {
-  const cache = await caches.open(SPEECH_CACHE);
-  const saved = await cache.match(RUNTIME);
-  if (saved) return saved.arrayBuffer();
-  const response = await download(RUNTIME);
-  if (!response.ok) throw new Error(response.statusText);
-  await cache.put(RUNTIME, response.clone());
-  return response.arrayBuffer();
-}
-
 async function loadModel(precise: boolean): Promise<AutomaticSpeechRecognitionPipeline> {
   const ready = precise ? PRECISE_READY : SPEECH_READY;
   const cache = await caches.open(SPEECH_CACHE);
@@ -101,7 +89,7 @@ async function loadModel(precise: boolean): Promise<AutomaticSpeechRecognitionPi
   // Sin esto, la biblioteca pediría a un tercero la otra mitad del motor, que aquí ya va incluida.
   wasm.wasmPaths = { wasm: RUNTIME.href };
   wasm.numThreads = 1;
-  wasm.wasmBinary = await loadRuntime();
+  wasm.wasmBinary = await loadOnce(RUNTIME, download);
   const model = await pipeline(
     'automatic-speech-recognition',
     precise ? PRECISE_MODEL : SPEECH_MODEL,

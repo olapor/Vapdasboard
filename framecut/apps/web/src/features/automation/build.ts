@@ -23,11 +23,15 @@ import type {
   Command,
   FrameRate,
   Levels,
+  MediaClip,
   ProjectDocument,
   SpokenWord,
   TimeRange,
 } from '@framecut/core';
 import { FORMATS } from '@/features/projects/formats';
+import type { Seen } from './faces/camera';
+import { planLayout } from './layout';
+import type { Piece, Placement } from './layout';
 import type { Recipe } from './recipe';
 
 export type VideoAsset = Extract<Asset, { kind: 'video' }>;
@@ -174,6 +178,8 @@ export interface PartOptions {
   name: string;
   /** «Parte 2», si hay varias. */
   label: string | undefined;
+  /** Las caras que se han visto en ese tramo, si la receta las necesita. */
+  faces?: Seen | undefined;
 }
 
 /** Negro o blanco, lo que mejor se lea encima. */
@@ -188,6 +194,16 @@ export function readableOn(color: string): string {
 const TITLE_SECONDS = 4;
 const OVER_VOICE = 0.16;
 const PUNCH_IN = 1.12;
+
+/** Acerca la imagen sin mover de su sitio a quien se mira. */
+function punchIn({ transform, keyframes }: MediaClip): void {
+  transform.scale *= PUNCH_IN;
+  transform.x *= PUNCH_IN;
+  transform.y *= PUNCH_IN;
+  for (const list of [keyframes.x, keyframes.y]) {
+    for (const keyframe of list ?? []) keyframe.value *= PUNCH_IN;
+  }
+}
 
 /** Monta una parte con las mismas órdenes que usaría una persona: el resultado se abre en el editor. */
 export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
@@ -222,21 +238,30 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     const sourceIn = segment.sourceIn + start - segment.start;
     return [{ index, start: start - range.start, duration: end - start, sourceIn }];
   });
-  const mediaClips = () =>
-    pieces.map(({ index, ...piece }) => {
-      const sourceOut = piece.sourceIn + piece.duration;
-      const clip = createMediaClip({
-        ...{ id: createId(), assetId: asset.id, ...piece, sourceOut, speed: 1 },
-      });
-      return { index, clip };
+  const layout = planLayout(pieces, {
+    ...{ fit: recipe.fit, source: asset, frame: settings, rate, seen: options.faces },
+  });
+  const mediaClip = ({ start, duration: length, sourceIn }: Piece, place?: Placement) => {
+    const clip = createMediaClip({
+      ...{ id: createId(), assetId: asset.id, start, duration: length, speed: 1 },
+      ...{ sourceIn, sourceOut: sourceIn + length },
     });
+    if (!place) return clip;
+    return {
+      ...clip,
+      framing: { ...clip.framing, ...place.framing },
+      transform: { ...clip.transform, ...place.transform },
+      keyframes: place.keyframes,
+    };
+  };
 
   const { width, height } = settings;
   // Con la misma proporción no sobra nada que rellenar.
   const fills = Math.abs(asset.width / asset.height - width / height) < 0.01;
   const blurred = recipe.fit === 'blur' && !fills;
   if (blurred) {
-    const clips = mediaClips().map(({ clip }) => {
+    const clips = pieces.map((piece) => {
+      const clip = mediaClip(piece);
       clip.framing.fit = 'cover';
       clip.audio.volume = 0;
       clip.color.exposure = -0.35;
@@ -246,13 +271,22 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     add(back.id, clips);
   }
   const front = blurred ? addTrack('video') : back.id;
-  const clips = mediaClips().map(({ index, clip }) => {
-    clip.framing.fit = blurred ? 'contain' : 'cover';
+  const clips = layout.pieces.map((piece) => {
+    const clip = mediaClip(piece, piece.main);
+    if (blurred) clip.framing.fit = 'contain';
     clip.audio.volume = cut.volume;
-    if (recipe.punchIn && !blurred && index % 2 === 1) clip.transform.scale = PUNCH_IN;
+    if (recipe.punchIn && !blurred && !piece.second && piece.index % 2 === 1) punchIn(clip);
     return clip;
   });
   add(front, clips);
+  const above = layout.pieces.flatMap((piece) => {
+    if (!piece.second) return [];
+    const clip = mediaClip(piece, piece.second);
+    clip.audio.volume = 0;
+    return [clip];
+  });
+  if (above.length > 0) add(addTrack('video'), above);
+  clips.push(...above);
   if (recipe.filter !== 'none') {
     const { filter } = recipe;
     for (const { id } of clips) run({ type: 'clips.applyFilter', payload: { clipId: id, filter } });
@@ -276,6 +310,8 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
   }
 
   const portrait = height > width;
+  // Con el cuadro repartido, los subtítulos van en la unión: ahí no tapan a nadie.
+  const seamAt = layout.seam === undefined ? undefined : layout.seam - 0.5;
   if (recipe.captions !== 'none') {
     const offset = range.start / FLICKS_PER_SECOND;
     const heard = words
@@ -288,7 +324,7 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     if (texts.length > 0) {
       const trackId = addTrack('text');
       // En vertical, las redes tapan el borde de abajo con sus botones y la descripción.
-      for (const text of texts) text.transform.y = portrait ? 0.2 : 0.36;
+      for (const text of texts) text.transform.y = seamAt ?? (portrait ? 0.2 : 0.36);
       add(trackId, texts);
       run({ type: 'captions.applyStyle', payload: { trackId, style: recipe.captions } });
       const { highlight } = captionLook(recipe.captions);
@@ -315,7 +351,7 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
       },
       ...{ boxOpacity: 1, boxRadius: 0.3, lineHeight: 1.3 },
     });
-    clip.transform.y = portrait ? -0.27 : -0.34;
+    clip.transform.y = seamAt === undefined ? (portrait ? -0.27 : -0.34) : seamAt + 0.12;
     add(addTrack('text'), [clip]);
   }
   const handle = recipe.handle.trim();

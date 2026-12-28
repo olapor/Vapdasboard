@@ -58,6 +58,32 @@ export function RecipePreview({ preset, words, frames = SAMPLE_FRAMES }: RecipeP
           <Phone image={three} className="-ml-16 scale-[0.8] opacity-60" />
         </>
       )}
+      {preset === 'podcast' && (
+        <Phone image={one}>
+          <span
+            className="absolute inset-x-0 bottom-0 h-1/2 bg-cover bg-center"
+            style={{ backgroundImage: `url("${two}")` }}
+          />
+          <span className="absolute inset-x-0 top-1/2 flex -translate-y-1/2 justify-center">
+            <span className="rounded bg-edge px-2 py-0.5 text-sm font-bold text-on-edge">
+              {second}
+            </span>
+          </span>
+        </Phone>
+      )}
+      {preset === 'gaming' && (
+        <Phone image={one}>
+          <span
+            className="absolute inset-x-0 top-0 h-[36%] bg-cover bg-center"
+            style={{ backgroundImage: `url("${two}")` }}
+          />
+          <span className="absolute inset-x-0 top-[36%] flex -translate-y-1/2 justify-center">
+            <span className="px-2 text-base font-bold text-ink uppercase [text-shadow:0_0_4px_#000]">
+              {first} <span className="text-track-audio">{second}</span>
+            </span>
+          </span>
+        </Phone>
+      )}
       {preset === 'music' && (
         <Phone image={one}>
           {/* Tres planos en uno: aquí se corta al ritmo. */}

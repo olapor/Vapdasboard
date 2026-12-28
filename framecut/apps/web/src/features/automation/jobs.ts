@@ -17,6 +17,8 @@ import type {
   TranscribeRequest,
   TranscribeResponse,
 } from '@/features/editor/captions/transcribe.worker';
+import type { Seen } from './faces/camera';
+import type { FacesRequest, FacesResponse } from './faces/faces.worker';
 import { pageFonts } from '@/features/editor/preview/fonts';
 
 export class RenderFailure extends Error {
@@ -75,6 +77,24 @@ export function listen(
       } else if (data.type === 'listening') {
         onProgress({ step: 'listening', value: data.done / Math.max(1, data.total) });
       }
+    },
+  );
+}
+
+/** Las caras que salen en esos tramos del original, en segundos. */
+export function lookForFaces(
+  request: FacesRequest,
+  onProgress: (value: number) => void,
+  signal: AbortSignal,
+): Promise<Seen> {
+  return inWorker<FacesResponse, Seen>(
+    new Worker(new URL('./faces/faces.worker.ts', import.meta.url), { type: 'module' }),
+    request,
+    signal,
+    (data, resolve, reject) => {
+      if (data.type === 'progress') onProgress(data.value);
+      else if (data.type === 'done') resolve(data.seen);
+      else reject(new Error(data.detail));
     },
   );
 }

@@ -63,6 +63,8 @@ export const automationEs = {
         hint: 'Sin silencios ni tomas falladas, con subtítulos y zoom',
       },
       clips: { name: 'Largo a clips', hint: 'Cinco momentos de un vídeo largo' },
+      podcast: { name: 'Pódcast', hint: 'Los dos a la vez y los tres mejores momentos' },
+      gaming: { name: 'Gaming', hint: 'Tu cámara arriba y el juego abajo' },
       music: { name: 'Con música', hint: 'Colores vivos y música, sin voz' },
       resize: { name: 'Solo a vertical', hint: 'Entero, con el fondo desenfocado' },
     },
@@ -76,7 +78,13 @@ export const automationEs = {
       original: 'Como el original',
     },
     fit: 'Encaje',
-    fits: { cover: 'Llenar el cuadro', blur: 'Entero, fondo desenfocado' },
+    fits: {
+      cover: 'Llenar, por el centro',
+      follow: 'Seguir a quien habla',
+      duo: 'Dos personas, una encima de otra',
+      facecam: 'Juego abajo y tu cámara arriba',
+      blur: 'Entero, fondo desenfocado',
+    },
     split: 'Partir en trozos',
     splits: {
       none: 'No partir',
@@ -154,6 +162,7 @@ export const automationEs = {
       importing: 'Leyendo el vídeo',
       downloading: 'Descargando el modelo de voz',
       listening: 'Escuchando lo que se dice',
+      looking: 'Buscando las caras',
       rendering: 'Creando el vídeo',
       publishing: 'Publicando',
     },
@@ -169,6 +178,9 @@ export const automationEs = {
         'No se ha oído a nadie hablar, así que no se han puesto subtítulos, quitado tomas ni elegido momentos.',
       'no-audio-cuts':
         'El vídeo no tiene sonido, así que no se han puesto subtítulos, quitado tomas ni elegido momentos.',
+      faces: 'No se ha encontrado ninguna cara clara, así que el vídeo va centrado.',
+      facecam:
+        'No se ha encontrado una cámara pequeña en un borde, así que se sigue a quien habla.',
       music: 'No se ha podido cargar la música, así que va sin ella.',
     },
     save: 'Guardar',

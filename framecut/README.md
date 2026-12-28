@@ -26,6 +26,8 @@ Solo se ha probado en Chromium. La velocidad al exportar depende del dispositivo
 
 - **Crear:** uno o varios vídeos y una receta; salen montados y exportados solos, en el dispositivo.
   De un vídeo largo propone los mejores momentos con su nota y el porqué, y se ven y se eligen antes de crearlos.
+- **Reencuadre:** al pasar a vertical busca las caras y sigue a quien habla, pone a dos personas una encima de otra, o la
+  cámara de quien juega arriba y el juego abajo. Todo en el dispositivo, con [YuNet](./apps/web/public/modelos/LICENCIA.txt).
 - **Publicar:** sube cada vídeo a YouTube y TikTok al terminar, o lo programa en YouTube. Apagado hasta poner las claves
   ([guía](./docs/publicar-en-redes.md)). Probado solo contra un sustituto local, no contra las redes de verdad.
 - **Mi canal:** cifras, cambios y comentarios de YouTube.

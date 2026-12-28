@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { SPEECH_LANGUAGES } from '@/features/editor/captions/speech-model';
 
 export const TARGET_FORMATS = ['vertical', 'square', 'portrait', 'hd', 'original'] as const;
+export const FITS = ['cover', 'follow', 'duo', 'facecam', 'blur'] as const;
 export const SPLITS = ['none', '30', '60', '90'] as const;
 /** Todo el vídeo en partes seguidas, o solo los mejores momentos. */
 export const BEST = ['all', '3', '5'] as const;
@@ -11,8 +12,11 @@ export const RECIPE_MUSIC = ['none', 'verano', 'relax', 'impulso', 'cine', 'noch
 /** Lo que se le hace a cada vídeo. Se guarda en el dispositivo: puede venir de otra versión. */
 export const recipeSchema = z.object({
   format: z.enum(TARGET_FORMATS),
-  /** Llenar el cuadro recortando, o enseñarlo entero sobre una copia desenfocada. */
-  fit: z.enum(['cover', 'blur']),
+  /**
+   * Cómo ocupa el cuadro: recortando por el centro, siguiendo a quien habla, con dos personas una encima de
+   * otra, con la cámara de quien juega arriba, o entero sobre una copia desenfocada.
+   */
+  fit: z.enum(FITS),
   /** Quitar los silencios. */
   silences: z.boolean(),
   /** Quitar las frases que se dejan a medias o se repiten, y quedarse con la última. */
@@ -64,8 +68,20 @@ const PLAIN: Style = {
 };
 
 export const PRESETS = {
-  talk: { ...PLAIN, silences: true, retakes: true, punchIn: true, captions: 'viral' },
-  clips: { ...PLAIN, fit: 'blur', silences: true, captions: 'karaoke', split: '60', best: '5' },
+  talk: {
+    ...PLAIN,
+    fit: 'follow',
+    silences: true,
+    retakes: true,
+    punchIn: true,
+    captions: 'viral',
+  },
+  clips: {
+    ...{ ...PLAIN, fit: 'follow', silences: true, captions: 'karaoke' },
+    ...{ split: '60', best: '5' },
+  },
+  podcast: { ...PLAIN, fit: 'duo', silences: true, captions: 'marker', split: '60', best: '3' },
+  gaming: { ...PLAIN, fit: 'facecam', captions: 'viral', split: '30', best: '5' },
   music: { ...PLAIN, music: 'impulso', filter: 'vivid' },
   resize: { ...PLAIN, fit: 'blur' },
 } as const satisfies Record<string, Style>;
@@ -85,6 +101,10 @@ export const cutsBySpeech = ({ retakes, split, best }: Recipe): boolean =>
 /** Si hace falta escuchar el vídeo, y por tanto el modelo de voz. */
 export const needsSpeech = (recipe: Recipe): boolean =>
   recipe.captions !== 'none' || cutsBySpeech(recipe);
+
+/** Si hay que buscar las caras. */
+export const needsFaces = (fit: Recipe['fit']): boolean =>
+  fit === 'follow' || fit === 'duo' || fit === 'facecam';
 
 const KEY = 'framecut-receta';
 

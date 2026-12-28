@@ -21,7 +21,7 @@ function summary(t: Messages, recipe: Recipe): string {
     a.formats[recipe.format],
     recipe.format !== 'original' && a.fits[recipe.fit],
     recipe.silences && a.silences,
-    recipe.silences && recipe.fit === 'cover' && recipe.punchIn && a.punchIn,
+    recipe.silences && recipe.fit !== 'blur' && recipe.punchIn && a.punchIn,
     recipe.captions !== 'none' && `${a.captions}: ${t.captions.styles.names[recipe.captions]}`,
     recipe.split !== 'none' && `${a.split}: ${a.splits[recipe.split]}`,
     recipe.music !== 'none' && `${a.music}: ${t.library.sounds.moods[recipe.music]}`,

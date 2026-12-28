@@ -15,17 +15,19 @@ import { keepScreenOn } from '@/ui/keep-screen-on';
 import { buildPart, cutVideo, placeWords, planParts } from './build';
 import type { Cut, VideoAsset } from './build';
 import { captionLines, correctCaptions } from './corrections';
-import { listen, render, RenderFailure } from './jobs';
+import { listen, lookForFaces, render, RenderFailure } from './jobs';
+import type { Seen } from './faces/camera';
 import { planHighlights } from './highlights';
 import type { Moment } from './highlights';
-import { cutsBySpeech, needsSpeech } from './recipe';
+import { cutsBySpeech, needsFaces, needsSpeech } from './recipe';
 import type { Recipe } from './recipe';
 import { findRetakes } from './retakes';
 import { slotAt } from './schedule';
 import { publish, SocialError } from './social-client';
 import type { Channel } from './social-client';
 
-export type Step = 'importing' | 'downloading' | 'listening' | 'rendering' | 'publishing';
+export type Step =
+  'importing' | 'downloading' | 'listening' | 'looking' | 'rendering' | 'publishing';
 
 export type Publication = { accountId: string; network: Channel['account']['network'] } & (
   | { status: 'waiting' }
@@ -83,7 +85,7 @@ export interface Item {
   part: number;
   parts: number;
   /** El vídeo ha salido, pero algo no se ha podido hacer. */
-  warning?: 'captions' | 'no-speech' | 'no-audio' | SpeechWarning | 'music';
+  warning?: 'captions' | 'no-speech' | 'no-audio' | SpeechWarning | 'music' | 'faces' | 'facecam';
   failure?: ItemFailure;
   /** Mientras se eligen: los momentos, del que más puntúa al que menos, y su vídeo. */
   proposals?: { file: File; moments: Proposal[]; suggested: number } | undefined;
@@ -262,6 +264,39 @@ export function createRunner(): Runner {
     }
   };
 
+  /** Dónde están las caras en una parte. Sin ellas el vídeo sale igual, centrado. */
+  const look = async (
+    { asset, segments }: Cut,
+    item: string,
+    fit: Recipe['fit'],
+    range: TimeRange,
+    signal: AbortSignal,
+  ): Promise<Seen | undefined> => {
+    const seconds = (time: number) => time / FLICKS_PER_SECOND;
+    const ranges = segments
+      .filter(({ start, end }) => end > range.start && start < range.end)
+      .map(({ start, end, sourceIn }) => ({
+        from: seconds(sourceIn + Math.max(start, range.start) - start),
+        to: seconds(sourceIn + Math.min(end, range.end) - start),
+      }));
+    const { width, height } = asset;
+    try {
+      const seen = await lookForFaces(
+        { assetId: asset.id, ranges, size: { width, height }, facecam: fit === 'facecam' },
+        (value) => change(item, { value }),
+        signal,
+      );
+      if (seen.samples.every(({ faces }) => faces.length === 0)) change(item, { warning: 'faces' });
+      else if (fit === 'facecam' && !seen.facecam) change(item, { warning: 'facecam' });
+      return seen;
+    } catch (error) {
+      signal.throwIfAborted();
+      console.error(error);
+      change(item, { warning: 'faces' });
+      return undefined;
+    }
+  };
+
   const review = (
     item: string,
     file: File,
@@ -330,10 +365,18 @@ export function createRunner(): Runner {
     for (const [index, range] of parts.entries()) {
       const number = parts.length > 1 ? index + 1 : undefined;
       const label = number === undefined ? undefined : labels.part(number);
-      change(id, { step: 'rendering', value: 0, part: index + 1 });
+      change(id, {
+        step: needsFaces(recipe.fit) ? 'looking' : 'rendering',
+        value: 0,
+        part: index + 1,
+      });
+      const faces = needsFaces(recipe.fit)
+        ? await look(cut, id, recipe.fit, range, signal)
+        : undefined;
+      change(id, { step: 'rendering', value: 0 });
       const outputName = label ? `${title} · ${label}` : title;
       const document = buildPart(cut, {
-        ...{ recipe, range, words, music, name: outputName },
+        ...{ recipe, range, words, music, faces, name: outputName },
         // Los momentos se entienden solos: «Parte 2» haría buscar una primera que no existe.
         label: moments ? undefined : label,
       });
