@@ -8,6 +8,7 @@ import { applyFilter } from '../library/targets';
 import { useLookTargets } from '../library/use-target';
 import { useLoaded } from '../media/use-loaded';
 import { useSession } from '../session/session-context';
+import { LutControls } from './lut-controls';
 import { PanelFrame } from './panel-frame';
 import type { PanelProps } from './panel-frame';
 
@@ -20,6 +21,7 @@ export function FiltersPanel(props: PanelProps) {
   return (
     <PanelFrame id="filters" title={t.library.titles.filters} {...props}>
       <PanelBody hint={<TargetNote clips={clips} />}>
+        <LutControls clips={clips} />
         <ul aria-label={t.library.titles.filters} className={TILE_GRID}>
           {[null, ...FILTER_NAMES].map((filter) => {
             const image = filter ? pictures?.[filter] : picture;

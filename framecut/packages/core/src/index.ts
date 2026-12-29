@@ -4,6 +4,7 @@ export * from './project/clip';
 export * from './project/keyframes';
 export * from './project/transition';
 export * from './project/filters';
+export * from './project/lut';
 export * from './project/text-presets';
 export * from './project/schema';
 export * from './project/create';

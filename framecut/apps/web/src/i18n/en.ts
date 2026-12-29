@@ -190,6 +190,9 @@ export const en: Messages = {
       'clips.setBlend': 'change blending',
       'clips.setChroma': 'change chroma key',
       'clips.setCurve': 'change color curve',
+      'clips.setLut': 'change the LUT',
+      'luts.add': 'import a LUT',
+      'luts.remove': 'delete a LUT',
       'clips.applyFilter': 'apply filter',
       'clips.setTextAnimation': 'change animation',
       'clips.reset': 'reset clip',
@@ -325,6 +328,19 @@ export const en: Messages = {
   },
 
   library: {
+    luts: {
+      title: 'LUT',
+      import: 'Import a LUT (.cube)',
+      amount: 'Intensity',
+      use: (name) => `Apply the LUT ${name}`,
+      remove: (name) => `Delete the LUT ${name} from the project`,
+      problems: {
+        'one-dimensional': 'That is a one-dimensional LUT. Export a 3D one.',
+        range: 'That LUT uses an unsupported colour range. Export one from 0 to 1.',
+        invalid: 'That file is not a .cube LUT that can be read.',
+        full: 'This project already has twelve LUTs. Delete one to add another.',
+      },
+    },
     titles: {
       media: 'Media',
       audio: 'Audio',

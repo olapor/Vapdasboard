@@ -24,6 +24,7 @@ import {
   transformSchema,
 } from '../project/clip';
 import type { AnimatableProperty, Clip, Keyframe } from '../project/clip';
+import { clipLutSchema, lutSchema, MAX_LUTS } from '../project/lut';
 import { currentFilter, FILTER_NAMES, filterLook } from '../project/filters';
 import { hasProperty, keyframeIndexAt, valueAt } from '../project/keyframes';
 import type { ProjectDocument } from '../project/schema';
@@ -194,6 +195,33 @@ export const clipCommands = {
       const clip = editableClip(draft, clipId)?.clip;
       if (!clip || currentFilter(clip) === filter) return;
       Object.assign(clip, filterLook(filter, current(clip).effects));
+    },
+  }),
+  /** `null` la quita. */
+  'clips.setLut': define({
+    payload: z.strictObject({ clipId: z.string(), lut: clipLutSchema.nullable() }),
+    apply: (draft, { clipId, lut }) => {
+      const clip = editableClip(draft, clipId)?.clip;
+      if (!clip) return;
+      if (lut) clip.lut = lut;
+      else Reflect.deleteProperty(clip, 'lut');
+    },
+  }),
+  'luts.add': define({
+    payload: lutSchema,
+    apply: (draft, lut) => {
+      const luts = (draft.luts ??= []);
+      if (luts.length < MAX_LUTS && !luts.some(({ id }) => id === lut.id)) luts.push(lut);
+    },
+  }),
+  /** Se quita también de los clips que la usan. */
+  'luts.remove': define({
+    payload: z.strictObject({ id: z.string() }),
+    apply: (draft, { id }) => {
+      draft.luts = draft.luts?.filter((lut) => lut.id !== id) ?? [];
+      for (const clip of draft.tracks.flatMap((track) => track.clips)) {
+        if (clip.lut?.id === id) Reflect.deleteProperty(clip, 'lut');
+      }
     },
   }),
   'clips.setTextAnimation': define({

@@ -155,3 +155,28 @@ it('no aplica a un texto lo que es de la imagen, ni al revés, y rechaza lo impo
     }),
   ).toThrow(InvalidCommandError);
 });
+
+describe('tablas de color', () => {
+  const table = { id: 'l', name: 'Cine', size: 2, data: 'A'.repeat(32) };
+  const withLut = () =>
+    run(
+      base(),
+      { type: 'luts.add', payload: table },
+      { type: 'clips.setLut', payload: { clipId: 'a', lut: { id: 'l', amount: 0.5 } } },
+    );
+
+  it('la tabla se guarda una vez y el clip dice cuánto se nota', () => {
+    const state = withLut();
+    expect(layerAt(state, 'a', 0).lut).toEqual({ table, amount: 0.5 });
+    expect(projectDocumentSchema.safeParse(state.document).success).toBe(true);
+    const off = run(state, { type: 'clips.setLut', payload: { clipId: 'a', lut: null } });
+    expect(layerAt(off, 'a', 0).lut).toBeUndefined();
+    expect(off.document.luts).toHaveLength(1);
+  });
+
+  it('al borrarla se quita de los clips', () => {
+    const state = run(withLut(), { type: 'luts.remove', payload: { id: 'l' } });
+    expect(clipOf(state, 'a').lut).toBeUndefined();
+    expect(projectDocumentSchema.safeParse(state.document).success).toBe(true);
+  });
+});

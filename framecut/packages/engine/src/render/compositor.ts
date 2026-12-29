@@ -1,4 +1,4 @@
-import { curveTable, framedSize, IDENTITY_TRANSFORM } from '@framecut/core';
+import { curveTable, framedSize, IDENTITY_TRANSFORM, lutBytes } from '@framecut/core';
 import type {
   BlendMode,
   ClipLayer,
@@ -7,6 +7,7 @@ import type {
   Framing,
   LayerEffect,
   TransitionLayer,
+  Lut,
   ToneCurves,
   TransitionType,
 } from '@framecut/core';
@@ -154,6 +155,7 @@ const PIXEL_CELLS = { most: 240, least: 8 };
 const GLITCH_STEP = 58_800_000;
 /** Curvas de color que se conservan. */
 const CURVE_TEXTURES = 32;
+const LUT_TEXTURES = 16;
 const CURVE_STEPS = 256;
 /** Filas del grano. Fijas, para que tenga el mismo tamaño aparente en cualquier salida. */
 const GRAIN_ROWS = 540;
@@ -272,6 +274,7 @@ function createResources(gl: Gl) {
     transition: program(TRANSITION_FRAGMENT),
     blend: program(BLEND_FRAGMENT),
     curves: new LruCache<WebGLTexture>(CURVE_TEXTURES, (texture) => gl.deleteTexture(texture)),
+    luts: new LruCache<WebGLTexture>(LUT_TEXTURES, (texture) => gl.deleteTexture(texture)),
     surfaces: createSurfacePool(gl),
     textures: new LruCache<Texture>(TEXTURE_PIXELS, (texture) => gl.deleteTexture(texture.handle)),
     maxSide: Math.min(8192, Number(gl.getParameter(gl.MAX_TEXTURE_SIZE))),
@@ -419,6 +422,9 @@ const PLAIN = {
   u_shrink: false,
   u_adjust: false,
   u_curved: false,
+  u_lutAmount: 0,
+  // Aunque no se use: dos muestras de distinto tipo no pueden compartir unidad.
+  u_lut: 3,
   u_key: false,
   u_radius: 0,
   u_opacity: 1,
@@ -524,7 +530,8 @@ function keyUniforms({ chroma }: ClipLayer) {
   };
 }
 
-function lookUniforms(frame: Frame, { color, curves }: ClipLayer) {
+function lookUniforms(frame: Frame, { color, curves, lut }: ClipLayer) {
+  if (lut && lut.amount > 0) bindLut(frame, lut.table);
   const curved = Object.values(curves).some((points: unknown[]) => points.length > 0);
   if (curved) bindCurves(frame, curves);
   return {
@@ -536,7 +543,33 @@ function lookUniforms(frame: Frame, { color, curves }: ClipLayer) {
     u_tones: [color.highlights, color.shadows],
     u_curved: curved,
     u_curves: 2,
+    u_lutAmount: lut?.amount ?? 0,
+    u_lutSize: lut?.table.size ?? 2,
+    u_lut: 3,
   };
+}
+
+/** Deja la tabla de color en la unidad 3. */
+function bindLut({ gl, resources }: Frame, { id, size, data }: Lut): void {
+  gl.activeTexture(gl.TEXTURE3);
+  const existing = resources.luts.get(id);
+  if (existing) {
+    gl.bindTexture(gl.TEXTURE_3D, existing);
+  } else {
+    const texture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_3D, texture);
+    for (const side of [gl.TEXTURE_WRAP_S, gl.TEXTURE_WRAP_T, gl.TEXTURE_WRAP_R]) {
+      gl.texParameteri(gl.TEXTURE_3D, side, gl.CLAMP_TO_EDGE);
+    }
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    const cube = [size, size, size] as const;
+    const bytes = lutBytes({ data });
+    gl.texImage3D(gl.TEXTURE_3D, 0, gl.RGB8, ...cube, 0, gl.RGB, gl.UNSIGNED_BYTE, bytes);
+    resources.luts.set(id, texture);
+  }
+  gl.activeTexture(gl.TEXTURE0);
 }
 
 /** Deja en la unidad 2 una tabla con la curva general ya aplicada antes que la de cada canal. */

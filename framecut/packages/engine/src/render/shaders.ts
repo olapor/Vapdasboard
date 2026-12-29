@@ -41,6 +41,9 @@ uniform vec2 u_balance; // Temperatura y tinte.
 uniform vec2 u_tones; // Altas luces y sombras.
 uniform bool u_curved;
 uniform sampler2D u_curves;
+uniform float u_lutAmount;
+uniform float u_lutSize;
+uniform highp sampler3D u_lut;
 uniform float u_radius; // Píxeles.
 uniform bool u_key;
 uniform vec3 u_keyColor;
@@ -138,6 +141,12 @@ void main() {
   if (u_key && color.a > 0.0) color = removeKey(color);
   if (u_adjust && color.a > 0.0) color.rgb = adjust(color.rgb / color.a) * color.a;
   if (u_curved && color.a > 0.0) color.rgb = applyCurves(color.rgb / color.a) * color.a;
+  if (u_lutAmount > 0.0 && color.a > 0.0) {
+    vec3 straight = clamp(color.rgb / color.a, 0.0, 1.0);
+    // Los puntos de la tabla están en el centro de cada celda.
+    vec3 graded = texture(u_lut, (straight * (u_lutSize - 1.0) + 0.5) / u_lutSize).rgb;
+    color.rgb = mix(straight, graded, u_lutAmount) * color.a;
+  }
   o_color = color * (coverage() * u_opacity);
 }`;
 

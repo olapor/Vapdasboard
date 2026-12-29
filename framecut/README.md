@@ -12,7 +12,7 @@ funciona sin conexión. Todo ocurre en el propio dispositivo: los vídeos no sal
 - **Montar**: varias pistas, cortar, recortar, mover con imán, copiar y pegar, duplicar, cerrar huecos, congelar un
   fotograma, reemplazar un archivo, marcadores, adaptar el montaje a otro formato, velocidad fija o con curva sin cambiar el tono, menú
   contextual y atajos de teclado.
-- **Imagen**: mover, escalar y girar sobre el propio monitor, recorte y volteo, fusión, croma, filtros, curvas y color,
+- **Imagen**: mover, escalar y girar sobre el propio monitor, recorte y volteo, fusión, croma, filtros, LUT `.cube`, curvas y color,
   efectos, transiciones, animación de entrada y salida, zoom lento y keyframes.
 - **Texto**: catorce tipos de letra, contorno, sombra, animaciones y plantillas de título. Subtítulos con importación SRT
   y VTT, exportación SRT, 32 estilos y palabra resaltada; también automáticos, sin que el sonido salga del dispositivo.

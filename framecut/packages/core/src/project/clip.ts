@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clipLutSchema } from './lut';
 import { IDENTITY_TRANSFORM, NEUTRAL_COLOR, neutralCurves, neutralFraming } from '../frame/graph';
 import type {
   BlendMode,
@@ -288,6 +289,7 @@ const base = {
   transform: transformSchema,
   color: colorSchema,
   curves: curvesSchema,
+  lut: clipLutSchema.exactOptional(),
   blend: blendModeSchema,
   /** En orden de aplicación. Como mucho uno de cada tipo. */
   effects: z

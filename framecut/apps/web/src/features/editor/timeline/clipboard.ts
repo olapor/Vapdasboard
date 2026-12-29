@@ -184,7 +184,7 @@ export function copyLook(session: EditorSession): boolean {
   const clip = id && findClip(documentOf(session), id)?.clip;
   if (!clip || clipContent(documentOf(session), clip) === 'audio') return false;
   const { transform, color, curves, blend, effects } = clip;
-  look = { transform, color, curves, blend, effects };
+  look = { transform, color, curves, blend, effects, lut: clip.lut ?? null };
   if (clip.kind === 'text') {
     // Se pega el estilo, no lo que dice.
     const style: Partial<typeof clip.text> = { ...clip.text };

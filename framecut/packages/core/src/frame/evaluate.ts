@@ -62,6 +62,7 @@ function clipLayer(
   if (!source) return undefined;
   const { start, duration } = clip;
   const motion = clipMotion({ start, duration, animation: ownAnimation(track, clip) }, time);
+  const table = clip.lut && document.luts?.find(({ id }) => id === clip.lut?.id);
   const at = (property: 'x' | 'y' | 'scale' | 'rotation' | 'opacity') =>
     valueAt(clip, property, time);
   return {
@@ -79,6 +80,7 @@ function clipLayer(
     chroma: clip.kind === 'media' ? clip.chroma : null,
     color: clip.color,
     curves: clip.curves,
+    ...(table && clip.lut && { lut: { table, amount: clip.lut.amount } }),
     effects: clip.effects,
     blend: clip.blend,
   };

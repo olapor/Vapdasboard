@@ -103,6 +103,7 @@ const initial = () => {
   return createEditState({
     ...project,
     assets: { existente: image('existente'), video },
+    luts: [{ id: 'cine', name: 'Cine', size: 2, data: 'A'.repeat(32) }],
     tracks,
   });
 };
@@ -222,6 +223,15 @@ const samples: { [T in CommandType]: Extract<Command, { type: T }> } = {
     type: 'clips.applyFilter',
     payload: { clipId: 'cuatro', filter: 'noir' },
   },
+  'clips.setLut': {
+    type: 'clips.setLut',
+    payload: { clipId: 'cuatro', lut: { id: 'cine', amount: 0.5 } },
+  },
+  'luts.add': {
+    type: 'luts.add',
+    payload: { id: 'nueva', name: 'Nueva', size: 2, data: 'A'.repeat(32) },
+  },
+  'luts.remove': { type: 'luts.remove', payload: { id: 'cine' } },
   'clips.setTextAnimation': {
     type: 'clips.setTextAnimation',
     payload: {

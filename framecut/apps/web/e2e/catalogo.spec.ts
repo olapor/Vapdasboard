@@ -80,3 +80,32 @@ test('un filtro se puede arrastrar hasta un clip, y un texto hasta un instante',
   });
   await expect(page.locator('[data-clip-id]')).toHaveCount(2);
 });
+
+test('un LUT propio se importa, se gradúa y se quita', async ({ page }) => {
+  await withClips(page, 'naranja.png');
+  await page.keyboard.press('Escape');
+  await openTab(page, 'Filtros');
+  const before = await pixel(page);
+  const upload = (text: string) =>
+    page.getByLabel('Importar un LUT (.cube)').setInputFiles({
+      ...{ name: 'Invertido.cube', mimeType: 'text/plain', buffer: Buffer.from(text) },
+    });
+  await upload('LUT_1D_SIZE 2\n0 0 0\n1 1 1');
+  await expect(page.getByText('Ese LUT es de una dimensión')).toBeVisible();
+  const corners = Array.from(
+    { length: 8 },
+    (_, i) => `${1 - (i & 1)} ${1 - ((i >> 1) & 1)} ${1 - (i >> 2)}`,
+  );
+  await upload(`LUT_3D_SIZE 2\n${corners.join('\n')}`);
+  await expect(page.getByText('Ese LUT es de una dimensión')).toHaveCount(0);
+  const use = page.getByRole('button', { name: 'Poner el LUT Invertido' });
+  await expect(use).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(async () => Math.abs((await pixel(page))[0] - (255 - before[0])))
+    .toBeLessThan(4);
+  await expectAccessible(page);
+  await page.getByRole('slider', { name: 'Intensidad' }).fill('0');
+  await expect.poll(async () => Math.abs((await pixel(page))[0] - before[0])).toBeLessThan(4);
+  await page.getByRole('button', { name: 'Borrar el LUT Invertido del proyecto' }).click();
+  await expect(use).toHaveCount(0);
+});

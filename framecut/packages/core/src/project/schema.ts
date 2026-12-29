@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { isSupportedFrameRate } from '../time';
 import { assetSchema } from './asset';
 import { clipEnd, clipSchema } from './clip';
+import { lutSchema, MAX_LUTS } from './lut';
 import { contiguousPairs, maxTransition, transitionSchema } from './transition';
 
 export const SCHEMA_VERSION = 5;
@@ -53,6 +54,8 @@ export const projectDocumentSchema = z
     tracks: z.array(trackSchema),
     /** Momentos señalados por el usuario, en orden y sin repetir. */
     markers: z.array(z.int().nonnegative()),
+    /** Tablas de color importadas. */
+    luts: z.array(lutSchema).max(MAX_LUTS).exactOptional(),
   })
   .superRefine((document, context) => {
     document.tracks.forEach((track, trackIndex) => {

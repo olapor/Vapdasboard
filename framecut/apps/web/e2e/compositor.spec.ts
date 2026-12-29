@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
 import {
   blendModeSchema,
+  parseCube,
   DEFAULT_TEXT,
   IDENTITY_TRANSFORM,
   NEUTRAL_COLOR,
@@ -35,6 +36,7 @@ interface LayerOptions {
   effects?: ClipLayer['effects'];
   framing?: Partial<ClipLayer['framing']>;
   curves?: Partial<ClipLayer['curves']>;
+  lut?: ClipLayer['lut'];
   chroma?: ClipLayer['chroma'];
   blend?: ClipLayer['blend'];
 }
@@ -47,6 +49,7 @@ const layer = (
     effects = [],
     framing,
     curves,
+    lut,
     chroma = null,
     blend = 'normal',
   }: LayerOptions = {},
@@ -59,6 +62,7 @@ const layer = (
   effects,
   framing: { ...neutralFraming(), ...framing },
   curves: { ...neutralCurves(), ...curves },
+  lut,
   chroma,
   blend,
 });
@@ -742,4 +746,21 @@ test('si se pierde el contexto gráfico, avisa y vuelve a dibujar', async ({ pag
   );
   expect(events).toEqual(['context-lost', 'perdido', 'recuperado']);
   expect(at(decode(picture), 0.5, 0.5)).toEqual([255, 0, 0]);
+});
+
+test('una tabla de color cambia los tonos, a medias si se pide', async ({ page }) => {
+  // Cambia el rojo por el azul y baja el verde a la mitad.
+  const corners = Array.from({ length: 8 }, (_, i) => [i >> 2, ((i >> 1) & 1) * 0.5, i & 1]);
+  const cube = parseCube(`LUT_3D_SIZE 2\n${corners.map((color) => color.join(' ')).join('\n')}`);
+  if (typeof cube === 'string') throw new Error(cube);
+  const table = { id: 'cambio', name: 'cambio', ...cube };
+  const images = { c: solid(200, 100, 40), rojo: RED };
+  const show = async (layers: FrameLayer[]) =>
+    at(await compose(page, { graph: graph(layers), images }), 0.5, 0.5);
+  expect(await show([layer('c', { lut: { table, amount: 1 } })])).toEqual(near([40, 50, 200]));
+  expect(await show([layer('c', { lut: { table, amount: 0.5 } })])).toEqual(near([120, 75, 120]));
+  // La capa siguiente, sin tabla, no hereda la de antes.
+  expect(await show([layer('c', { lut: { table, amount: 1 } }), layer('rojo')])).toEqual([
+    255, 0, 0,
+  ]);
 });

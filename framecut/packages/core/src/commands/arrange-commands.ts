@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { clipLutSchema } from '../project/lut';
 import {
   clipEnd,
   clipSchema,
@@ -40,6 +41,7 @@ export const clipLookSchema = z.strictObject({
   text: textStyleSchema.omit({ content: true }).exactOptional(),
   animation: textClipSchema.shape.animation.exactOptional(),
   highlight: textHighlightSchema.nullable().exactOptional(),
+  lut: clipLutSchema.nullable().exactOptional(),
 });
 export type ClipLook = z.infer<typeof clipLookSchema>;
 
@@ -190,6 +192,8 @@ export const arrangeCommands = {
         const { clip } = found;
         const { transform, color, curves, blend, effects } = look;
         assignCopy(clip, { transform, color, curves, blend, effects });
+        if (look.lut) clip.lut = { ...look.lut };
+        else if (look.lut === null) Reflect.deleteProperty(clip, 'lut');
         if (clip.kind === 'text') {
           if (look.text) assignCopy(clip.text, look.text);
           if (look.animation) assignCopy(clip, { animation: look.animation });

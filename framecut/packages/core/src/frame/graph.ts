@@ -1,3 +1,4 @@
+import type { Lut } from '../project/lut';
 /**
  * Descripción de una imagen compuesta. Es la única entrada del compositor, tanto en la vista previa
  * como al exportar: por eso ambas coinciden. Todo llega ya interpolado; no contiene keyframes.
@@ -22,6 +23,8 @@ export interface ClipLayer {
   chroma: ChromaKey | null;
   color: ColorAdjustments;
   curves: ToneCurves;
+  /** Tabla de color y cuánto se nota, de 0 a 1. Se aplica tras el color y las curvas. */
+  lut?: { table: Lut; amount: number } | undefined;
   effects: LayerEffect[];
   blend: BlendMode;
 }
