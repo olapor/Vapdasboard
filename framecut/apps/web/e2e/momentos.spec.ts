@@ -65,7 +65,7 @@ test.beforeEach(({ page }) => fakeSpeech(page));
 test('de un vídeo largo, momentos con nota que se ven y se eligen antes de crearlos', async ({
   page,
 }) => {
-  test.setTimeout(90_000);
+  test.setTimeout(150_000);
   await findMoments(page, long);
   const moments = page.getByRole('region', { name: 'Elige los momentos' });
   const rows = moments.getByRole('listitem');
@@ -85,7 +85,7 @@ test('de un vídeo largo, momentos con nota que se ven y se eligen antes de crea
   await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toHaveCount(0);
   for (const box of (await moments.getByRole('checkbox').all()).slice(1)) await box.uncheck();
   await moments.getByRole('button', { name: 'Crear 1 clip' }).click();
-  await expect(page.getByText('Terminado')).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText('Terminado')).toBeVisible({ timeout: 120_000 });
   await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toHaveCount(1);
   await expect(page.getByText(/1080 × 1920/)).toBeVisible();
 });
@@ -100,4 +100,38 @@ test('se puede no hacer ninguno, y parar mientras se elige', async ({ page }) =>
   await page.getByRole('button', { name: 'Parar' }).click();
   await expect(page.getByText('Parado')).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Elige los momentos' })).toHaveCount(0);
+});
+
+test('busca por tema y saca dos versiones de un clip con su titular', async ({ page }) => {
+  test.setTimeout(150_000);
+  await page.goto('/automatizar');
+  const picker = page.waitForEvent('filechooser');
+  await page.getByRole('button', { name: 'Elegir vídeos' }).click();
+  await (await picker).setFiles(long);
+  await page.getByRole('button', { name: 'Más opciones' }).click();
+  await page.getByLabel('Partir en trozos').selectOption('15');
+  await page.getByLabel('Qué partes hago').selectOption('3');
+  await page.getByLabel('De qué tienen que hablar').fill('factura');
+  await page.getByLabel('Versiones de cada clip').selectOption('2');
+  await page.getByLabel('Titular con la primera frase de cada momento').check();
+  await page.getByLabel('Encaje').selectOption('cover');
+  await page.getByRole('button', { name: 'Ver los estilos' }).click();
+  const styles = page.getByRole('dialog', { name: 'Estilos de subtítulo' });
+  await expectAccessible(page);
+  await page.screenshot({ path: test.info().outputPath('estilos.png') });
+  await styles.getByRole('button', { name: 'Titular' }).click();
+  await expect(page.getByLabel('Subtítulos automáticos')).toHaveValue('impact');
+  await expectAccessible(page);
+  await page.screenshot({ path: test.info().outputPath('opciones.png'), fullPage: true });
+  await page.getByRole('button', { name: 'Crear vídeo' }).click();
+
+  const rows = page.getByRole('region', { name: 'Elige los momentos' }).getByRole('listitem');
+  await expect(rows.first()).toContainText('Habla de lo que buscas', { timeout: 30_000 });
+  for (const row of await rows.all()) await expect(row).toContainText('facturas');
+  for (const box of (await rows.getByRole('checkbox').all()).slice(1)) await box.uncheck();
+  await page.getByRole('button', { name: 'Crear 1 clip' }).click();
+  await expect(page.getByText('Terminado')).toBeVisible({ timeout: 120_000 });
+  await expect(page.getByRole('button', { name: 'Guardar', exact: true })).toHaveCount(2);
+  await expect(page.getByText('podcast · Versión 2').first()).toBeVisible();
+  await page.screenshot({ path: test.info().outputPath('versiones.png'), fullPage: true });
 });

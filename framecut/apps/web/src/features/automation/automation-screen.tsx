@@ -122,7 +122,7 @@ function Workspace({ initial }: { initial: View }) {
     setFiles([]);
     void runner.start({
       ...{ files, recipe, channels, caption, review: review && publishes },
-      labels: { part: a.part, music: a.music },
+      labels: { part: a.part, version: a.version, music: a.music },
     });
     show('results');
   };

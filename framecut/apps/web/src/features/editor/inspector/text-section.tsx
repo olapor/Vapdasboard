@@ -1,4 +1,4 @@
-import { Bold, Italic, TextAlignCenter, TextAlignEnd, TextAlignStart } from '@/ui/icons';
+import { Bold, CaseUpper, Italic, TextAlignCenter, TextAlignEnd, TextAlignStart } from '@/ui/icons';
 import type { Icon } from '@/ui/icons';
 import {
   DEFAULT_TEXT,
@@ -110,6 +110,14 @@ export function TextSection({ clip, track }: { clip: TextClip; track: Track }) {
               onClick={() => change({ italic: !text.italic })}
             >
               <Italic className="size-4" aria-hidden="true" />
+            </IconButton>
+            <IconButton
+              label={t.text.caps}
+              aria-pressed={text.caps === true}
+              className={TOGGLE}
+              onClick={() => change({ caps: !text.caps })}
+            >
+              <CaseUpper className="size-4" aria-hidden="true" />
             </IconButton>
           </div>
           <div role="group" aria-label={t.text.align} className="flex gap-1.5">

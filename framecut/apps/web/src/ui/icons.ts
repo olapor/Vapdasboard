@@ -44,6 +44,7 @@ export { CircleIcon as Circle } from '@phosphor-icons/react/dist/csr/Circle';
 export { UserCircleIcon as CircleUserRound } from '@phosphor-icons/react/dist/csr/UserCircle';
 export { FilmStripIcon as Clapperboard } from '@phosphor-icons/react/dist/csr/FilmStrip';
 export { TextBIcon as Bold } from '@phosphor-icons/react/dist/csr/TextB';
+export { TextAaIcon as CaseUpper } from '@phosphor-icons/react/dist/csr/TextAa';
 export { TextItalicIcon as Italic } from '@phosphor-icons/react/dist/csr/TextItalic';
 export { ClipboardTextIcon as ClipboardPaste } from '@phosphor-icons/react/dist/csr/ClipboardText';
 export { CloudIcon as Cloud } from '@phosphor-icons/react/dist/csr/Cloud';

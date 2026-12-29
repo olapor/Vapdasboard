@@ -26,7 +26,7 @@ const levels = (seconds: number, loud: [number, number][]) => ({
 });
 const recipe = (changes: Partial<Recipe> = {}): Recipe => ({
   ...PRESETS.resize,
-  ...{ title: '', handle: '', color: '', language: 'es', precise: false },
+  ...{ title: '', handle: '', color: '', about: '', language: 'es', precise: false },
   ...changes,
 });
 const part = { words: [], music: undefined, name: 'Prueba', label: undefined };
@@ -168,7 +168,15 @@ test('una receta guardada antes sigue valiendo, sin cortes nuevos', () => {
   expect(parsed).toMatchObject({ retakes: false, best: 'all', split: '60' });
   for (const id of PRESET_IDS) {
     expect(
-      presetOf({ ...PRESETS[id], title: '', handle: '', color: '', language: 'es', precise: true }),
+      presetOf({
+        ...PRESETS[id],
+        title: '',
+        handle: '',
+        color: '',
+        about: '',
+        language: 'es',
+        precise: true,
+      }),
     ).toBe(id);
   }
 });

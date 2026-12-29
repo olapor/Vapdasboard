@@ -8,10 +8,14 @@ export interface SpokenWord {
   text: string;
 }
 
-/** Cuánto cabe en cada subtítulo: frases de dos líneas, o las pocas palabras de los vídeos verticales. */
-export type CaptionLength = 'phrases' | 'short';
+/**
+ * Cuánto cabe en cada subtítulo: frases de dos líneas, las pocas palabras de los vídeos verticales, o ese
+ * número de palabras como mucho.
+ */
+export const CAPTION_LENGTHS = ['phrases', 'short', '1', '2', '3', '5'] as const;
+export type CaptionLength = (typeof CAPTION_LENGTHS)[number];
 
-const LIMITS: Record<CaptionLength, { characters: number; seconds: number }> = {
+const LIMITS: Record<'phrases' | 'short', { characters: number; seconds: number }> = {
   phrases: { characters: 72, seconds: 6 },
   short: { characters: 20, seconds: 2 },
 };
@@ -124,8 +128,28 @@ function sentences(words: readonly SpokenWord[]): SpokenWord[][] {
   return groups;
 }
 
+/** De tantas en tantas palabras. Una coma cierra el grupo, salvo que dejara una palabra sola. */
+function byWords(sentence: readonly SpokenWord[], most: number): SpokenWord[][] {
+  const pieces: SpokenWord[][] = [];
+  let count = 0;
+  for (const word of sentence) {
+    const piece = pieces.at(-1);
+    const paused = count > 1 && CLAUSE_END.test(piece?.at(-1)?.text ?? '');
+    if (piece && !startsWord(word)) piece.push(word);
+    else if (piece && count < most && !paused) {
+      piece.push(word);
+      count++;
+    } else {
+      pieces.push([word]);
+      count = 1;
+    }
+  }
+  return pieces;
+}
+
 /** Reparte una frase larga en trozos parecidos, mejor tras una coma: así no queda una palabra suelta. */
 function balance(sentence: SpokenWord[], length: CaptionLength): SpokenWord[][] {
+  if (length !== 'phrases' && length !== 'short') return byWords(sentence, Number(length));
   const { characters, seconds } = LIMITS[length];
   const duration = (sentence.at(-1)?.end ?? 0) - (sentence[0]?.start ?? 0);
   const total = lengthOf(sentence);

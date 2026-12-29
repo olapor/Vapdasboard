@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useStore } from 'zustand';
 import { audioSegments } from '@framecut/core';
+import { CAPTION_LENGTHS } from '@framecut/core';
 import type { CaptionLength } from '@framecut/core';
 import { useLocale, useMessages } from '@/i18n';
 import { Button } from '@/ui/button';
@@ -85,7 +86,7 @@ function Choices({ onClose }: { onClose: () => void }) {
             value={length}
             onChange={(event) => setLength(event.target.value as CaptionLength)}
           >
-            {(['phrases', 'short'] as const).map((value) => (
+            {CAPTION_LENGTHS.map((value) => (
               <option key={value} value={value}>
                 {auto.lengths[value]}
               </option>

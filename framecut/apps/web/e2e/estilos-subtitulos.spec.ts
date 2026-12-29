@@ -35,7 +35,7 @@ test('aplica una plantilla y la palabra resaltada avanza con el tiempo', async (
   await openTab(page, 'Subtítulos');
   await page.getByRole('button', { name: 'Estilos', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Estilos de subtítulo' });
-  await expect(dialog.getByRole('listitem')).toHaveCount(9);
+  await expect(dialog.getByRole('listitem')).toHaveCount(32);
   await expectAccessible(page);
   await dialog.getByRole('button', { name: 'Karaoke' }).click();
   await expect(dialog).toHaveCount(0);

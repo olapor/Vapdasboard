@@ -17,9 +17,9 @@ import type { Cut, VideoAsset } from './build';
 import { captionLines, correctCaptions } from './corrections';
 import { listen, lookForFaces, render, RenderFailure } from './jobs';
 import type { Seen } from './faces/camera';
-import { planHighlights } from './highlights';
+import { headlineOf, planHighlights } from './highlights';
 import type { Moment } from './highlights';
-import { cutsBySpeech, needsFaces, needsSpeech } from './recipe';
+import { cutsBySpeech, needsFaces, needsSpeech, versionsOf } from './recipe';
 import type { Recipe } from './recipe';
 import { findRetakes } from './retakes';
 import { slotAt } from './schedule';
@@ -85,7 +85,8 @@ export interface Item {
   part: number;
   parts: number;
   /** El vídeo ha salido, pero algo no se ha podido hacer. */
-  warning?: 'captions' | 'no-speech' | 'no-audio' | SpeechWarning | 'music' | 'faces' | 'facecam';
+  warning?:
+    'captions' | 'no-speech' | 'no-audio' | SpeechWarning | 'music' | 'faces' | 'facecam' | 'topic';
   failure?: ItemFailure;
   /** Mientras se eligen: los momentos, del que más puntúa al que menos, y su vídeo. */
   proposals?: { file: File; moments: Proposal[]; suggested: number } | undefined;
@@ -105,7 +106,11 @@ export interface Batch {
   review: boolean;
   /** Texto de la publicación, con sus huecos ya puestos. */
   caption: (name: string, part: number | undefined) => string;
-  labels: { part: (number: number) => string; music: string };
+  labels: {
+    part: (number: number) => string;
+    version: (number: number) => string;
+    music: string;
+  };
 }
 
 export interface Runner {
@@ -352,59 +357,67 @@ export function createRunner(): Runner {
       seconds === undefined || best === 'all'
         ? undefined
         : planHighlights(cut, words, {
-            ...{ seconds, language, levels },
+            ...{ seconds, language, levels, about: recipe.about, lead: Number(recipe.lead) },
             amount: recipe.pick ? wanted + PROPOSED : wanted,
           });
+    if (recipe.about.trim() !== '' && found?.every(({ reasons }) => !reasons.includes('topic'))) {
+      change(id, { warning: 'topic' });
+    }
     const moments =
       found && recipe.pick
         ? await review(id, file, { cut, words, moments: found }, wanted, signal)
         : found;
     const parts = moments ?? planParts(cut, seconds, words);
-    change(id, { parts: parts.length });
+    const versions = versionsOf(recipe);
+    change(id, { parts: parts.length * versions.length });
     const title = baseName(name);
     for (const [index, range] of parts.entries()) {
       const number = parts.length > 1 ? index + 1 : undefined;
       const label = number === undefined ? undefined : labels.part(number);
-      change(id, {
-        step: needsFaces(recipe.fit) ? 'looking' : 'rendering',
-        value: 0,
-        part: index + 1,
-      });
-      const faces = needsFaces(recipe.fit)
-        ? await look(cut, id, recipe.fit, range, signal)
-        : undefined;
-      change(id, { step: 'rendering', value: 0 });
-      const outputName = label ? `${title} · ${label}` : title;
-      const document = buildPart(cut, {
-        ...{ recipe, range, words, music, faces, name: outputName },
-        // Los momentos se entienden solos: «Parte 2» haría buscar una primera que no existe.
-        label: moments ? undefined : label,
-      });
-      const rendered = await render(document, (value) => change(id, { value }), signal);
-      const output: Output = {
-        id: crypto.randomUUID(),
-        ...{ name: outputName, document, file: rendered.file, delivered: false },
-        slot: nextSlot++,
-        transcript: textIn(words, range),
-        publications: channels.map(({ account }) => ({
-          ...{
-            accountId: account.id,
-            network: account.network,
-            status: approve ? 'review' : 'waiting',
-          },
-        })),
-      };
-      const text = caption(title, moments ? undefined : number);
-      plans.set(output.id, { channels, text });
-      destinations.set(output.id, rendered.destination);
-      store.setState(({ items }) => ({
-        items: items.map((item) =>
-          item.id === id ? { ...item, outputs: [...item.outputs, output] } : item,
-        ),
-      }));
-      if (approve || channels.length === 0) continue;
-      change(id, { step: 'publishing', value: 0 });
-      for (const channel of channels) await send(output.id, channel, text, signal);
+      const transcript = textIn(words, range);
+      const headline = moments && recipe.headlines ? headlineOf(transcript) : '';
+      const turn = index * versions.length + 1;
+      let faces: Seen | undefined;
+      if (needsFaces(recipe.fit)) {
+        change(id, { step: 'looking', value: 0, part: turn });
+        faces = await look(cut, id, recipe.fit, range, signal);
+      }
+      for (const [version, style] of versions.entries()) {
+        change(id, { step: 'rendering', value: 0, part: turn + version });
+        const outputName = [title, label, version > 0 && labels.version(version + 1)]
+          .filter(Boolean)
+          .join(' · ');
+        const document = buildPart(cut, {
+          recipe: { ...style, title: recipe.title.trim() || headline },
+          ...{ range, words, music, faces, name: outputName },
+          // Los momentos se entienden solos: «Parte 2» haría buscar una primera que no existe.
+          label: moments ? undefined : label,
+        });
+        const rendered = await render(document, (value) => change(id, { value }), signal);
+        // Publicar solo de la misma cuenta varias versiones de lo mismo parecería spam: esas se deciden a mano.
+        const wait = approve || version > 0;
+        const output: Output = {
+          id: crypto.randomUUID(),
+          ...{ name: outputName, document, file: rendered.file, delivered: false },
+          ...{ slot: nextSlot++, transcript },
+          publications: channels.map(({ account }) => ({
+            ...{ accountId: account.id, network: account.network },
+            status: wait ? 'review' : 'waiting',
+          })),
+        };
+        plans.set(output.id, { channels, text: caption(title, moments ? undefined : number) });
+        destinations.set(output.id, rendered.destination);
+        store.setState(({ items }) => ({
+          items: items.map((item) =>
+            item.id === id ? { ...item, outputs: [...item.outputs, output] } : item,
+          ),
+        }));
+        if (wait || channels.length === 0) continue;
+        change(id, { step: 'publishing', value: 0 });
+        for (const channel of channels) {
+          await send(output.id, channel, plans.get(output.id)?.text ?? '', signal);
+        }
+      }
     }
     change(id, { status: 'done' });
   };

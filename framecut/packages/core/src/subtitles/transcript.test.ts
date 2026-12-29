@@ -89,3 +89,12 @@ it('guarda en cada clip cuándo empieza cada palabra, desde su inicio', () => {
   const [clip] = subtitleClips(transcriptCues(say('hola a todos', 2), 'phrases'), rate, () => 'c');
   expect(clip?.words).toEqual([0, 0.5, 1].map((time) => time * FLICKS_PER_SECOND));
 });
+
+it('de tantas en tantas palabras, sin mezclar frases', () => {
+  const words = say('Hoy vamos a ver, por fin, cómo se hace. Luego otra.');
+  const by = (length: '1' | '2' | '3' | '5') =>
+    transcriptCues(words, length).map(({ text }) => text);
+  expect(by('1')).toHaveLength(11);
+  expect(by('3')).toEqual(['Hoy vamos a', 'ver, por fin,', 'cómo se hace.', 'Luego otra.']);
+  expect(by('5')).toEqual(['Hoy vamos a ver,', 'por fin,', 'cómo se hace.', 'Luego otra.']);
+});

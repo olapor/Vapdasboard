@@ -15,7 +15,7 @@ funciona sin conexión. Todo ocurre en el propio dispositivo: los vídeos no sal
 - **Imagen**: mover, escalar y girar sobre el propio monitor, recorte y volteo, fusión, croma, filtros, curvas y color,
   efectos, transiciones, animación de entrada y salida, zoom lento y keyframes.
 - **Texto**: catorce tipos de letra, contorno, sombra, animaciones y plantillas de título. Subtítulos con importación SRT
-  y VTT, exportación SRT, plantillas y palabra resaltada; también automáticos, sin que el sonido salga del dispositivo.
+  y VTT, exportación SRT, 32 estilos y palabra resaltada; también automáticos, sin que el sonido salga del dispositivo.
 - **Sonido**: volumen, fundidos, quitar silencios, normalizar, bajar la música con la voz y separar el audio.
 - **Grabar** voz, cámara o pantalla.
 - **Exportar** a MP4 (H.264 y AAC) o a GIF animado de hasta 30 segundos, con el chip de vídeo del equipo si lo hay, y copias de seguridad para llevar un proyecto a otro equipo.
@@ -26,6 +26,7 @@ Solo se ha probado en Chromium. La velocidad al exportar depende del dispositivo
 
 - **Crear:** uno o varios vídeos y una receta; salen montados y exportados solos, en el dispositivo.
   De un vídeo largo propone los mejores momentos con su nota y el porqué, y se ven y se eligen antes de crearlos.
+  Se pueden buscar por tema, con unos segundos de contexto, un titular para cada uno y hasta cinco versiones por clip.
 - **Reencuadre:** al pasar a vertical busca las caras y sigue a quien habla, pone a dos personas una encima de otra, o la
   cámara de quien juega arriba y el juego abajo. Todo en el dispositivo, con [YuNet](./apps/web/public/modelos/LICENCIA.txt).
 - **Publicar:** sube cada vídeo a YouTube y TikTok al terminar, o lo programa en YouTube. Apagado hasta poner las claves

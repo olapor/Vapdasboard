@@ -74,7 +74,7 @@ export function MomentPicker({ file, moments, suggested, onChoose }: MomentPicke
       )}
       <ol className="flex flex-col gap-2">
         {moments.map((moment, index) => {
-          const { id, score, reasons, text, start, end } = moment;
+          const { id, score, reasons, advice, text, start, end } = moment;
           const number = index + 1;
           return (
             <li
@@ -107,6 +107,11 @@ export function MomentPicker({ file, moments, suggested, onChoose }: MomentPicke
                 <p className="text-muted">
                   {reasons.map((reason) => t.reasons[reason]).join(' · ')}
                 </p>
+                {advice.length > 0 && (
+                  <p className="text-muted">
+                    {t.improve} {advice.map((tip) => t.advice[tip]).join(' · ')}
+                  </p>
+                )}
               </div>
               {!unplayable && (
                 <button

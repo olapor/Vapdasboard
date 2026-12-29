@@ -183,6 +183,7 @@ export const textStyleSchema = z.strictObject({
   ]),
   weight: z.union([z.literal(400), z.literal(700)]),
   italic: z.boolean(),
+  caps: z.boolean().optional(),
   size: z.number().min(MIN_TEXT_SIZE).max(MAX_TEXT_SIZE),
   color: hexColor,
   align: z.enum(['left', 'center', 'right']),
@@ -204,7 +205,7 @@ export const textStyleSchema = z.strictObject({
 }) satisfies z.ZodType<TextStyle>;
 
 export const textHighlightSchema = z.strictObject({
-  type: z.enum(['color', 'box', 'fill', 'appear']),
+  type: z.enum(['color', 'box', 'fill', 'appear', 'keywords']),
   color: hexColor,
 }) satisfies z.ZodType<TextHighlight>;
 

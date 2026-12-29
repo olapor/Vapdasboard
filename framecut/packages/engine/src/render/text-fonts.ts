@@ -1,4 +1,5 @@
 import type { ProjectDocument } from '@framecut/core';
+import { shownText } from './text-box';
 import { cssFont } from './text-layout';
 
 /** Lo que hace falta de un `FontFaceSet`. Existe en la página y dentro de un Worker. */
@@ -17,7 +18,7 @@ export async function loadTextFonts(document: ProjectDocument, fonts: FontLoader
     if (clip.kind !== 'text') continue;
     const font = cssFont(clip.text, 16);
     const characters = needed.get(font) ?? new Set();
-    for (const character of clip.text.content) characters.add(character);
+    for (const character of shownText(clip.text)) characters.add(character);
     needed.set(font, characters);
   }
   // Todas terminan antes de fallar: con las que sí hay se puede dibujar el resto.

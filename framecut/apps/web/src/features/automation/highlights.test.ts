@@ -3,7 +3,7 @@ import { FLICKS_PER_SECOND as S } from '@framecut/core';
 import type { SpokenWord } from '@framecut/core';
 import { cutVideo, placeWords } from './build';
 import type { VideoAsset } from './build';
-import { planHighlights } from './highlights';
+import { headlineOf, planHighlights } from './highlights';
 
 const video = (seconds: number): VideoAsset => ({
   ...{ id: 'v', name: 'podcast.mp4', bytes: 1000, kind: 'video', duration: seconds * S },
@@ -143,4 +143,44 @@ test('un momento que suena mucho más fuerte sube, también con silencios quitad
   const at = (shout + 1 - (trimmed.segments[0]?.sourceIn ?? 0) / S) * S;
   expect(moment?.start).toBeLessThan(at);
   expect(moment?.end).toBeGreaterThan(at);
+});
+
+test('busca los momentos que hablan de algo, en cualquier forma de la palabra', () => {
+  const about = planHighlights(cut, words, { ...options, amount: 3, about: 'clientes y negocios' });
+  expect(about?.length).toBeGreaterThan(0);
+  for (const moment of about ?? []) {
+    expect(moment.reasons).toContain('topic');
+    expect(heardIn(moment)).toMatch(/negocio|cliente/);
+  }
+  // Si de eso no se habla, los mejores del vídeo, y se nota en que ninguno lo dice.
+  const none = planHighlights(cut, words, { ...options, about: 'baloncesto' }) ?? [];
+  expect(none).toEqual(planHighlights(cut, words, options));
+});
+
+test('añade contexto antes, empezando en una palabra y sin pisar el momento anterior', () => {
+  const plain = planHighlights(cut, words, options) ?? [];
+  const led = planHighlights(cut, words, { ...options, lead: 5 }) ?? [];
+  expect(led).toHaveLength(plain.length);
+  led.forEach((moment, index) => {
+    const { start = 0, end } = plain[index] ?? {};
+    expect(moment.end).toBe(end);
+    expect(moment.start).toBeLessThanOrEqual(start);
+    expect(moment.start).toBeGreaterThanOrEqual(led[index - 1]?.end ?? 0);
+    expect((start - moment.start) / S).toBeLessThan(5.6);
+  });
+  expect(led.some(({ start }, index) => start < (plain[index]?.start ?? 0))).toBe(true);
+});
+
+test('aconseja sobre lo que flojea', () => {
+  const all = planHighlights(cut, words, { ...options, amount: 8 }) ?? [];
+  const hook = all.find((moment) => heardIn(moment).startsWith('¿Sabes'));
+  expect(hook?.advice).not.toContain('opening');
+  expect(all.some(({ advice }) => advice.includes('opening'))).toBe(true);
+});
+
+test('la primera frase sirve de titular si es corta', () => {
+  expect(headlineOf('El error más común es gastar. Tú no.')).toBe('El error más común es gastar');
+  expect(headlineOf('¿Sabes cuánto pierdes? Yo sí.')).toBe('¿Sabes cuánto pierdes?');
+  expect(headlineOf(`${'palabra '.repeat(20)}fin.`)).toBe('');
+  expect(headlineOf('')).toBe('');
 });

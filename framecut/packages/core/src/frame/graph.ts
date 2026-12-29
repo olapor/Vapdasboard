@@ -146,6 +146,8 @@ export interface TextStyle {
   font: TextFont;
   weight: 400 | 700;
   italic: boolean;
+  /** Se ve en mayúsculas, sin cambiar lo escrito. */
+  caps?: boolean | undefined;
   /** Altura de letra como fracción del alto del proyecto: el texto no cambia al exportar a otro tamaño. */
   size: number;
   color: string;
@@ -165,10 +167,10 @@ export interface TextStyle {
 
 /**
  * Cómo se distingue la palabra que suena: con otro color, con un recuadro, coloreando todo lo dicho hasta
- * ella, o escribiendo solo lo ya dicho.
+ * ella, o escribiendo solo lo ya dicho. `keywords` colorea siempre las palabras importantes.
  */
 export interface TextHighlight {
-  type: 'color' | 'box' | 'fill' | 'appear';
+  type: 'color' | 'box' | 'fill' | 'appear' | 'keywords';
   color: string;
 }
 

@@ -1,6 +1,7 @@
+import { isKeyword } from '@framecut/core';
 import type { ActiveHighlight, TextStyle } from '@framecut/core';
 import type { Size } from './geometry';
-import { layoutText, letterSpacing, TEXT_LAYOUT_HEIGHT } from './text-box';
+import { layoutText, letterSpacing, shownText, TEXT_LAYOUT_HEIGHT } from './text-box';
 import { countLetters, cssFont, firstLetters } from './text-layout';
 
 /**
@@ -46,7 +47,7 @@ export function rasterizeText(
   const baseline = (lineHeight + ascent - descent) / 2;
   const indent = { left: 0, center: 0.5, right: 1 }[style.align];
   const visible =
-    reveal < 1 ? firstLetters(lines, Math.round(reveal * countLetters(style.content))) : lines;
+    reveal < 1 ? firstLetters(lines, Math.round(reveal * countLetters(shownText(style)))) : lines;
   const appearing = highlight?.type === 'appear' ? highlight.word : Infinity;
   let word = 0;
   // Con una palabra resaltada, cada línea se dibuja por palabras. Lo que se escribe de derecha a izquierda va
@@ -65,7 +66,11 @@ export function rasterizeText(
   const marked = (piece: Piece) =>
     highlight !== undefined &&
     piece.word !== undefined &&
-    (highlight.type === 'fill' ? piece.word <= highlight.word : piece.word === highlight.word);
+    (highlight.type === 'keywords'
+      ? isKeyword(piece.text)
+      : highlight.type === 'fill'
+        ? piece.word <= highlight.word
+        : piece.word === highlight.word);
   const drawLines = () => {
     for (const row of rows) {
       if (style.outline) for (const { text, x, y } of row) context.strokeText(text, x, y);

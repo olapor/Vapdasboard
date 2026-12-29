@@ -16,6 +16,7 @@ const document = buildPart(cut, {
     title: 'Titular',
     handle: '@yo',
     color: '',
+    about: '',
     language: 'es',
     precise: false,
   },

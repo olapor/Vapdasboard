@@ -26,6 +26,10 @@ export interface TextBlock {
 export const letterSpacing = (style: TextStyle) =>
   style.size * TEXT_LAYOUT_HEIGHT * style.letterSpacing;
 
+/** Lo que se lee, con las mayúsculas del estilo. */
+export const shownText = ({ content, caps }: TextStyle): string =>
+  caps ? content.toLocaleUpperCase() : content;
+
 /** `measure` mide con la letra a `style.size × TEXT_LAYOUT_HEIGHT` píxeles y su espaciado puesto. */
 export function layoutText(
   style: TextStyle,
@@ -38,7 +42,7 @@ export function layoutText(
   // El navegador añade el espaciado también tras la última letra, donde no se ve.
   const visible = (text: string) => (text === '' ? 0 : Math.max(0, measure(text) - spacing));
   const layoutWidth = (frame.width * TEXT_LAYOUT_HEIGHT) / frame.height;
-  const lines = breakLines(style.content, layoutWidth * MAX_LINE_WIDTH, visible);
+  const lines = breakLines(shownText(style), layoutWidth * MAX_LINE_WIDTH, visible);
   const widths = lines.map(visible);
   const height = lines.length * lineHeight;
   const padding = size * BOX_PADDING;

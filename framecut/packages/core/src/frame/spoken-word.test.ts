@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest';
 import { createTextClip } from '../project/clip';
-import { activeHighlight } from './spoken-word';
+import { activeHighlight, isKeyword } from './spoken-word';
 
 const clip = (words?: number[]) => ({
   ...createTextClip({
@@ -31,4 +31,9 @@ it('sin tiempos, o si ya no cuadran con el texto, reparte la duración', () => {
 it('sin resaltado no hay nada que calcular', () => {
   const plain = clip();
   expect(activeHighlight({ ...plain, highlight: undefined }, 100)).toBeUndefined();
+});
+
+it('reconoce las palabras importantes', () => {
+  const words = 'Gané 300€ en un negocio increíble, casi el 5%'.split(' ');
+  expect(words.filter(isKeyword)).toEqual(['300€', 'negocio', 'increíble,', '5%']);
 });

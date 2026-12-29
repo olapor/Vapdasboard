@@ -38,6 +38,7 @@ import {
   VIGNETTE_FRAGMENT,
 } from './shaders';
 import { rasterizeText } from './text-image';
+import { shownText } from './text-box';
 import { countLetters } from './text-layout';
 
 export type RenderErrorCode =
@@ -691,7 +692,7 @@ function textImage(
 ): LayerImage | undefined {
   if (style.content.trim() === '') return undefined;
   // En letras enteras: entre una y la siguiente, la imagen es la misma.
-  const letters = countLetters(style.content);
+  const letters = countLetters(shownText(style));
   const visible = Math.floor(clamp01(reveal) * letters + 1e-6);
   if (visible === 0 && style.box === null) return undefined;
   // Por potencias de dos: ampliar un texto con keyframes no obliga a dibujarlo en cada fotograma.

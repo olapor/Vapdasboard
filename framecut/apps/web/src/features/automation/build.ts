@@ -317,7 +317,10 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     const heard = words
       .filter(({ start }) => start >= offset && start < range.end / FLICKS_PER_SECOND)
       .map((word) => ({ ...word, start: word.start - offset, end: word.end - offset }));
-    const cues = transcriptCues(heard, width > height ? 'phrases' : 'short')
+    const cues = transcriptCues(
+      heard,
+      recipe.words === 'auto' ? (width > height ? 'phrases' : 'short') : recipe.words,
+    )
       .filter(({ start }) => start < duration)
       .map((cue) => ({ ...cue, end: Math.min(cue.end, duration) }));
     const texts = subtitleClips(cues, rate, createId);

@@ -4,6 +4,10 @@ import type { ActiveHighlight, TextHighlight } from './graph';
 /** Las palabras de un texto, separadas como las separa el motor al dibujarlas. */
 export const textWords = (content: string): string[] => content.match(/\S+/g) ?? [];
 
+/** Las que se deben leer aunque se lea deprisa: cifras y palabras largas. No entiende lo que se dice. */
+export const isKeyword = (word: string): boolean =>
+  /\p{N}|[€$£%]/u.test(word) || (word.match(/\p{L}/gu)?.length ?? 0) >= 7;
+
 /** Palabra que suena en un instante de la timeline, o −1 si aún no ha empezado ninguna. */
 export function activeHighlight(
   clip: Pick<TextClip, 'text' | 'words' | 'start' | 'duration'> & {

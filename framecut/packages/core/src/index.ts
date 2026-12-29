@@ -21,7 +21,7 @@ export { curveTable } from './frame/tone-curve';
 export * from './project/caption-styles';
 export * from './subtitles/clips';
 export * from './subtitles/parse';
-export { textWords } from './frame/spoken-word';
+export { isKeyword, textWords } from './frame/spoken-word';
 export * from './subtitles/transcript';
 export { clipContains } from './timeline/edit';
 export { excerpt } from './timeline/excerpt';
