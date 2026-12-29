@@ -52,11 +52,13 @@ test('aplica una plantilla y la palabra resaltada avanza con el tiempo', async (
   await expect.poll(async () => (await colors(page)).white).toBe(0);
 
   await openInspector(page);
+  // En un teléfono el panel empequeñece la imagen: se compara con lo que hay ahora.
+  const { yellow: all } = await colors(page);
   const inspector = page.locator('[data-editor-panel="inspector"]');
   await inspector.getByRole('button', { name: 'Palabra que suena', exact: true }).click();
   await choose(page, 'Cómo se resalta', 'Con otro color');
   // Ahora solo se colorea la que suena, que es la última.
-  await expect.poll(async () => (await colors(page)).white).toBeGreaterThan(start.white * 0.5);
+  await expect.poll(async () => (await colors(page)).white).toBeGreaterThan(all * 0.5);
   expect((await colors(page)).center).toBeGreaterThan(0.55);
   await choose(page, 'Cómo se resalta', 'Sin resaltar');
   await expect.poll(async () => (await colors(page)).yellow).toBe(0);

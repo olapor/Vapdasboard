@@ -233,11 +233,11 @@ test('cambiar de distribución conserva la imagen', async ({ page, isMobile }) =
   await seek(page, '1:10');
   await expectColor(page, 'verde');
   await page.setViewportSize({ width: 834, height: 1112 });
-  await expect(page.getByRole('tab', { name: 'Inspector' })).toBeVisible();
+  await expect(page.getByRole('tab', { name: 'Editar' })).toBeVisible();
   await expectColor(page, 'verde');
   await page.setViewportSize({ width: 1440, height: 900 });
   // La distribución nueva vuelve a crear los campos: escribir antes sería hacerlo en el que se va.
-  await expect(page.getByRole('tab', { name: 'Inspector' })).toBeHidden();
+  await expect(page.getByRole('tab', { name: 'Editar' })).toBeHidden();
   await seek(page, '2:10');
   await expect(timecode(page)).toHaveValue('00:00:02:10');
   await expectColor(page, 'azul');

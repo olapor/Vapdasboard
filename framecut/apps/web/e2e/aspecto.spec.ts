@@ -71,9 +71,10 @@ test('encuadre, fusión, croma, filtros y curvas desde el inspector', async ({ p
   await page.keyboard.press('Delete');
   await expect(points).toHaveCount(2);
   // Lo mismo con el puntero: pulsar fuera de los puntos añade uno.
-  const box = await section(page, 'Curvas').locator('svg[viewBox="0 0 200 200"]').boundingBox();
+  const curve = section(page, 'Curvas').locator('svg[viewBox="0 0 200 200"]');
+  const box = await curve.boundingBox();
   if (!box) throw new Error('Sin curva');
-  await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.25);
+  await curve.click({ position: { x: box.width * 0.5, y: box.height * 0.25 } });
   await expect(points).toHaveCount(3);
   await expectAccessible(page);
 

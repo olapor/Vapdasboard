@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createProject, importFiles, saved } from './helpers';
+import { createProject, importFiles, openTab, saved } from './helpers';
 
 const ready = (page: Page) =>
   page.waitForFunction(() => navigator.serviceWorker.controller !== null);
@@ -26,6 +26,7 @@ test('sin conexión se abre, se edita y se crea', async ({ page, context }) => {
     2,
   );
   await page.getByRole('link', { name: 'En el tren' }).click();
+  await openTab(page, 'Medios');
   await expect(page.getByRole('button', { name: 'Añadir h264-aac.mp4' })).toBeVisible();
 });
 

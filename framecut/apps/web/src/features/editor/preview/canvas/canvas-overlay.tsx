@@ -5,6 +5,7 @@ import type { ProjectDocument } from '@framecut/core';
 import { FrameShape } from '@/features/projects/frame-shape';
 import { useMessages } from '@/i18n';
 import { cx } from '@/ui/cx';
+import { useMediaQuery } from '@/ui/use-media-query';
 import { useEditor, useSession, useVisibleDocument } from '../../session/session-context';
 import { useClipTitle } from '../../timeline/clip-title';
 import { shownTime } from '../monitor-frame';
@@ -237,6 +238,9 @@ function Outline({ layer, view }: { layer: CanvasLayer; view: View }) {
   );
 }
 
+/** Píxeles que quedan libres entre las asas. */
+const FREE = 28;
+
 const CORNERS = [
   { u: -0.5, v: -0.5, cursor: 45 },
   { u: 0.5, v: -0.5, cursor: 135 },
@@ -279,10 +283,13 @@ function SelectedLayer({ layer, view, document, grab, onEdit }: SelectedLayerPro
     }
   }, []);
 
+  // Alrededor de algo pequeño, las asas se apartan: si lo taparan, no se podría mover ni escribir en él.
+  const grip = useMediaQuery('(pointer: coarse)') ? 40 : 24;
+  const narrow = layer.box.width * view.scale < grip * 2 + FREE;
   const reachable = {
     ...layer.box,
     width: Math.max(layer.box.width, MIN_BOX / view.scale),
-    height: Math.max(layer.box.height, MIN_BOX / view.scale),
+    height: Math.max(layer.box.height, (narrow ? grip + FREE : MIN_BOX) / view.scale),
   };
   const within = ({ x, y }: Point): Point => ({
     x: Math.min(view.width - EDGE_MARGIN, Math.max(EDGE_MARGIN, x)),

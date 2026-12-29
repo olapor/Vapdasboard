@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import type { Page, TestInfo } from '@playwright/test';
-import { expectAccessible, saved } from './helpers';
+import { expectAccessible, openInspector, saved } from './helpers';
 import { withClips } from './monitor-helpers';
 import { dialog, exportButton, storedFiles, withoutPicker } from './export-helpers';
 import { gifFrames, readSmall } from './video-file';
@@ -82,8 +82,7 @@ test('un proyecto largo avisa del límite', async ({ page }) => {
   await withClips(page, 'naranja.png');
   const duration = page.getByRole('radio', { name: 'Velocidad' });
   await page.locator('[data-clip-id]').getByRole('button').first().press('Enter');
-  const inspector = page.getByRole('tab', { name: 'Inspector', exact: true });
-  if (await inspector.count()) await inspector.click();
+  await openInspector(page);
   await duration.check({ force: true });
   await page.getByLabel('Duración').fill('00:00:50:00');
   await page.getByLabel('Duración').press('Enter');

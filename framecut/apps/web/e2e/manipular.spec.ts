@@ -15,8 +15,7 @@ const box = (page: Page) => page.locator('[data-canvas-box]');
 const outline = (page: Page) => page.locator('[data-canvas-outline]');
 const corner = (page: Page) => page.locator('[data-handle="corner"]');
 const undo = (page: Page) => page.getByRole('button', { name: /^Deshacer/ });
-const value = (page: Page, name: string) =>
-  page.getByRole('spinbutton', { name, exact: true }).or(page.getByLabel(name, { exact: true }));
+const value = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true });
 
 const rect = async (locator: Locator) => {
   const bounds = await locator.boundingBox();
@@ -115,13 +114,16 @@ test('los tiradores escalan y giran, y Escape lo cancela', async ({ page }) => {
   expect(await inspectorValue(page, 'Escala (%)')).toBeCloseTo(50, -0.5);
   await expect.poll(() => isDark(page, 0.5, 0.1)).toBe(true);
 
+  // En un teléfono, el panel que se acaba de abrir ha movido la imagen.
+  const moved = await frame(page);
+  const middle = [moved.cx, moved.cy] as const;
   const spin = await rect(page.locator('[data-handle="rotate"]'));
-  await drag(page, [spin.cx, spin.cy], [center[0] - (spin.cy - center[1]), center[1] + 2]);
+  await drag(page, [spin.cx, spin.cy], [middle[0] - (spin.cy - middle[1]), middle[1] + 2]);
   expect(await inspectorValue(page, 'Rotación (°)')).toBe(90);
 
-  await page.mouse.move(...center);
+  await page.mouse.move(...middle);
   await page.mouse.down();
-  await page.mouse.move(center[0] + 60, center[1] + 30, { steps: 4 });
+  await page.mouse.move(middle[0] + 60, middle[1] + 30, { steps: 4 });
   await page.keyboard.press('Escape');
   await page.mouse.up();
   expect(await inspectorValue(page, 'Posición X (%)')).toBe(0);
@@ -171,7 +173,7 @@ test('respeta keyframes, pistas bloqueadas y pistas ocultas', async ({ page }) =
   await expect(box(page)).toHaveCount(0);
 });
 
-test('doble toque en un texto lo edita en la imagen', async ({ page }) => {
+test('doble toque en un texto lo edita en la imagen, aunque sea pequeño', async ({ page }) => {
   await createProject(page, 'Rótulo');
   await addSelectedTitle(page);
   // La caja se ajusta al texto, no al fotograma.

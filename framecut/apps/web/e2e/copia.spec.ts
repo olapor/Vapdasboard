@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
-import { createProject, expectAccessible, fixture, importFiles, saved } from './helpers';
+import { createProject, expectAccessible, fixture, importFiles, openTab, saved } from './helpers';
 
 const FILE = 'h264-aac.mp4';
 const openInput = (page: Page) => page.locator('input[type="file"]');
@@ -36,6 +36,7 @@ test('una copia lleva el proyecto con sus vídeos a otro dispositivo', async ({ 
   await expect(other.getByRole('status')).toContainText('ya está entre tus proyectos');
   await expectAccessible(other);
   await other.getByRole('link', { name: 'Viaje: Roma 1' }).click();
+  await openTab(other, 'Medios');
   await expect(other.getByRole('button', { name: `Añadir ${FILE}` })).toBeVisible();
   // El clip se decodifica desde la copia: el monitor muestra imagen, no un aviso.
   await expect(other.getByRole('main').getByRole('alert')).toHaveCount(0);
