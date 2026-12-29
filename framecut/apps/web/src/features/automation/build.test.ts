@@ -206,3 +206,32 @@ test('el color propio pinta la palabra que suena y el titular, y se lee encima',
   expect(title).toMatchObject({ text: { box: '#1a237e', color: '#ffffff' } });
   expect(build('')[1]).toMatchObject({ text: { box: '#ffffff', color: '#111111' } });
 });
+
+test('los subtítulos van en la unión solo mientras el cuadro está repartido', () => {
+  const cut = cutVideo(video(10), undefined, false);
+  const face = (x: number, talk: number) => ({ x, y: 0.4, width: 0.1, height: 0.18, talk });
+  const document = buildPart(cut, {
+    ...{ name: 'Prueba', label: 'Parte 1', music: undefined },
+    recipe: recipe({ fit: 'duo', captions: 'viral', title: 'Mira esto' }),
+    words: [
+      { start: 1, end: 2, text: ' Hola' },
+      { start: 8, end: 9, text: ' mundo' },
+    ],
+    range: { start: 0, end: cut.duration },
+    faces: {
+      samples: Array.from({ length: 40 }, (_, index) => ({
+        ...{ at: index / 4, cut: index === 0 || index === 20 },
+        faces: index < 20 ? [face(0.25, 3), face(0.75, 1)] : [face(0.5, 3)],
+      })),
+    },
+  });
+  const heights = document.tracks
+    .flatMap(({ clips }) => clips)
+    .flatMap((clip) => (clip.kind === 'text' ? [[clip.text.content, clip.transform.y]] : []));
+  // El titular, arriba del todo: ni tapa una cara ni pisa los subtítulos.
+  expect(heights).toEqual([
+    ['Hola', 0],
+    ['mundo', 0.2],
+    ['Mira esto\nParte 1', -0.42],
+  ]);
+});

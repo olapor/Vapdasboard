@@ -28,14 +28,9 @@ export interface Placement {
 
 export interface Placed extends Piece {
   main: Placement;
-  /** Lo que va encima, si el cuadro se reparte. */
+  /** Lo que va arriba, si el cuadro se reparte, y a qué altura se juntan las dos partes, de 0 a 1. */
   second?: Placement | undefined;
-}
-
-export interface Layout {
-  pieces: Placed[];
-  /** Altura de la unión entre las dos partes del cuadro, si siempre está en el mismo sitio. */
-  seam: number | undefined;
+  seam?: number | undefined;
 }
 
 const WHOLE: Box = { left: 0, top: 0, right: 1, bottom: 1 };
@@ -191,11 +186,11 @@ export function planLayout(
     rate: FrameRate;
     seen: Seen | undefined;
   },
-): Layout {
+): Placed[] {
   const { fit, source, frame, rate, seen } = options;
   const sizes = { source, frame };
   if (!needsFaces(fit) || !seen || seen.samples.every(({ faces }) => faces.length === 0)) {
-    return { pieces: pieces.map((piece) => ({ ...piece, main: CENTERED })), seam: undefined };
+    return pieces.map((piece) => ({ ...piece, main: CENTERED }));
   }
 
   if (fit === 'facecam' && seen.facecam) {
@@ -208,16 +203,13 @@ export function planLayout(
     );
     const game = { top: FACECAM_SHARE, share: 1 - FACECAM_SHARE };
     const main = intoBand(sizes, { x: gameCenter(sizes, game.share, box), y: 0.5, width: 1 }, game);
-    return {
-      pieces: pieces.map((piece) => ({ ...piece, main, second })),
-      seam: FACECAM_SHARE,
-    };
+    return pieces.map((piece) => ({ ...piece, main, second, seam: FACECAM_SHARE }));
   }
 
   const step = frameDuration(rate);
   const view = Math.min(1, frame.width / frame.height / (source.width / source.height));
   const shots = planShots(seen.samples, view);
-  const placed = byShot(pieces, shots, rate).map(({ piece, shot }): Placed => {
+  return byShot(pieces, shots, rate).map(({ piece, shot }): Placed => {
     if (!shot) return { ...piece, main: CENTERED };
     if (fit === 'duo' && shot.pair) {
       const [left, right] = shot.pair;
@@ -226,12 +218,11 @@ export function planLayout(
       const wide = (spot: Spot) => Math.min(spot.width * 3.4, between, 1);
       return {
         ...piece,
+        seam: 0.5,
         second: intoBand(sizes, { ...left, width: wide(left) }, { top: 0, share: 0.5 }),
         main: intoBand(sizes, { ...right, width: wide(right) }, { top: 0.5, share: 0.5 }),
       };
     }
     return { ...piece, main: followShot(sizes, shot, piece, step) };
   });
-  const split = placed.length > 0 && placed.every(({ second }) => second);
-  return { pieces: placed, seam: split ? 0.5 : undefined };
 }

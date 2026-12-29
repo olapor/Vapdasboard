@@ -238,7 +238,7 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     const sourceIn = segment.sourceIn + start - segment.start;
     return [{ index, start: start - range.start, duration: end - start, sourceIn }];
   });
-  const layout = planLayout(pieces, {
+  const placed = planLayout(pieces, {
     ...{ fit: recipe.fit, source: asset, frame: settings, rate, seen: options.faces },
   });
   const mediaClip = ({ start, duration: length, sourceIn }: Piece, place?: Placement) => {
@@ -271,7 +271,7 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     add(back.id, clips);
   }
   const front = blurred ? addTrack('video') : back.id;
-  const clips = layout.pieces.map((piece) => {
+  const clips = placed.map((piece) => {
     const clip = mediaClip(piece, piece.main);
     if (blurred) clip.framing.fit = 'contain';
     clip.audio.volume = cut.volume;
@@ -279,7 +279,7 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     return clip;
   });
   add(front, clips);
-  const above = layout.pieces.flatMap((piece) => {
+  const above = placed.flatMap((piece) => {
     if (!piece.second) return [];
     const clip = mediaClip(piece, piece.second);
     clip.audio.volume = 0;
@@ -310,8 +310,11 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
   }
 
   const portrait = height > width;
-  // Con el cuadro repartido, los subtítulos van en la unión: ahí no tapan a nadie.
-  const seamAt = layout.seam === undefined ? undefined : layout.seam - 0.5;
+  /** Dónde se juntan las dos partes del cuadro en ese instante, si está repartido. */
+  const seamAt = (time: number) => {
+    const seam = placed.findLast(({ start }) => start <= time)?.seam;
+    return seam === undefined ? undefined : seam - 0.5;
+  };
   if (recipe.captions !== 'none') {
     const offset = range.start / FLICKS_PER_SECOND;
     const heard = words
@@ -327,7 +330,10 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
     if (texts.length > 0) {
       const trackId = addTrack('text');
       // En vertical, las redes tapan el borde de abajo con sus botones y la descripción.
-      for (const text of texts) text.transform.y = seamAt ?? (portrait ? 0.2 : 0.36);
+      // Con el cuadro repartido van en la unión: ahí no tapan a nadie.
+      for (const text of texts) {
+        text.transform.y = seamAt(text.start + text.duration / 2) ?? (portrait ? 0.2 : 0.36);
+      }
       add(trackId, texts);
       run({ type: 'captions.applyStyle', payload: { trackId, style: recipe.captions } });
       const { highlight } = captionLook(recipe.captions);
@@ -354,7 +360,10 @@ export function buildPart(cut: Cut, options: PartOptions): ProjectDocument {
       },
       ...{ boxOpacity: 1, boxRadius: 0.3, lineHeight: 1.3 },
     });
-    clip.transform.y = seamAt === undefined ? (portrait ? -0.27 : -0.34) : seamAt + 0.12;
+    const seam = seamAt(0);
+    // Entre dos personas ya están los subtítulos: arriba del todo. Con la cámara de juego, sobre el juego.
+    const divided = seam === 0 ? -0.42 : seam === undefined ? undefined : seam + 0.12;
+    clip.transform.y = divided ?? (portrait ? -0.27 : -0.34);
     add(addTrack('text'), [clip]);
   }
   const handle = recipe.handle.trim();

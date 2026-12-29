@@ -19,9 +19,12 @@ export interface TextBlock {
   height: number;
   /** Aire a cada lado de la caja; por arriba y por abajo, la mitad. */
   padding: number;
-  /** Un texto más alto que la imagen se reduce hasta que cabe: es mejor que perder líneas. */
+  /** Un texto más alto que la imagen, o con una palabra más ancha, se reduce hasta que cabe. */
   fit: number;
 }
+
+/** Lo más que se reduce un texto para no partir una palabra. */
+const MIN_FIT = 0.55;
 
 export const letterSpacing = (style: TextStyle) =>
   style.size * TEXT_LAYOUT_HEIGHT * style.letterSpacing;
@@ -42,7 +45,12 @@ export function layoutText(
   // El navegador añade el espaciado también tras la última letra, donde no se ve.
   const visible = (text: string) => (text === '' ? 0 : Math.max(0, measure(text) - spacing));
   const layoutWidth = (frame.width * TEXT_LAYOUT_HEIGHT) / frame.height;
-  const lines = breakLines(shownText(style), layoutWidth * MAX_LINE_WIDTH, visible);
+  const room = layoutWidth * MAX_LINE_WIDTH;
+  const text = shownText(style);
+  // Antes que partir una palabra, todo el texto algo más pequeño. Una dirección web larguísima sí se parte.
+  const longest = Math.max(0, ...text.split(/\s+/).map(visible));
+  const shrink = longest > room && longest * MIN_FIT <= room ? room / longest : 1;
+  const lines = breakLines(text, room / shrink, visible);
   const widths = lines.map(visible);
   const height = lines.length * lineHeight;
   const padding = size * BOX_PADDING;
@@ -54,7 +62,7 @@ export function layoutText(
     width: Math.max(...widths),
     height,
     padding,
-    fit: Math.min(1, TEXT_LAYOUT_HEIGHT / (height + padding)),
+    fit: Math.min(shrink, TEXT_LAYOUT_HEIGHT / (height + padding)),
   };
 }
 
