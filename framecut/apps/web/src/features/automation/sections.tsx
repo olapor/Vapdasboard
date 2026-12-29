@@ -2,7 +2,7 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { ChartNoAxesColumn, Film, Scissors, ShoppingBag, UsersRound } from '@/ui/icons';
+import { Broadcast, ChartNoAxesColumn, Film, Scissors, ShoppingBag, UsersRound } from '@/ui/icons';
 import { useMessages } from '@/i18n';
 
 /** Menú de la aplicación. En un teléfono va abajo, junto al pulgar. */
@@ -12,6 +12,7 @@ export function Sections() {
   const sections = [
     { href: '/automatizar', label: t.joint.automate, Icon: Scissors },
     { href: '/', label: t.joint.projects, Icon: Film },
+    { href: '/directos', label: t.live.title, Icon: Broadcast },
     { href: '/canal', label: t.joint.channel, Icon: ChartNoAxesColumn },
     { href: '/comunidad', label: t.joint.community, Icon: UsersRound },
     { href: '/tienda', label: t.shop.title, Icon: ShoppingBag },
@@ -29,7 +30,7 @@ export function Sections() {
           aria-current={
             path === href || (href !== '/' && path.startsWith(`${href}/`)) ? 'page' : undefined
           }
-          className="group relative flex h-16 grow basis-0 flex-col items-center justify-center gap-1 text-xs font-medium text-muted hover:text-ink aria-[current=page]:text-ink sm:h-11 sm:grow-0 sm:basis-auto sm:text-sm"
+          className="group relative flex h-16 grow basis-0 flex-col items-center justify-center gap-1 text-[0.6875rem] font-medium tracking-tight text-muted hover:text-ink aria-[current=page]:text-ink sm:h-11 sm:grow-0 sm:basis-auto sm:text-sm sm:tracking-normal"
         >
           {/* La marca del corte, encima de donde se está. */}
           <span

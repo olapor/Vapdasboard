@@ -15,6 +15,7 @@ export { PlugsConnectedIcon as Unplug } from '@phosphor-icons/react/dist/csr/Plu
 export { DownloadSimpleIcon as ImageDown } from '@phosphor-icons/react/dist/csr/DownloadSimple';
 export { ImageIcon as Image } from '@phosphor-icons/react/dist/csr/Image';
 export { PaperPlaneTiltIcon as Send } from '@phosphor-icons/react/dist/csr/PaperPlaneTilt';
+export { BroadcastIcon as Broadcast } from '@phosphor-icons/react/dist/csr/Broadcast';
 export { TextAaIcon as SpellCheck } from '@phosphor-icons/react/dist/csr/TextAa';
 export { ChartBarIcon as ChartNoAxesColumn } from '@phosphor-icons/react/dist/csr/ChartBar';
 export { FilmStripIcon as Film } from '@phosphor-icons/react/dist/csr/FilmStrip';

@@ -1,5 +1,6 @@
 import { automationEn } from './automation-en';
 import { channelEn } from './channel-en';
+import { liveEn } from './live-en';
 import { aiEn } from './ai-en';
 import { cloudEn } from './cloud-en';
 import { communityEn } from './community-en';
@@ -21,6 +22,7 @@ export const en: Messages = {
   ...cloudEn,
   ...automationEn,
   ...channelEn,
+  live: liveEn,
   ...communityEn,
   ...teleprompterEn,
   loading: 'Loading',

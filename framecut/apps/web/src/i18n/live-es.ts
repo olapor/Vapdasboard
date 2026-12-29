@@ -1,0 +1,43 @@
+export const liveEs = {
+  title: 'Directos',
+  intro:
+    'Escucha el chat de Twitch mientras hay directo y apunta los momentos en que se dispara: ahí hay un clip.',
+  channel: 'Canal de Twitch',
+  placeholder: 'ibai o twitch.tv/ibai',
+  add: 'Vigilar',
+  invalid: 'Escribe el nombre del canal o su dirección de Twitch.',
+  repeated: 'Ese canal ya lo estás vigilando.',
+  full: (count: number) => `Puedes vigilar ${count} canales a la vez. Quita uno para añadir otro.`,
+  remove: (name: string) => `Dejar de vigilar ${name}`,
+  open: (name: string) => `Abrir ${name} en Twitch`,
+  status: {
+    connecting: 'Conectando con el chat',
+    listening: 'Escuchando',
+    offline: 'Sin conexión con el chat. Se reintenta solo.',
+  },
+  rate: (count: number) => `${count} mensajes por minuto`,
+  quiet: 'Nadie está escribiendo. Puede que no haya directo.',
+  start: 'Hora a la que empezó el directo',
+  startHint: 'Con ella te digo en qué minuto de la grabación está cada momento.',
+  peaks: 'Momentos',
+  empty: 'Aún no hay ninguno',
+  emptyBody:
+    'Hace falta casi un minuto para saber qué es lo normal en cada chat. Después, los momentos salen solos.',
+  moods: {
+    laughs: 'Risas',
+    hype: 'Euforia',
+    clip: 'Piden clip',
+    surprise: 'Sorpresa',
+    chat: 'Chat disparado',
+  },
+  times: (times: string, rate: number) => `${times} veces más chat, ${rate} mensajes por minuto`,
+  at: (time: string) => `a las ${time}`,
+  recording: (time: string) => `${time} de la grabación`,
+  copy: 'Copiar la lista',
+  copied: 'Copiada',
+  clear: 'Vaciar',
+  removePeak: (time: string) => `Quitar el momento de las ${time}`,
+  keepOpen:
+    'Deja esta pestaña abierta. Para hacer los clips, descarga la grabación desde tu panel de Twitch y ábrela en Crear.',
+  create: 'Crear los clips',
+};

@@ -1,5 +1,6 @@
 import { automationEs } from './automation-es';
 import { channelEs } from './channel-es';
+import { liveEs } from './live-es';
 import { aiEs } from './ai-es';
 import { cloudEs } from './cloud-es';
 import { communityEs } from './community-es';
@@ -20,6 +21,7 @@ export const es = {
   ...cloudEs,
   ...automationEs,
   ...channelEs,
+  live: liveEs,
   ...communityEs,
   ...teleprompterEs,
   loading: 'Cargando',

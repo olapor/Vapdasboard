@@ -203,7 +203,8 @@ export const clipCommands = {
     apply: (draft, { clipId, lut }) => {
       const clip = editableClip(draft, clipId)?.clip;
       if (!clip) return;
-      if (lut) clip.lut = lut;
+      if (lut && clip.lut) Object.assign(clip.lut, lut);
+      else if (lut) clip.lut = lut;
       else Reflect.deleteProperty(clip, 'lut');
     },
   }),
@@ -218,7 +219,9 @@ export const clipCommands = {
   'luts.remove': define({
     payload: z.strictObject({ id: z.string() }),
     apply: (draft, { id }) => {
-      draft.luts = draft.luts?.filter((lut) => lut.id !== id) ?? [];
+      const index = draft.luts?.findIndex((lut) => lut.id === id) ?? -1;
+      if (index === -1) return;
+      draft.luts?.splice(index, 1);
       for (const clip of draft.tracks.flatMap((track) => track.clips)) {
         if (clip.lut?.id === id) Reflect.deleteProperty(clip, 'lut');
       }
